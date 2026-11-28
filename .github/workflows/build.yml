@@ -174,7 +174,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-          cache-dependency-path: pom.xml
+          cache-dependency-path: '**/pom.xml'
 
       - name: Checkout QA harness source
         uses: actions/checkout@v5
