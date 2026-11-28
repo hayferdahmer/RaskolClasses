@@ -168,6 +168,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Checkout QA harness source
+        uses: actions/checkout@v5
+
       - name: Set up Java 25
         uses: actions/setup-java@v5
         with:
@@ -175,9 +178,6 @@ jobs:
           java-version: '25'
           cache: maven
           cache-dependency-path: '**/pom.xml'
-
-      - name: Checkout QA harness source
-        uses: actions/checkout@v5
 
       - name: Download plugin artifact
         uses: actions/download-artifact@v5
