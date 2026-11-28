@@ -1289,7 +1289,8 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 && Math.abs(pathAMonitorLowestPool - pathAMonitorMonitorPool) <= 1.0e-6
                 && pathAMonitorEventDamage > 0.0
                 && observedApplied > 0.0
-                && Math.abs(observedApplied - pathAMonitorEventDamage) <= 0.05;
+                // Paper применяет броню после MONITOR, поэтому фактическая потеря пула может быть меньше eventDamage.
+                && observedApplied <= pathAMonitorEventDamage + 0.05;
         remove(probeTarget);
         if (!passed) {
             failBlackMass("Path A MONITOR pre-application probe mismatch: events=" + pathAMonitorEvents
