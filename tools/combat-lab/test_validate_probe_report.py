@@ -86,7 +86,7 @@ class ProbeReportValidationTests(unittest.TestCase):
     def test_rate_must_use_wilson_interval(self):
         report = valid_report()
         report["scenarios"][0]["metrics"]["crit_rate"]["ci95_method"] = "bootstrap_percentile"
-        with self.assertRaisesRegex(ProbeReportError, "Wilson"):
+        with self.assertRaisesRegex(ProbeReportError, "ci95_method"):
             validate_report(report)
 
     def test_continuous_metric_must_use_bootstrap_interval(self):
