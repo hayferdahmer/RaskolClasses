@@ -11,6 +11,8 @@ import re
 import sys
 from pathlib import Path
 
+from json_schema_validation import SCHEMA_DIR, validate_document
+
 CLASSES = {"warrior", "hunter", "priest", "mage", "rogue", "warlock"}
 LEVELS = {1, 15, 30, 45, 60}
 RATE_METRICS = {"win_rate", "crit_rate", "avoidance_rate"}
@@ -34,6 +36,7 @@ def require(condition: bool, message: str) -> None:
 
 
 def validate_report(report: dict) -> None:
+    validate_document(report, SCHEMA_DIR / "combat-lab-equipment-report.schema.json")
     required = {
         "schema_version", "report_type", "simulator_version", "scenario_set",
         "simulation_scope", "source_commit", "seed", "iterations_per_scenario",
