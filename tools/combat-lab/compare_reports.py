@@ -1,8 +1,6 @@
 # © 2026 hayferdahmer. All rights reserved. RASKOL Proprietary License v2.0, see LICENSE.
 # SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 #!/usr/bin/env python3
-# © 2026 hayferdahmer. All rights reserved. RASKOL Proprietary License v2.0, see LICENSE.
-# SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 """Сравнивает воспроизводимый Combat Lab report с утверждённым baseline."""
 
 from __future__ import annotations
