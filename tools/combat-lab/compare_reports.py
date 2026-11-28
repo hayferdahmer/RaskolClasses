@@ -12,6 +12,8 @@ import json
 import math
 import sys
 from pathlib import Path
+
+from json_schema_validation import SCHEMA_DIR, validate_document
 from typing import Any
 
 SCHEMA_VERSION = "1.0"
@@ -101,6 +103,7 @@ def validate_baseline(baseline: dict[str, Any]) -> None:
 
 
 def validate_report(report: dict[str, Any], baseline: dict[str, Any]) -> None:
+    validate_document(report, SCHEMA_DIR / "combat-lab-report.schema.json")
     if report.get("schema_version") != SCHEMA_VERSION or report.get("report_type") != "combat-lab-report":
         raise GateError("Report: неподдерживаемая схема или report_type")
     for key in ("simulator_version", "scenario_set", "source_commit", "generated_at"):
