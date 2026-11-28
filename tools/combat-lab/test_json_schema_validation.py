@@ -35,7 +35,20 @@ class JsonSchemaValidationTests(unittest.TestCase):
             "seed": 1,
             "iterations_per_scenario": 1200,
             "generated_at": "not-a-timestamp",
-            "scenarios": [],
+            "scenarios": [{
+                "scenario_id": "schema-test",
+                "mode": "pvp",
+                "sample_count": 1200,
+                "invariant_violations": [],
+                "metrics": {
+                    "win_rate": {"value": 0.5, "ci95_low": 0.4, "ci95_high": 0.6, "ci95_method": "wilson"},
+                    "ttk_median_seconds": {"value": 10, "ci95_low": 9, "ci95_high": 11, "ci95_method": "bootstrap_percentile"},
+                    "dps_mean": {"value": 10, "ci95_low": 9, "ci95_high": 11, "ci95_method": "bootstrap_percentile"},
+                    "hps_mean": {"value": 1, "ci95_low": 0.9, "ci95_high": 1.1, "ci95_method": "bootstrap_percentile"},
+                    "crit_rate": {"value": 0.1, "ci95_low": 0.08, "ci95_high": 0.12, "ci95_method": "wilson"},
+                    "avoidance_rate": {"value": 0.2, "ci95_low": 0.18, "ci95_high": 0.22, "ci95_method": "wilson"}
+                }
+            }],
         }
         with self.assertRaisesRegex(JsonSchemaValidationError, "generated_at"):
             validate_document(document, SCHEMA_DIR / "combat-lab-probe-report.schema.json")
