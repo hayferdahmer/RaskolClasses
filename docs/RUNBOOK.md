@@ -249,11 +249,13 @@ parent-группу `citizen` (default: true).
 
 Ключевые эксплуатационные правила:
 - Forge владеет общим Maven Build/Test и Quality Gate; Watchtower — его job для реального Paper 26.2 runtime.
-- Arena должна быть отдельным GitHub Actions workflow **RASKOL Arena | Combat CI Guard**, а не job внутри Forge. На main она пока не интегрирована; PR #72 и #73 остаются Draft.
+- Arena должна быть отдельным GitHub Actions workflow **RASKOL Arena | Combat CI Guard**, а не job внутри Forge. На main она пока не интегрирована; отдельный workflow находится в controlled port PR #93 (Draft).
 - Sentinel, Archivist, Chronicle и Steward остаются специализированными workflow.
 - Не дублировать проверки, не менять required contexts и не удалять workflow до контролируемого переноса уникальных функций.
-- PR #73 существенно diverged от main (15 commits ahead / 186 behind на 2026-11-28); не объединять напрямую и не выполнять массовый rebase. Нужен controlled port и повторный CI.
-- Все 20 talent nodes остаются disabled. Pending baseline не является утверждённым эталоном.
+- Исходный PR #73 diverged от main (15 commits ahead / 186 behind, merge-base `dbbccdee` на 2026-11-28); прямой merge/rebase не выполнялся. Controlled port 14 файлов создан отдельно в PR #93 поверх main SHA `a96a1a5cbdc82cc19b9242b568aa49afd433cc49`; PR #72/#73 оставлены нетронутыми.
+- PR #93 добавляет отдельный workflow, diff auditor, comparator, schemas, validators и tests. JSON Schema Draft 2020-12 validation добавлена непосредственно в probe/equipment validators; новый Arena run на обновлённом HEAD обязателен до решения о Ready.
+- Baseline v1.16.0 остаётся `pending`: statistical PASS запрещён до утверждения baseline и получения production-generated report. Production headless execution пока не заявляется готовым.
+- Все 20 talent nodes остаются disabled.
 
 ### Диагностика CI
 
@@ -261,7 +263,7 @@ parent-группу `citizen` (default: true).
 2. В Forge проверьте Build & Test и Quality Gate до анализа зависимого Watchtower.
 3. В Watchtower отдельно подтвердите Maven build `tools/paper-qa`, проверку SHA-256 Paper 26.2, успешный старт Paper, enablement RaskolClasses и QA markers. Успешная сборка плагина сама по себе не доказывает runtime PASS.
 4. Если Maven Central отвечает HTTP 429, отделяйте внешний rate limit от ошибок исходного кода. Если setup-java не находит `pom.xml`, проверьте, что checkout выполнен до Maven cache setup.
-5. Для Arena отдельно проверяйте diff auditor, report/schema validators и baseline state. Не объявляйте статистический PASS при baseline со статусом `pending`.
+5. Для Arena отдельно проверяйте diff auditor, реальную JSON Schema Draft 2020-12 validation, доменные report validators и baseline state. Не объявляйте статистический PASS при baseline со статусом `pending`.
 6. Для Sentinel и Archivist проверяйте отдельные run IDs и SHA; успешный Forge не подменяет security/storage проверки.
 7. После исправления запускайте проверки на новом HEAD и записывайте результаты именно для него.
 
