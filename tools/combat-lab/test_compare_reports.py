@@ -97,7 +97,7 @@ class CombatLabGateTest(unittest.TestCase):
     def test_missing_scenario_fails(self):
         candidate = report()
         candidate["scenarios"] = []
-        with self.assertRaisesRegex(GateError, "непустым массивом"):
+        with self.assertRaisesRegex(GateError, "non-empty"):
             compare_reports(baseline(), candidate)
 
     def test_insufficient_sample_size_fails(self):
