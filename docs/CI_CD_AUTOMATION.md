@@ -1,19 +1,19 @@
 # RASKOL CI/CD — карта автоматизации
 
-**Актуальность:** 2026-11-28. Документ разделяет фактическое состояние `main`, открытые PR и целевую архитектуру. Наличие workflow в истории Actions или старой ветке не означает, что он активен на `main`.
+**Актуальность:** 2026-11-28. Документ разделяет фактическое состояние `main`, открытые PR и целевую архитектуру. Наличие workflow в истории Actions или отдельной ветке не означает, что он активен на `main`.
 
 ## Целевая архитектура
 
 | Контур | Workflow | Ответственность |
 |---|---|---|
 | **RASKOL Forge | Build & Release** | `.github/workflows/build.yml` | Java 25, Maven Build/Test, Spotless/SpotBugs, JaCoCo, Watchtower job, защищённые signing/release jobs |
-| **RASKOL Arena | Combat CI Guard** | Целевой отдельный `.github/workflows/combat-ci.yml` | Combat diff audit, report/schema validators, baseline contract, будущие deterministic headless scenarios и statistical regression |
+| **RASKOL Arena | Combat CI Guard** | Отдельный `.github/workflows/combat-ci.yml` | Combat diff audit, JSON Schema validation, domain validators, baseline contract, будущие deterministic headless scenarios и statistical regression |
 | **RASKOL Sentinel | RIPS Security** | `.github/workflows/rips-security-auditor.yml` | RIPS security/integrity/tamper policy |
 | **RASKOL Archivist | Storage Integrity CI** | `.github/workflows/archivist-storage.yml` | Storage Integrity, SafeStorage invariants, проверки хранилища |
 | **RASKOL Chronicle | Live Badges** | `.github/workflows/badges.yml` | Актуальные JSON-бейджи через ограниченный PR workflow |
 | **RASKOL Steward | License Maintenance** | `.github/workflows/license-maintenance.yml` | Лицензионные заголовки через отдельные ветки и PR |
 
-**Watchtower не отдельный workflow.** `RASKOL Watchtower | Paper 26.2 Runtime` — job внутри Forge: изолированный Paper 26.2 на Java 25, DEVELOPMENT artifact, QA harness и runtime markers. Arena не заменяет Watchtower: она проверяет боевые diff/contracts и headless/statistical regression.
+**Watchtower не отдельный workflow.** `RASKOL Watchtower | Paper 26.2 Runtime` — job внутри Forge: изолированный Paper 26.2 на Java 25, DEVELOPMENT artifact, QA harness и runtime markers. Arena не заменяет Watchtower: она проверяет боевые diff/contracts и report contracts, а в будущем — headless/statistical regression.
 
 ## Фактическое состояние main на 2026-11-28
 
@@ -25,7 +25,7 @@
 - `.github/workflows/badges.yml` — Chronicle.
 - `.github/workflows/license-maintenance.yml` — Steward.
 
-**Arena ещё не интегрирована в main.** Спецификация — PR #72; Arena-01 — PR #73. Оба PR открыты, Draft и не объединены. `.github/workflows/combat-ci.yml` присутствует в ветке PR #73, но отсутствует на main. Исторические записи Actions не являются доказательством активного workflow.
+**Arena ещё не интегрирована в main.** Отдельный workflow `.github/workflows/combat-ci.yml` появился в controlled port PR #93, который открыт как Draft и не объединён. Следовательно, его наличие в PR branch не делает Arena активной на `main`.
 
 ## Разделение ответственности
 
@@ -38,33 +38,35 @@
 
 Arena должна запускаться на каждом PR в main, включая небоевые PR с явным успешным `not applicable / no combat changes`. Не использовать path filters, оставляющие обязательный контекст в Pending. Пока Arena не стабилизирована и не интегрирована, не добавлять её в required checks и не менять действующие required contexts.
 
-## Arena v1 и Arena-01
+## Arena v1 и controlled port Arena-01
 
 Arena — единый контур проверки боевых регрессий, воспроизводимых headless-сценариев, статистического баланса и report contracts. Она использует production Combat Core; независимую копию формул урона, атрибутов, сопротивлений, мастерства и эффектов создавать нельзя.
 
-Arena-01 в PR #73 содержит:
-- отдельный `combat-ci.yml`;
-- diff auditor и unit tests;
-- statistical comparator и JSON report schemas;
-- probe/equipment validators;
-- проверку pending baseline contract;
-- summary и артефакты контрактов.
+История переноса:
 
-Фактические ограничения:
-- baseline v1.16.0 имеет статус `pending`, это не approved baseline;
-- statistical comparison остаётся BLOCKED/PENDING без production-generated report и утверждённого baseline;
-- production headless execution ещё не интегрирован в main;
-- Paper runtime принадлежит Watchtower;
-- все 20 talent nodes остаются disabled; Arena-01 не включает их и не меняет баланс.
+- **PR #72** — исходная спецификация `RASKOL_ARENA_V1_SPEC.md`, Draft, не объединён.
+- **PR #73** — исходная Arena-01 consolidation, Draft, не объединён. Его ветка diverged относительно main: merge-base `dbbccdee`, 15 commits ahead / 186 behind на 2026-11-28. Прямой merge/rebase не выполнялся.
+- **PR #93** — новый controlled port 14 файлов Arena-01 поверх актуального main SHA `a96a1a5cbdc82cc19b9242b568aa49afd433cc49`. Включает отдельный workflow `RASKOL Arena | Combat CI Guard`, спецификацию, diff auditor, statistical comparator, schemas, validators, tests и pending baseline. PR открыт как Draft; PR #72/#73 оставлены нетронутыми.
+
+### Что реально проверяет Arena-01 в PR #93
+
+- Отдельный workflow запускает diff auditor и Python test suites; не дублирует Forge Build/Test, Quality Gate или Watchtower.
+- JSON Schema Draft 2020-12 definitions проверяются на корректность; probe и equipment report validators выполняют JSON Schema validation с format checking, после чего применяются дополнительные доменные проверки сценарной матрицы и игровых инвариантов.
+- Statistical comparator проверяет baseline contract. Baseline v1.16.0 остаётся `pending`, поэтому statistical comparison не может объявлять PASS.
+- Workflow не запускает второй Paper server и не заявляет production headless execution готовым.
+- Не-боевые PR должны получать явный успешный no-op результат; Arena пока не добавляется в required checks.
+
+**Проверка до schema-validation изменения:** run `46182188597` завершился success, 36 unit tests passed и baseline contract был valid (pending). Однако тогда JSON Schema files ещё не проверялись реальным JSON Schema validator. Это замечание устраняется отдельным изменением в PR #93; окончательный результат следует брать только из нового Arena run на актуальном HEAD.
+
+## Ограничения игрового баланса
+
+- Baseline v1.16.0 имеет статус `pending`, это не approved baseline.
+- Statistical comparison остаётся BLOCKED/PENDING без production-generated report и утверждённого baseline.
+- Production headless execution ещё не интегрирован в main.
+- Paper runtime принадлежит Watchtower.
+- Все 20 talent nodes остаются disabled; Arena-01 не включает их и не меняет баланс.
 
 Дальнейшие этапы: production-backed deterministic runner, единый версионированный report, reproducible scenario/seed metadata, approved baseline workflow, PvP/PvE scenario matrix и статистические регрессии. Пороговые значения утверждать только после валидного baseline.
-
-## История и состояние PR #72/#73
-
-- **PR #72** — `RASKOL_ARENA_V1_SPEC.md`, архитектурная спецификация; Draft, не объединён.
-- **PR #73** — Arena-01, Combat CI Consolidation; Draft, не объединён; 13 файлов, включая workflow, diff auditor, comparator, schemas, validators и tests.
-
-Сравнение ветки PR #73 с main на 2026-11-28: merge-base `dbbccdee`, 15 commits ahead / 186 behind, status `diverged`. Нельзя считать PR готовым к merge или просто переключать его base. Нужен controlled port/review каждого файла на актуальную базу и повторный CI. Не выполнять массовый rebase и не менять PR #54–#58.
 
 ## Общие правила GitHub Actions
 
@@ -78,13 +80,13 @@ Arena-01 в PR #73 содержит:
 8. Не объявлять statistical PASS при pending baseline.
 9. Сохранять историю запусков; очистка исторических записей не является задачей консолидации.
 
-## Порядок работ
+## Порядок работ и текущий статус
 
-1. Закрыть ревью Stage 4 characterization: PR #91 runtime harness и PR #90 modifier-order audit. Не объявлять canonical order утверждённым, пока нестабильный same-priority handler order не разрешён.
-2. Зафиксировать карту CI/CD и эксплуатационные процедуры в этом документе и RUNBOOK.
-3. Повторно проверить PR #72/#73 и выполнить контролируемый порт Arena-01 на актуальную базу.
-4. Сопоставить пять workflow на main с целевой шестиконтурной схемой.
-5. Только отдельными PR привести Actions к целевой структуре; не удалять и не переименовывать действующие workflow вслепую.
+1. Stage 4 characterization: PR #91 содержит runtime harness evidence; PR #90 — документированный аудит порядка модификаторов. Это characterization, не утверждение canonical order и не production fix.
+2. PR #92 актуализирует эту карту и RUNBOOK; Forge run `46182063192` завершился success: Build & Test, Quality Gate и Watchtower — PASS.
+3. PR #93 — controlled port Arena-01 на текущую базу. После добавления реальной JSON Schema validation требуется новый Arena CI run и ревью его исходников.
+4. После обновления документации и schema-validation повторно проверить актуальные head SHA всех PR. Ready/merge решаются отдельно для каждого PR; до такого решения все PR остаются Draft.
+5. Только отдельными PR приводить Actions к целевой структуре; не удалять и не переименовывать действующие workflow вслепую.
 
 ## Stage 4 runtime evidence (2026-11-28)
 
