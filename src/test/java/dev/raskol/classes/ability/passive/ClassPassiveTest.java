@@ -5,7 +5,9 @@ package dev.raskol.classes.ability.passive;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
+
 import dev.raskol.classes.classsystem.PlayerClass;
 
 final class ClassPassiveTest {
