@@ -278,6 +278,30 @@ public final class VanillaDamageListener implements Listener {
             }
         }
 
+        // Ограничители и пост-уроновые хуки выполняются после HIGH-модификаторов.
+    }
+
+    /**
+     * Ограничители выполняются после всех штатных HIGH-модификаторов RaskolClasses.
+     * Это не позволяет FIGHTER и классовым пассивкам обходить single-hit/burst caps.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDamageAfterModifiers(EntityDamageEvent event) {
+        if (CombatService.isSuppressed() || !(event.getEntity() instanceof Player target)) {
+            return;
+        }
+        if (target.getGameMode() == GameMode.SPECTATOR || resists.disabledIn(target.getWorld())) {
+            return;
+        }
+        DamageType type = effectiveType(event);
+        if (type == DamageType.TRUE || event.getDamage() <= 0.0) {
+            return;
+        }
+
+        Player attacker = event instanceof EntityDamageByEntityEvent by ? resolveAttacker(by) : null;
+        CombatProfile targetProfile = plugin.getCombatProfiles().profileOf(target.getUniqueId());
+        UUID uuid = target.getUniqueId();
+
         caps.applySingleHitCapCarrier(event, target);
         double scale = caps.scaleOf(target);
         double effective = scale > 0.0 ? event.getDamage() / scale : event.getDamage();
