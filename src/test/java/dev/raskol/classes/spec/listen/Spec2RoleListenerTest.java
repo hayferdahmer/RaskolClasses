@@ -16,8 +16,7 @@ final class Spec2RoleListenerTest {
 
     @Test
     void fighterModifierRemainsInHighPhaseBeforeCaps() throws Exception {
-        Method method = Spec2RoleListener.class.getDeclaredMethod(
-                "onDamageDealt", EntityDamageByEntityEvent.class);
+        Method method = Spec2RoleListener.class.getDeclaredMethod("onDamageDealt", EntityDamageByEntityEvent.class);
         EventHandler handler = method.getAnnotation(EventHandler.class);
 
         assertNotNull(handler);
