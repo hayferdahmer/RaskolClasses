@@ -87,6 +87,10 @@ public final class VanillaDamageListener implements Listener {
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
         boolean suppressed = CombatService.isSuppressed();
+        if (event instanceof EntityDamageByEntityEvent by) {
+            // Регистрируем конкретное событие до HIGH-обработчиков, чтобы вложенный damage не унаследовал scope.
+            CombatService.isOutgoingDamagePreapplied(by);
+        }
         CombatProfile targetProfile = event.getEntity() instanceof LivingEntity living
                 ? plugin.getCombatProfiles().profileOf(living.getUniqueId())
                 : null;
