@@ -22,14 +22,15 @@ public final class HunterPassives extends BaseClassPassive {
     }
 
     @Override
-    public void onDamageOut(EntityDamageByEntityEvent event, Player attacker, LivingEntity target, double damage) {
+    public double modifyOutgoingDamageBeforeCaps(Player attacker, LivingEntity target, double damage) {
         if (!enabled("predator")) {
-            return;
+            return damage;
         }
         double threshold = cfgD("predator", "threshold", 0.80);
         if (hpFraction(attacker) >= threshold) {
-            event.setDamage(damage * cfgD("predator", "multiplier", 1.20));
             plugin.getFx().procByKey(attacker, "🐺 Хищник!", "predator");
+            return damage * cfgD("predator", "multiplier", 1.20);
         }
+        return damage;
     }
 }
