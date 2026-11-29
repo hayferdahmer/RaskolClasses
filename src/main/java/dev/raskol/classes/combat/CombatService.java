@@ -650,7 +650,7 @@ public final class CombatService implements Listener {
                     try {
                         target.setNoDamageTicks(0);
                         beginSuppress();
-                        try (OutgoingDamageScope ignored = beginOutgoingDamagePreapplication(target, source)) {
+                        try (OutgoingDamageScope preappliedScope = beginOutgoingDamagePreapplication(target, source)) {
                             if (source != null) {
                                 target.damage(applyPhys, source);
                             } else {
@@ -669,7 +669,7 @@ public final class CombatService implements Listener {
                     try {
                         target.setNoDamageTicks(0);
                         beginSuppress();
-                        try (OutgoingDamageScope ignored = beginOutgoingDamagePreapplication(target, source)) {
+                        try (OutgoingDamageScope preappliedScope = beginOutgoingDamagePreapplication(target, source)) {
                             org.bukkit.damage.DamageType magic = magicType();
                             if (magic != null) {
                                 DamageSource.Builder builder = DamageSource.builder(magic);
