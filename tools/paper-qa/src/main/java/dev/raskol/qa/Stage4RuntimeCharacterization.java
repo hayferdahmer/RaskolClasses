@@ -42,6 +42,7 @@ final class Stage4RuntimeCharacterization {
         try {
             characterizeListenerOrder(qaPlugin);
             characterizeDamageCapOrder(qaPlugin);
+            characterizePreappliedDamageScope(qaPlugin);
             characterizeReflectNesting(qaPlugin);
         } catch (RuntimeException exception) {
             qaPlugin.getLogger().severe(
@@ -133,9 +134,56 @@ final class Stage4RuntimeCharacterization {
             if (!registered) {
                 throw new IllegalStateException("VanillaDamageListener HIGHEST cap handler is not registered");
             }
-            qaPlugin.getLogger().info("[RASKOL-COMBAT-QA] DAMAGE_CAP_ORDER_PASS pathA=HIGHEST_AFTER_HIGH pathB=PRECAP_PIPELINE");
+            qaPlugin.getLogger().info("[RASKOL-COMBAT-QA] DAMAGE_CAP_ORDER_PASS pathA=HIGHEST_AFTER_HIGH");
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException("Unable to inspect Path A cap handler", exception);
+        }
+    }
+
+    private static void characterizePreappliedDamageScope(JavaPlugin qaPlugin) {
+        World world = Bukkit.getWorlds().stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException("No loaded world for pre-applied scope probe"));
+        Location origin = world.getSpawnLocation().clone().add(0.0, 2.0, 0.0);
+        Entity source = null;
+        Entity victim = null;
+        PreappliedDamageScopeProbe probe = null;
+        try {
+            source = spawnPassiveMob(world, origin);
+            victim = spawnPassiveMob(world, origin.clone().add(2.0, 0.0, 0.0));
+            if (!(victim instanceof LivingEntity livingVictim)) {
+                throw new IllegalStateException("Pre-applied scope victim is not living");
+            }
+
+            probe = new PreappliedDamageScopeProbe(livingVictim.getUniqueId());
+            Bukkit.getPluginManager().registerEvents(probe, qaPlugin);
+
+            Method begin = CombatService.class.getDeclaredMethod(
+                    "beginOutgoingDamagePreapplication", Entity.class, Entity.class);
+            begin.setAccessible(true);
+            Object scope = begin.invoke(null, livingVictim, source);
+            try {
+                livingVictim.setNoDamageTicks(0);
+                livingVictim.damage(0.5, source);
+            } finally {
+                ((AutoCloseable) scope).close();
+            }
+
+            livingVictim.setNoDamageTicks(0);
+            livingVictim.damage(0.5, source);
+            if (!probe.preapplied.equals(List.of(true, false))) {
+                throw new IllegalStateException(
+                        "Expected pre-applied scope states [true, false], got " + probe.preapplied);
+            }
+            qaPlugin.getLogger().info(
+                    "[RASKOL-COMBAT-QA] PREAPPLIED_DAMAGE_SCOPE_PASS states=" + probe.preapplied);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Unable to characterize Path B pre-applied damage scope", exception);
+        } finally {
+            if (probe != null) {
+                HandlerList.unregisterAll(probe);
+            }
+            remove(source);
+            remove(victim);
         }
     }
 
@@ -222,6 +270,22 @@ final class Stage4RuntimeCharacterization {
         String state = visibleAfterInnerEnd ? "DEPTH_SAFE" : "NESTED_CLEAR_BUG";
         qaPlugin.getLogger().warning(
                 "[RASKOL-COMBAT-QA] REFLECT_NESTING_CHARACTERIZED state=" + state);
+    }
+
+    private static final class PreappliedDamageScopeProbe implements Listener {
+        private final UUID targetId;
+        private final List<Boolean> preapplied = new ArrayList<>();
+
+        private PreappliedDamageScopeProbe(UUID targetId) {
+            this.targetId = targetId;
+        }
+
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = false)
+        public void onDamage(EntityDamageByEntityEvent event) {
+            if (event.getEntity().getUniqueId().equals(targetId)) {
+                preapplied.add(CombatService.isOutgoingDamagePreapplied(event));
+            }
+        }
     }
 
     private static final class GenericSpecificProbe implements Listener {
