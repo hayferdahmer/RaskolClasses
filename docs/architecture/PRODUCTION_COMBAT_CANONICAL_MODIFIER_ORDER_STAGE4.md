@@ -122,7 +122,8 @@ The NORMAL handler has materially different branches after shared offense/school
 
 ### 4.5 HIGHEST / MONITOR / application
 
-- \`CCGuard.onDamageByEntity\` first returns if suppressed. Otherwise direct Player attacks against living targets may be cancelled for STUN/FEAR, BLIND miss chance or DISARM.
+- \`VanillaDamageListener.onDamageAfterModifiers\` applies Player single-hit/burst caps at HIGHEST after the HIGH modifier listeners. Its runtime registration precedes the later-started \`CCGuard\` registration.
+- \`CCGuard.onDamageByEntity\` returns if suppressed. Otherwise direct Player attacks against living targets may be cancelled for STUN/FEAR, BLIND miss chance or DISARM.
 - \`VanillaDamageListener.onDamageMonitor\` reconciles the Path A reservation against final event cancellation/damage. Cancellation rolls back the event's reservation; final damage above reservation is recorded as overage. This is event settlement, not a health/absorption measurement.
 - MONITOR settlement is not a measurement of actual health + absorption. Paper applies the final non-cancelled event after event dispatch.
 - The isolated Paper 26.2 Path A MONITOR probe in Forge run `46180862428` observed `lowPool=20.0`, `monitorPool=20.0`, `eventDamage=4.0`, then `afterPool=16.063999176` after `target.damage()` returned (`appliedDelta=3.936000824`). This confirms that MONITOR observes the pre-application health + absorption pool for this tested path; the actual applied delta is measurable only after the synchronous damage call returns. The probe is QA characterization, not a replacement for production MONITOR settlement.
@@ -138,11 +139,12 @@ Paper EntityDamageEvent
       → Seal Amplify
       → type/school/immunity/vulnerability
       → target resistance/penetration/avoidance/defense
-      → target-side modifiers / cap / burst reservation
+      → target-side Expose modifier
   → HIGH Spec2RoleListener FIGHTER
   → HIGH PetService ownership/friendly-fire logic
   → HIGH ActiveEffectManager late effects
   → HIGH PassiveListener class passives (incl. Black Mass)
+  → HIGHEST VanillaDamageListener single-hit/burst caps + post-cap hooks
   → HIGHEST CCGuard
   → MONITOR burst settlement
   → Paper applies final event
@@ -205,6 +207,7 @@ Ability / proc call site
       → Warlock conditional resistance bypass
       → Player resistance or mob CombatProfile mitigation
       → school multiplier + Seal Amplify
+      → FIGHTER + class passives per component
       → single-hit cap + burst reservation
       → AbilitySourceContext open (Player UUID only)
       → per-component DamageAttribution scope
@@ -227,8 +230,8 @@ Ability / proc call site
 | `VanillaDamageListener` | Suppression-aware; skips ordinary Path A calculation | Same | Event still dispatches; MONITOR is a separate phase |
 | `CCGuard` | Explicitly returns when suppressed | Explicitly returns | Prevents CC from retroactively cancelling synthetic/active DoT hits |
 | `ActiveEffectManager` | Not suppression-aware | Not suppression-aware | LOW modifiers/cancellations and HIGH state/side effects may run |
-| `Spec2RoleListener` | Not suppression-aware | Not suppression-aware | FIGHTER may mutate event damage at HIGH |
-| `PassiveListener` | Not suppression-aware | Not suppression-aware | May dispatch class passives when Player attacker resolution succeeds |
+| `Spec2RoleListener` | Path B pre-applied scope suppresses duplicate FIGHTER damage mutation; other synthetic/DoT events remain visible | Not suppression-aware | FIGHTER is pre-applied by `CombatService` for Path B; DoT retains existing HIGH behavior |
+| `PassiveListener` | Path B pre-applied scope suppresses duplicate class damage mutation; passive side effects still dispatch | Not suppression-aware | Class damage modifiers are pre-applied by `CombatService` for Path B; DoT retains existing HIGH behavior |
 | `PetService` | Not suppression-aware | Not suppression-aware | Ownership/friendly-fire logic, not generic owner attribution |
 | External plugins | Unknown | Unknown | Requires actual production plugin-set characterization |
 
