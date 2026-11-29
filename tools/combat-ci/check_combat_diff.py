@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 
@@ -40,7 +41,7 @@ def is_test_path(path: str) -> bool:
 
 
 def existing_paths_at_head(paths: list[str]) -> list[str]:
-    """Исключает удалённые из HEAD файлы: они не могут подтверждать покрытие."""
+    """Оставляет только существующие в HEAD тесты-кандидаты."""
     existing = []
     for path in paths:
         result = subprocess.run(
@@ -56,14 +57,15 @@ def matching_test_exists(source_path: str, test_paths: set[str]) -> bool:
     if source_path.startswith(SELFTEST_PREFIX):
         return any(path.startswith(SELFTEST_PREFIX) or path.startswith(TEST_PREFIX) for path in test_paths)
     if source_path.startswith("src/main/java/"):
-        package_path = source_path.removeprefix("src/main/java/").rsplit("/", 1)[0]
-        package_test_prefix = TEST_PREFIX + package_path + "/"
         source_name = source_path.rsplit("/", 1)[-1].removesuffix(".java").lower()
-        return any(
-            path.startswith(package_test_prefix)
-            or (path.startswith(TEST_PREFIX) and source_name in path.lower())
-            for path in test_paths
-        )
+        expected_names = {source_name + "test", source_name + "tests", "test" + source_name}
+        for path in test_paths:
+            if not path.startswith(TEST_PREFIX) or not path.lower().endswith(".java"):
+                continue
+            test_name = path.rsplit("/", 1)[-1].removesuffix(".java").lower()
+            if test_name in expected_names:
+                return True
+        return False
 
     hints = RESOURCE_TEST_HINTS.get(source_path)
     if hints is None and source_path.startswith("src/main/resources/kits/"):
@@ -77,6 +79,7 @@ def matching_test_exists(source_path: str, test_paths: set[str]) -> bool:
 
 
 def changed_files(base: str, head: str, event_name: str) -> list[str]:
+    """Возвращает оба пути rename и сохраняет удалённые пути для аудита."""
     if not head:
         raise ValueError("Не удалось определить HEAD SHA для анализа боевого diff.")
     if not base or set(base) == {"0"}:
@@ -86,12 +89,27 @@ def changed_files(base: str, head: str, event_name: str) -> list[str]:
         ).stdout.strip()
     revision = f"{base}...{head}" if event_name == "pull_request" else f"{base} {head}"
     result = subprocess.run(
-        ["git", "diff", "--name-only", "--diff-filter=ACMRTD", *revision.split()],
+        ["git", "diff", "--name-status", "-M", *revision.split()],
         check=False, capture_output=True, text=True,
     )
     if result.returncode:
         raise RuntimeError(f"git diff завершился с ошибкой: {result.stderr.strip()}")
-    return sorted({line.strip() for line in result.stdout.splitlines() if line.strip()})
+
+    paths = set()
+    for line in result.stdout.splitlines():
+        fields = line.split("\t")
+        if not fields:
+            continue
+        status = fields[0]
+        if status.startswith(("R", "C")):
+            if len(fields) != 3:
+                raise RuntimeError(f"Некорректная запись rename/copy в git diff: {line}")
+            paths.update((fields[1], fields[2]))
+        elif status.startswith(("A", "M", "T", "D")):
+            if len(fields) != 2:
+                raise RuntimeError(f"Некорректная запись изменения в git diff: {line}")
+            paths.add(fields[1])
+    return sorted(paths)
 
 
 def audit(combat_paths: list[str], test_paths: list[str]) -> list[str]:
@@ -110,7 +128,8 @@ def main() -> int:
             os.environ.get("HEAD_SHA", ""),
             os.environ.get("EVENT_NAME", ""),
         )
-        combat = existing_paths_at_head([path for path in changed if is_combat_path(path)])
+        # Боевые пути не фильтруются по наличию в HEAD: удаление также требует аудита.
+        combat = [path for path in changed if is_combat_path(path)]
         tests = existing_paths_at_head([path for path in changed if is_test_path(path)])
     except (ValueError, RuntimeError) as exc:
         print(f"::error::{exc}")
@@ -124,8 +143,8 @@ def main() -> int:
             output.write(f"tests_changed={'true' if test_changed else 'false'}\n")
             output.write(f"combat_file_count={len(combat_changed)}\n")
             output.write(f"test_file_count={len(test_changed)}\n")
-    print(f"Изменённых файлов: {len(changed)}")
-    print(f"Боевых файлов: {len(combat_changed)}")
+    print(f"Изменённых путей: {len(changed)}")
+    print(f"Боевых путей (включая удалённые/переименованные): {len(combat_changed)}")
     print(f"Актуальных тестовых файлов: {len(tests)}")
     if not combat_changed:
         print("Боевые изменения не обнаружены: Arena-контракт проверен, статистический прогон не заявляется.")
