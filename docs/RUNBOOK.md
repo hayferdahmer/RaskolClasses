@@ -243,17 +243,17 @@ parent-группу `citizen` (default: true).
 
 **Конец исторических заметок по подсистеме предметов 1.15.0.** Актуальные процедуры официальной сборки и RIPS описаны в разделе 1.15.8 выше. Лицензия: RASKOL Proprietary License v2.0.
 
-## CI/CD и автоматизация RASKOL — актуализация 2026-11-28
+## CI/CD и автоматизация RASKOL — актуализация 2026-11-29
 
-Актуальная карта контуров, разделение ответственности, состояние Arena PR #72/#73 и порядок безопасной интеграции описаны в [CI_CD_AUTOMATION.md](CI_CD_AUTOMATION.md).
+Актуальная карта контуров, разделение ответственности и порядок безопасной интеграции описаны в [CI_CD_AUTOMATION.md](CI_CD_AUTOMATION.md).
 
 Ключевые эксплуатационные правила:
 - Forge владеет общим Maven Build/Test и Quality Gate; Watchtower — его job для реального Paper 26.2 runtime.
-- Arena должна быть отдельным GitHub Actions workflow **RASKOL Arena | Combat CI Guard**, а не job внутри Forge. На main она пока не интегрирована; отдельный workflow находится в controlled port PR #93 (Draft).
+- Arena интегрирована в `main` через PR #93 и работает как отдельный GitHub Actions workflow **RASKOL Arena | Combat CI Guard**, а не job внутри Forge. Watchtower остаётся job внутри Forge.
 - Sentinel, Archivist, Chronicle и Steward остаются специализированными workflow.
 - Не дублировать проверки, не менять required contexts и не удалять workflow до контролируемого переноса уникальных функций.
-- Исходный PR #73 diverged от main (15 commits ahead / 186 behind, merge-base `dbbccdee` на 2026-11-28); прямой merge/rebase не выполнялся. Controlled port 14 файлов создан отдельно в PR #93 поверх main SHA `a96a1a5cbdc82cc19b9242b568aa49afd433cc49`; PR #72/#73 оставлены нетронутыми.
-- PR #93 добавляет отдельный workflow, diff auditor, comparator, schemas, validators и tests. JSON Schema Draft 2020-12 validation добавлена непосредственно в probe/equipment validators; новый Arena run на обновлённом HEAD обязателен до решения о Ready.
+- Исходный PR #73 остаётся diverged от `main` (15 commits ahead / 186 behind, merge-base `dbbccdee` по состоянию на 2026-11-28); прямой merge/rebase не выполнялся. Controlled port Arena-01 из 17 файлов создан отдельно и объединён через PR #93; PR #72/#73 оставлены нетронутыми.
+- PR #93 добавил отдельный workflow, diff auditor, comparator, schemas, validators и regression tests. JSON Schema Draft 2020-12 validation встроена в probe/equipment validators. Перед merge PR #93 Arena, Forge, Sentinel и Archivist успешно прошли на одном точном PR HEAD; после merge Arena и Forge также успешно прошли на новом `main`.
 - Baseline v1.16.0 остаётся `pending`: statistical PASS запрещён до утверждения baseline и получения production-generated report. Production headless execution пока не заявляется готовым.
 - Все 20 talent nodes остаются disabled.
 
