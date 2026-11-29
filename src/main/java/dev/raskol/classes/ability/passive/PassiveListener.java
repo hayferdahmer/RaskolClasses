@@ -15,8 +15,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 
 import dev.raskol.classes.RaskolClasses;
-import dev.raskol.classes.combat.CombatService;
 import dev.raskol.classes.classsystem.PlayerClass;
+import dev.raskol.classes.combat.CombatService;
 import dev.raskol.classes.event.CustomHealEvent;
 
 /**
