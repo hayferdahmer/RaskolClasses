@@ -171,9 +171,6 @@ final class Stage4RuntimeCharacterization {
                 ((AutoCloseable) scope).close();
             }
 
-            livingVictim.setNoDamageTicks(0);
-            livingVictim.damage(0.5, source);
-
             org.bukkit.damage.DamageType magic = RegistryAccess.registryAccess()
                     .getRegistry(RegistryKey.DAMAGE_TYPE)
                     .get(NamespacedKey.minecraft("magic"));
