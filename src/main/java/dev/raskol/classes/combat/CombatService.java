@@ -173,7 +173,10 @@ public final class CombatService implements Listener {
         }
         for (OutgoingDamageFrame frame : frames) {
             if (frame.target == event.getEntity() && frame.source == event.getDamager()) {
-                return true;
+                if (frame.claimedEvent == null) {
+                    frame.claimedEvent = event;
+                }
+                return frame.claimedEvent == event;
             }
         }
         return false;
@@ -193,6 +196,7 @@ public final class CombatService implements Listener {
     private static final class OutgoingDamageFrame {
         private final Entity target;
         private final Entity source;
+        private org.bukkit.event.entity.EntityDamageByEntityEvent claimedEvent;
 
         private OutgoingDamageFrame(Entity target, Entity source) {
             this.target = target;
