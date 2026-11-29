@@ -3,6 +3,7 @@
 package dev.raskol.qa;
 
 import dev.raskol.classes.combat.CombatService;
+import dev.raskol.classes.combat.VanillaDamageListener;
 import dev.raskol.classes.effect.ActiveEffectManager;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -40,6 +41,7 @@ final class Stage4RuntimeCharacterization {
     static void run(JavaPlugin qaPlugin) {
         try {
             characterizeListenerOrder(qaPlugin);
+            characterizeDamageCapOrder(qaPlugin);
             characterizeReflectNesting(qaPlugin);
         } catch (RuntimeException exception) {
             qaPlugin.getLogger().severe(
@@ -112,6 +114,29 @@ final class Stage4RuntimeCharacterization {
                         + " genericSpecificPaperOrder=" + String.join(",", observedProbeOrder)
                         + " genericSpecificReflectionOrder=" + String.join(",", declaredProbeOrder)
                         + " probeMatchesReflectionOrder=" + probeMatchesReflectionOrder);
+    }
+
+    private static void characterizeDamageCapOrder(JavaPlugin qaPlugin) {
+        try {
+            Method method = VanillaDamageListener.class.getDeclaredMethod(
+                    "onDamageAfterModifiers", EntityDamageEvent.class);
+            EventHandler handler = method.getAnnotation(EventHandler.class);
+            if (handler == null || handler.priority() != EventPriority.HIGHEST) {
+                throw new IllegalStateException("Path A damage caps must run at HIGHEST after HIGH modifiers");
+            }
+
+            Plugin raskol = Bukkit.getPluginManager().getPlugin("RaskolClasses");
+            boolean registered = Arrays.stream(EntityDamageEvent.getHandlerList().getRegisteredListeners())
+                    .anyMatch(listener -> listener.getPlugin() == raskol
+                            && listener.getPriority() == EventPriority.HIGHEST
+                            && listener.getListener() instanceof VanillaDamageListener);
+            if (!registered) {
+                throw new IllegalStateException("VanillaDamageListener HIGHEST cap handler is not registered");
+            }
+            qaPlugin.getLogger().info("[RASKOL-COMBAT-QA] DAMAGE_CAP_ORDER_PASS pathA=HIGHEST_AFTER_HIGH pathB=PRECAP_PIPELINE");
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to inspect Path A cap handler", exception);
+        }
     }
 
     private static List<String> runGenericSpecificProbe(JavaPlugin qaPlugin) {
