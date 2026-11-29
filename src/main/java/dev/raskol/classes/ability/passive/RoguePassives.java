@@ -33,6 +33,21 @@ public final class RoguePassives extends BaseClassPassive {
     }
 
     @Override
+    public double modifyOutgoingDamageBeforeCaps(Player attacker, LivingEntity target, double damage) {
+        // «Садизм»: +3 урона при атаке со спины (КД 2 с).
+        if (enabled("sadism") && isBehind(target, attacker)) {
+            double bonus =
+                    cfgD("sadism", "bonus", 3.0) + plugin.getSpec2Service().procBonus(attacker.getUniqueId(), "sadism");
+            int cd = cfgI("sadism", "cooldown-seconds", 2);
+            if (procCdOk(attacker.getUniqueId(), "sadism", cd)) {
+                plugin.getFx().procByKey(attacker, "🗡 В спину!", "sadism");
+                return damage + bonus;
+            }
+        }
+        return damage;
+    }
+
+    @Override
     public void onDamageOut(EntityDamageByEntityEvent event, Player attacker, LivingEntity target, double damage) {
         // «Отравленные клинки»: 30% шанс → DoT NATURE poison_passive (2 с, 1 стек)
         if (enabled("poisoned_blades")) {
@@ -43,16 +58,6 @@ public final class RoguePassives extends BaseClassPassive {
             if (roll(chance) && procCdOk(attacker.getUniqueId(), "poisoned_blades", cd)) {
                 plugin.getCombat().dots().applyById(attacker, target, dotId);
                 plugin.getFx().procByKey(attacker, "☠ Яд!", "poisoned_blades");
-            }
-        }
-        // «Садизм»: +3 урона при атаке со спины (КД 2 с)
-        if (enabled("sadism") && isBehind(target, attacker)) {
-            double bonus =
-                    cfgD("sadism", "bonus", 3.0) + plugin.getSpec2Service().procBonus(attacker.getUniqueId(), "sadism");
-            int cd = cfgI("sadism", "cooldown-seconds", 2);
-            if (procCdOk(attacker.getUniqueId(), "sadism", cd)) {
-                event.setDamage(damage + bonus);
-                plugin.getFx().procByKey(attacker, "🗡 В спину!", "sadism");
             }
         }
     }
