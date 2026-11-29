@@ -16,6 +16,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import dev.raskol.classes.RaskolClasses;
+import dev.raskol.classes.combat.CombatService;
 import dev.raskol.classes.config.ConfigReads;
 import dev.raskol.classes.event.CustomHealEvent;
 import dev.raskol.classes.spec.SpecRole;
@@ -75,6 +76,9 @@ public final class Spec2RoleListener implements Listener {
     /** FIGHTER: множитель исходящего урона. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamageDealt(EntityDamageByEntityEvent event) {
+        if (CombatService.isOutgoingDamagePreapplied(event)) {
+            return;
+        }
         Player attacker = resolveAttacker(event.getDamager());
         if (attacker == null || event.getDamage() <= 0.0) {
             return;
