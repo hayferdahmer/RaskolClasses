@@ -79,13 +79,13 @@ public final class PassiveListener implements Listener {
         if (attacker != null && event.getEntity() instanceof LivingEntity target) {
             ClassPassive p = passives.get(plugin.getClassProvider().getClassOf(attacker));
             if (p != null) {
+                p.onDamageOut(event, attacker, target, event.getDamage());
                 if (!CombatService.isOutgoingDamagePreapplied(event)) {
                     double modified = p.modifyOutgoingDamageBeforeCaps(attacker, target, event.getDamage());
                     if (Double.isFinite(modified) && modified >= 0.0 && modified != event.getDamage()) {
                         event.setDamage(modified);
                     }
                 }
-                p.onDamageOut(event, attacker, target, event.getDamage());
             }
         }
         if (event.getEntity() instanceof Player victim) {
