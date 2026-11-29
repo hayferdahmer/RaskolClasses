@@ -17,8 +17,8 @@ final class CombatServiceTest {
     void preAppliedScopeGuardIsFalseWithoutAnEventOrActiveScope() throws Exception {
         assertFalse(CombatService.isOutgoingDamagePreapplied(null));
 
-        Method scopeFactory = CombatService.class.getDeclaredMethod(
-                "beginOutgoingDamagePreapplication", Entity.class, Entity.class);
+        Method scopeFactory =
+                CombatService.class.getDeclaredMethod("beginOutgoingDamagePreapplication", Entity.class, Entity.class);
         assertTrue(Modifier.isPrivate(scopeFactory.getModifiers()));
         assertTrue(AutoCloseable.class.isAssignableFrom(scopeFactory.getReturnType()));
     }
