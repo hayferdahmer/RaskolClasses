@@ -25,7 +25,6 @@ import dev.raskol.classes.api.combat.CombatProfile;
 import dev.raskol.classes.attribute.Hp;
 import dev.raskol.classes.attribute.PowerService;
 import dev.raskol.classes.classsystem.PlayerClass;
-import dev.raskol.classes.spec.SpecRole;
 import dev.raskol.classes.combat.dot.DotService;
 import dev.raskol.classes.combat.school.ElementalResistService;
 import dev.raskol.classes.combat.school.PenTraitsService;
@@ -36,6 +35,7 @@ import dev.raskol.classes.combat.school.SchoolImmunity;
 import dev.raskol.classes.combat.school.SchoolMitigation;
 import dev.raskol.classes.config.ConfigReads;
 import dev.raskol.classes.config.RaskolConfig;
+import dev.raskol.classes.spec.SpecRole;
 
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
@@ -298,8 +298,8 @@ public final class CombatService implements Listener {
             return damage;
         }
         if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
-            double bonus = ConfigReads.finiteDouble(
-                    plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
+            double bonus =
+                    ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
             damage *= 1.0 + bonus;
         }
         return plugin.getPassives().modifyOutgoingDamageBeforeCaps(attacker, target, damage);
