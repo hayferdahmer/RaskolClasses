@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -26,6 +27,8 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 
 /**
  * Изолированная Paper 26.2 characterization-проверка Stage 4.
@@ -170,9 +173,29 @@ final class Stage4RuntimeCharacterization {
 
             livingVictim.setNoDamageTicks(0);
             livingVictim.damage(0.5, source);
-            if (!probe.preapplied.equals(List.of(true, false))) {
+
+            org.bukkit.damage.DamageType magic = RegistryAccess.registryAccess()
+                    .getRegistry(RegistryKey.DAMAGE_TYPE)
+                    .get(NamespacedKey.minecraft("magic"));
+            if (magic == null) {
+                throw new IllegalStateException("Paper magic damage type is unavailable");
+            }
+            Object magicScope = begin.invoke(null, livingVictim, source);
+            try {
+                livingVictim.setNoDamageTicks(0);
+                org.bukkit.damage.DamageSource.Builder builder = org.bukkit.damage.DamageSource.builder(magic)
+                        .withDirectEntity(source)
+                        .withCausingEntity(source);
+                livingVictim.damage(0.5, builder.build());
+            } finally {
+                ((AutoCloseable) magicScope).close();
+            }
+
+            livingVictim.setNoDamageTicks(0);
+            livingVictim.damage(0.5, source);
+            if (!probe.preapplied.equals(List.of(true, true, false))) {
                 throw new IllegalStateException(
-                        "Expected pre-applied scope states [true, false], got " + probe.preapplied);
+                        "Expected physical/magic/out-of-scope states [true, true, false], got " + probe.preapplied);
             }
             qaPlugin.getLogger().info(
                     "[RASKOL-COMBAT-QA] PREAPPLIED_DAMAGE_SCOPE_PASS states=" + probe.preapplied);
