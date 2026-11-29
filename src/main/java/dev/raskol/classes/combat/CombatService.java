@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.combat;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -18,10 +20,12 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
 
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.ability.WarlockAbilities;
+import dev.raskol.classes.ability.passive.BaseClassPassive;
 import dev.raskol.classes.api.combat.CombatProfile;
 import dev.raskol.classes.attribute.Hp;
 import dev.raskol.classes.attribute.PowerService;
 import dev.raskol.classes.classsystem.PlayerClass;
+import dev.raskol.classes.spec.SpecRole;
 import dev.raskol.classes.combat.dot.DotService;
 import dev.raskol.classes.combat.school.ElementalResistService;
 import dev.raskol.classes.combat.school.PenTraitsService;
@@ -64,6 +68,8 @@ public final class CombatService implements Listener {
     private static final ThreadLocal<Integer> SUPPRESS_DEPTH = ThreadLocal.withInitial(() -> 0);
     private static final ThreadLocal<Boolean> LEGACY_SUPPRESS = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final ThreadLocal<Boolean> REFLECT_SUPPRESS = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    /** Контекст одного синхронного Path B damage-вызова с уже применёнными модификаторами. */
+    private static final ThreadLocal<Deque<OutgoingDamageFrame>> PREAPPLIED_OUTGOING_DAMAGE = new ThreadLocal<>();
     /** 1.12.3: школа текущего каста (set перед вызовом кастера, clear после). */
     private static final ThreadLocal<School> CURRENT_CAST_SCHOOL = new ThreadLocal<>();
 
@@ -159,6 +165,67 @@ public final class CombatService implements Listener {
         REFLECT_SUPPRESS.set(Boolean.FALSE);
     }
 
+    /** Проверяет, что текущий Paper event уже получил исходящие модификаторы в Path B. */
+    public static boolean isOutgoingDamagePreapplied(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        Deque<OutgoingDamageFrame> frames = PREAPPLIED_OUTGOING_DAMAGE.get();
+        if (frames == null || event == null) {
+            return false;
+        }
+        for (OutgoingDamageFrame frame : frames) {
+            if (frame.target == event.getEntity() && frame.source == event.getDamager()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static OutgoingDamageScope beginOutgoingDamagePreapplication(Entity target, Entity source) {
+        Deque<OutgoingDamageFrame> frames = PREAPPLIED_OUTGOING_DAMAGE.get();
+        if (frames == null) {
+            frames = new ArrayDeque<>();
+            PREAPPLIED_OUTGOING_DAMAGE.set(frames);
+        }
+        OutgoingDamageFrame frame = new OutgoingDamageFrame(target, source);
+        frames.push(frame);
+        return new OutgoingDamageScope(frame, frames);
+    }
+
+    private static final class OutgoingDamageFrame {
+        private final Entity target;
+        private final Entity source;
+
+        private OutgoingDamageFrame(Entity target, Entity source) {
+            this.target = target;
+            this.source = source;
+        }
+    }
+
+    private static final class OutgoingDamageScope implements AutoCloseable {
+        private final OutgoingDamageFrame frame;
+        private final Deque<OutgoingDamageFrame> frames;
+        private boolean closed;
+
+        private OutgoingDamageScope(OutgoingDamageFrame frame, Deque<OutgoingDamageFrame> frames) {
+            this.frame = frame;
+            this.frames = frames;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            if (frames.peek() != frame) {
+                throw new IllegalStateException("Outgoing damage scopes must close in LIFO order");
+            }
+            closed = true;
+            frames.pop();
+            if (frames.isEmpty()) {
+                PREAPPLIED_OUTGOING_DAMAGE.remove();
+            }
+        }
+    }
+
     public static void setCurrentCastSchool(School school) {
         if (school == null) {
             CURRENT_CAST_SCHOOL.remove();
@@ -223,6 +290,19 @@ public final class CombatService implements Listener {
 
     public static double cappedDamage(double damage, double maxHp, double pct) {
         return CombatMath.cappedDamage(damage, maxHp, pct);
+    }
+
+    /** Применяет FIGHTER и классовую пассивку в прежнем порядке, но до Path B caps. */
+    private double applyOutgoingDamageModifiersBeforeCaps(Player attacker, LivingEntity target, double damage) {
+        if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
+            return damage;
+        }
+        if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
+            double bonus = ConfigReads.finiteDouble(
+                    plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
+            damage *= 1.0 + bonus;
+        }
+        return plugin.getPassives().modifyOutgoingDamageBeforeCaps(attacker, target, damage);
     }
 
     public void purgeBurstLog() {
@@ -522,6 +602,13 @@ public final class CombatService implements Listener {
             magicTruePart *= (1.0 + amp);
         }
 
+        // Path B: оба компонента проходят те же FIGHTER/class modifiers до single-hit и burst caps.
+        Player outgoingAttacker = BaseClassPassive.resolvePlayer(source);
+        if (outgoingAttacker != null) {
+            physPart = applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, target, physPart);
+            magicTruePart = applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, target, magicTruePart);
+        }
+
         double taken = physPart + magicTruePart;
         Player burstTarget = null;
         BurstReservationLedger.Token burstToken = null;
@@ -563,7 +650,7 @@ public final class CombatService implements Listener {
                     try {
                         target.setNoDamageTicks(0);
                         beginSuppress();
-                        try {
+                        try (OutgoingDamageScope ignored = beginOutgoingDamagePreapplication(target, source)) {
                             if (source != null) {
                                 target.damage(applyPhys, source);
                             } else {
@@ -582,7 +669,7 @@ public final class CombatService implements Listener {
                     try {
                         target.setNoDamageTicks(0);
                         beginSuppress();
-                        try {
+                        try (OutgoingDamageScope ignored = beginOutgoingDamagePreapplication(target, source)) {
                             org.bukkit.damage.DamageType magic = magicType();
                             if (magic != null) {
                                 DamageSource.Builder builder = DamageSource.builder(magic);
