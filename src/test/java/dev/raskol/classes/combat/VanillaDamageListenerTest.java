@@ -17,8 +17,8 @@ final class VanillaDamageListenerTest {
 
     @Test
     void playerCapsRunAtHighestAfterHighModifiers() throws Exception {
-        Method method = VanillaDamageListener.class.getDeclaredMethod(
-                "onDamageAfterModifiers", EntityDamageEvent.class);
+        Method method =
+                VanillaDamageListener.class.getDeclaredMethod("onDamageAfterModifiers", EntityDamageEvent.class);
         EventHandler handler = method.getAnnotation(EventHandler.class);
 
         assertNotNull(handler);
