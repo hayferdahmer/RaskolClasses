@@ -190,9 +190,9 @@ final class Stage4RuntimeCharacterization {
 
             livingVictim.setNoDamageTicks(0);
             livingVictim.damage(0.5, source);
-            if (!probe.preapplied.equals(List.of(true, true, false))) {
+            if (!probe.preapplied.equals(List.of(true, false, true, false))) {
                 throw new IllegalStateException(
-                        "Expected physical/magic/out-of-scope states [true, true, false], got " + probe.preapplied);
+                        "Expected physical/nested/magic/out-of-scope states [true, false, true, false], got " + probe.preapplied);
             }
             qaPlugin.getLogger().info(
                     "[RASKOL-COMBAT-QA] PREAPPLIED_DAMAGE_SCOPE_PASS states=" + probe.preapplied);
@@ -295,6 +295,7 @@ final class Stage4RuntimeCharacterization {
     private static final class PreappliedDamageScopeProbe implements Listener {
         private final UUID targetId;
         private final List<Boolean> preapplied = new ArrayList<>();
+        private boolean nestedTriggered;
 
         private PreappliedDamageScopeProbe(UUID targetId) {
             this.targetId = targetId;
@@ -302,8 +303,15 @@ final class Stage4RuntimeCharacterization {
 
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = false)
         public void onDamage(EntityDamageByEntityEvent event) {
-            if (event.getEntity().getUniqueId().equals(targetId)) {
-                preapplied.add(CombatService.isOutgoingDamagePreapplied(event));
+            if (!event.getEntity().getUniqueId().equals(targetId)) {
+                return;
+            }
+            boolean alreadyApplied = CombatService.isOutgoingDamagePreapplied(event);
+            preapplied.add(alreadyApplied);
+            if (alreadyApplied && !nestedTriggered && event.getEntity() instanceof LivingEntity victim) {
+                nestedTriggered = true;
+                victim.setNoDamageTicks(0);
+                victim.damage(0.25, event.getDamager());
             }
         }
     }
