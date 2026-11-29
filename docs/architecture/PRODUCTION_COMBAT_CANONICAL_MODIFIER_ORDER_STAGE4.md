@@ -7,18 +7,18 @@ SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 
 - Audited production snapshot: `a96a1a5cbdc82cc19b9242b568aa49afd433cc49`
 - Platform: Paper 26.2 / Java 25
-- Status: **source trace recorded; canonical order NOT approved**
+- Status: **source trace recorded; targeted cap-order correction implemented in the current branch; overall canonical order NOT approved**
 - Scope: documentation-only. No production code, formulas, config, balance or talents changed.
 
 Evidence labels: **Source-confirmed** means directly implemented in the snapshot; **Runtime-observed** means exercised by isolated Paper 26.2 Watchtower tests for that snapshot (not a live-server test); **Open** means not established by this audit.
 
 ## 2. Executive findings
 
-1. Path A is a Paper event pipeline: LOW listeners → `VanillaDamageListener` at NORMAL → later HIGH/HIGHEST listeners → MONITOR settlement → Paper applies the event.
+1. Path A is a Paper event pipeline: LOW listeners → `VanillaDamageListener` at NORMAL → HIGH modifiers → `VanillaDamageListener.onDamageAfterModifiers` at HIGHEST applies single-hit/burst caps → remaining HIGHEST guards → MONITOR settlement → Paper applies the event.
 2. Path B calculates in `CombatService.dealDamage`, reserves burst budget, then issues synchronous Paper damage calls under suppression and `AbilitySourceContext`.
 3. **Suppression is not a global listener bypass.** `VanillaDamageListener` and `CCGuard` explicitly check `CombatService.isSuppressed()`. The inspected damage handlers in `ActiveEffectManager`, `Spec2RoleListener`, `PassiveListener` and `PetService` do not.
 4. Thus Path B synthetic events can still be modified or observed by other listeners. `DamageAttribution` measures actual health + absorption delta around synchronous calls, and burst settlement reconciles to that amount, but this does not make pre-event formulas or side effects equivalent to Path A.
-5. Path A NORMAL is not the last modifier: FIGHTER and class passives run at HIGH; CCGuard may cancel at HIGHEST. MONITOR settlement sees final event damage/cancellation, not actual applied health/absorption.
+5. FIGHTER and class passives run at HIGH. The targeted correction moves Path A single-hit/burst caps to `VanillaDamageListener.onDamageAfterModifiers` at HIGHEST; Path B applies the same four modifiers before its formula caps. CCGuard may still cancel at HIGHEST. MONITOR settlement sees final event damage/cancellation, not actual applied health/absorption.
 6. Black Mass lifesteal is currently an event-time side effect on Path B synthetic Paper events: it reads current `event.getDamage()` through PassiveListener at HIGH, before application. `AbilitySourceContext.open()` is only called by `CombatService.dealDamage()` in this snapshot, and WarlockPassives requires the attacker UUID to match that context; ordinary Path A events therefore do not trigger Black Mass.
 7. Watchtower confirms selected event mutation, cancellation, nested settlement, absorption and source-context cases only. It does not establish complete formula parity or canonical order.
 
@@ -30,7 +30,8 @@ The map below reflects event annotations and, for the plugin's own listener inst
 |---|---|---:|---|---|
 | `ActiveEffectManager.onIncomingEarly` | EntityDamageEvent | LOW | Fall/evasion cancellation; SHIELD_WALL ×0.2 | No |
 | `ActiveEffectManager.onOutgoingEarly` | EntityDamageByEntityEvent | LOW | STEALTH ×1.5; AIMED_SHOT ×2 for arrows | No |
-| `VanillaDamageListener.onDamage` | EntityDamageEvent | NORMAL | Path A calculations | Yes |
+| `VanillaDamageListener.onDamage` | EntityDamageEvent | NORMAL | Path A calculations and mitigation; no player single-hit/burst cap | Yes |
+| `VanillaDamageListener.onDamageAfterModifiers` | EntityDamageEvent | HIGHEST | Player single-hit cap, burst reservation, reflect and post-cap hooks | Yes (suppressed events skipped) |
 | `Spec2RoleListener.onDamageDealt` | EntityDamageByEntityEvent | HIGH | FIGHTER outgoing multiplier; registered before PetService | No |
 | `PetService.onDamageByEntity` | EntityDamageByEntityEvent | HIGH | Pet ownership/friendly-fire and retargeting; registered after Spec2RoleListener and before ActiveEffectManager | No |
 | `ActiveEffectManager.onIncomingLate` / `onOutgoingLate` | EntityDamageEvent / EntityDamageByEntityEvent | HIGH | Break target/attacker stealth; consume AIMED_SHOT, slow; BLOOD_FURY proc damage; registered after PetService | No |
@@ -75,7 +76,7 @@ Source-confirmed sequence inside `onDamage`:
 6. For living targets, apply immunity/school multiplier and target CombatProfile immunity/vulnerability; may cancel and return.
 7. For non-Player targets with CombatProfile, apply channel/school resistance and available source penetration; eligible reflect handling follows.
 8. For Player targets, continue Player-specific eligibility, true-damage, avoidance and defensive-mitigation branches in the method.
-9. Apply target-side modifiers, single-hit cap and burst reservation when their conditions apply.
+9. Apply target-side Expose multiplier. Player single-hit/burst caps are deferred to the HIGHEST handler so HIGH modifiers are included.
 10. If reservation exists, bind a rollback/settlement handle to this exact event identity.
 
 This is only the NORMAL handler's work, not the entire Path A pipeline. Later HIGH handlers can still modify event damage.
@@ -164,7 +165,8 @@ Source-confirmed broad sequence in `CombatService.dealDamage`:
 7. Resolve Warlock low-health magic-resistance bypass condition.
 8. Apply Player resistance/penetration/elemental mitigation or target CombatProfile immunity, channel/school resistance and vulnerability for non-Player targets.
 9. Apply cast-school multiplier and target Seal Amplify.
-10. Apply single-hit cap and burst reservation unless `allowOverCap` applies.
+10. Apply FIGHTER and class passive modifiers to each physical/magic component in the original listener order (FIGHTER, then class passive).
+11. Apply single-hit cap and burst reservation unless `allowOverCap` applies.
 11. Open `AbilitySourceContext`; UUID is populated only for Player sources.
 12. Apply physical and magic components through synchronous Paper damage calls. Each call is wrapped in suppression and a `DamageAttribution` scope.
 13. Finish attribution using actual health + absorption deltas; settle burst reservation against attributed applied damage.
@@ -179,14 +181,14 @@ The synchronous `target.damage(...)` calls still dispatch Paper events. Suppress
 Eligible synthetic events may still reach:
 - LOW `ActiveEffectManager` incoming/outgoing handlers;
 - HIGH `ActiveEffectManager` late handlers;
-- HIGH `Spec2RoleListener` FIGHTER multiplier;
-- HIGH `PassiveListener` class passives;
+- HIGH `Spec2RoleListener` (FIGHTER damage mutation is skipped when the matching Path B pre-applied scope is active);
+- HIGH `PassiveListener` (class damage mutation is skipped when pre-applied; non-damage side effects such as Rogue Poisoned Blades still dispatch);
 - HIGH `PetService` handler when damager/target conditions match;
 - external plugin handlers at any priority.
 
 `CCGuard` sees suppression and returns. `VanillaDamageListener` sees suppression and skips its ordinary Path A calculation. The MONITOR handler is a separate handler and must be evaluated according to whether a matching Path A reservation handle exists.
 
-Because Path B measures actual health + absorption around the synchronous call, event mutations/cancellation that affect application are reflected in attribution. However, the Path B formula and reservation were computed before those Paper listeners ran. Settlement reconciles the difference; it does not move the earlier cap or formula stages.
+Because Path B measures actual health + absorption around the synchronous call, event mutations/cancellation that affect application are reflected in attribution. The targeted correction now applies FIGHTER, Warrior Execute, Hunter Predator and Rogue Sadism to each component before Path B single-hit/burst reservation, then uses a target/source-identity scope to prevent those same four damage modifiers from being applied a second time by the synthetic HIGH listeners. Other unsuppressed-by-context listeners may still modify the synthetic event after reservation; that broader issue remains outside this targeted correction.
 
 `DamageAttribution` excludes nested damage from a parent frame only when the nested operation opens its own child attribution scope (the current nested `CombatService.dealDamage` path). A direct `target.damage(...)` call made by an event listener does not create a child frame; its defensive-pool delta remains included in the parent's measured delta. This is a source-confirmed boundary and needs a dedicated runtime characterization before claiming exact per-origin attribution in the presence of direct nested event damage.
 
@@ -450,3 +452,14 @@ Review decisions recorded:
 5. Only after those gaps are characterized should shared / Path A / Path B / conditional / post-application classification be frozen and golden characterization tests / Combat Resolver contracts be designed.
 
 No production code/formulas changed. No talents enabled. No PR merged.
+
+## 8. Targeted modifier-before-cap correction
+
+The approved narrow correction changes only ordering; it does not change formulas, coefficients, configured proc chances, thresholds, cooldowns or cap values.
+
+- **Path A:** `VanillaDamageListener.onDamage` retains offense, school, avoidance and resistance calculation at NORMAL. FIGHTER and class passives retain their HIGH listener order. `VanillaDamageListener.onDamageAfterModifiers` now applies single-hit/burst caps at HIGHEST, after those HIGH handlers.
+- **Path B:** `CombatService.dealDamage` applies FIGHTER first and the class passive second to each physical/magic component immediately before single-hit/burst cap calculation. This preserves the existing FIGHTER → class-passive composition order and per-component proc/cooldown behavior.
+- The synthetic Paper calls use a nested target/source identity scope. `Spec2RoleListener` and `PassiveListener` skip only the duplicate damage mutation when the matching Path B scope is active. Other passive side effects continue to dispatch.
+- Watchtower now checks that the Path A cap handler is registered at HIGHEST and characterizes physical and magic Path B scope matching plus cleanup after the scope closes.
+
+This is a targeted correction, not approval of a universal canonical modifier order. ActiveEffectManager same-instance ordering, nested event side effects, external HIGHEST listeners and full Path A/Path B formula parity remain separate open questions.
