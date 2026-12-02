@@ -35,8 +35,8 @@
 - PR #91 — Path A / Path B runtime characterization, интегрирован.
 - PR #93 — Arena-01 controlled port, интегрирован; старые PR #72/#73 не изменялись.
 - PR #95 — targeted modifier-before-cap correction, Draft; CI на его HEAD ранее прошёл, merge не выполнен.
-- PR #97 — formula/carrier units, Black Mass post-application и nested Reflect depth, Draft; зависит от последующей синхронизации с #95.
-- PR #96 — HPpool / Plan B integrity, Draft; runtime сценарий scale < 1 ещё требуется.
+- PR #100 — formula/carrier units, Black Mass post-application и nested Reflect depth, Draft; зависит от последующей синхронизации с #95.
+- PR #99 — HPpool / Plan B integrity, Draft; runtime сценарий scale < 1 ещё требуется.
 
 Не менять формулы и баланс способностей. Не объединять PR без отдельного подтверждения.
 
@@ -60,6 +60,8 @@
 **Статус: единая модель `yaml-single` реализована в main; требуется финальная регрессионная проверка перед выпуском.**
 
 `characters.yml` schema 3 является единственным активным хранилищем профиля, прогрессии, специализаций и квестового reward ledger. `Spec2Storage` — совместимый фасад. `Spec2StorageMigration` читает legacy `spec2-storage.yml` и `spec2.yml`, проверяет backup/tmp, сохраняет единый снимок и архивирует источники только после подтверждённой записи и обновления backup.
+
+PR #101 — XP placeholders, bundled item-material validation, Watchtower scenario isolation и актуализация release documentation; Draft.
 
 Оставшиеся задачи:
 - проверить миграцию на копиях реальных данных с конфликтующими и неполными источниками;
