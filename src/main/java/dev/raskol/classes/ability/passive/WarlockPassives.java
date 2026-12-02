@@ -36,17 +36,20 @@ public final class WarlockPassives extends BaseClassPassive {
     }
 
     @Override
-    public void onDamageOut(EntityDamageByEntityEvent event, Player attacker, LivingEntity target, double damage) {
+    public void onAbilityDamageApplied(Player attacker, double formulaDamage) {
         if (!enabled("black_mass") || CombatService.reflectSuppressed()) {
             return;
         }
         if (!attacker.getUniqueId().equals(CombatService.abilitySourceMark())) {
-            return; // только урон способностей, не авто-атаки
+            return;
         }
-        double ls = damage * cfgD("black_mass", "lifesteal", 0.0666);
-        double scale = plugin.getAttributes().scale(attacker);
-        if (scale > 0.0 && ls > 0.0) {
-            plugin.getHpBarService().heal(attacker, ls / scale);
+        if (!Double.isFinite(formulaDamage) || formulaDamage <= 0.0) {
+            return;
+        }
+        double heal = formulaDamage * cfgD("black_mass", "lifesteal", 0.0666);
+        if (heal > 0.0 && Double.isFinite(heal)) {
+            // Считаем один раз после фактического применения обоих каналов урона.
+            plugin.getHpBarService().heal(attacker, heal);
             plugin.getFx().procByKey(attacker, "☾ Чёрная Месса", "black_mass");
         }
     }
