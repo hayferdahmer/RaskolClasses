@@ -23,9 +23,9 @@
 |---|---|---|---|
 | [#94](https://github.com/hayferdahmer/RaskolClasses/pull/94) | Pin Paper QA Surefire | Draft | Повторить Forge/Watchtower после Maven Central 429 |
 | [#95](https://github.com/hayferdahmer/RaskolClasses/pull/95) | Modifier-before-cap correction | Draft | Финальное ревью, затем отдельное решение Ready/merge |
-| [#96](https://github.com/hayferdahmer/RaskolClasses/pull/96) | HPpool / Plan B integrity | Draft | Forge, Quality Gate, Watchtower с формульным HP > 1024 |
-| [#97](https://github.com/hayferdahmer/RaskolClasses/pull/97) | Combat formula units / Black Mass / Reflect | Draft | Forge, Arena, Watchtower; после #95 — синхронизация и повторная проверка |
-| [#98](https://github.com/hayferdahmer/RaskolClasses/pull/98) | Unified progression storage / XP placeholders / integrations | Draft | Forge, Storage Integrity, Watchtower; data-copy migration validation |
+| [#99](https://github.com/hayferdahmer/RaskolClasses/pull/99) | HPpool / Plan B integrity | Draft | Forge, Quality Gate, Watchtower с формульным HP > 1024 |
+| [#100](https://github.com/hayferdahmer/RaskolClasses/pull/100) | Combat formula units / Black Mass / Reflect | Draft | Forge, Arena, Watchtower; после #95 — синхронизация и повторная проверка |
+| [#101](https://github.com/hayferdahmer/RaskolClasses/pull/101) | Unified progression storage / XP placeholders / integrations | Draft | Forge, Storage Integrity, Watchtower; data-copy migration validation |
 
 Открытые PR не считаются частью main до фактического merge. PR #95 и #97 затрагивают пересекающиеся боевые файлы; перед объединением #97 требуется интеграция #95 и обновление ветки через штатный GitHub Update branch.
 
