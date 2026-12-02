@@ -206,7 +206,7 @@ DotView:
 
 ## 6. Что нельзя связывать напрямую
 
-- Не связывать CharacterView с текущим AuraSkills-backed CharacterLevelService.
+- Не связывать CharacterView с AuraSkills или legacy SkillLevelProvider; читать уровень/XP из собственного progression profile через опубликованный snapshot.
 - Не передавать ResourceState в виджеты.
 - Не передавать DotInstance и изменяемые effect maps в snapshot.
 - Не передавать Bukkit Entity в долговременное состояние HUD.
@@ -215,11 +215,15 @@ DotView:
 - Не привязывать внутренние контракты к PlaceholderAPI.
 - Не использовать `RaskolClasses` как service locator внутри каждого widget.
 
-## 7. Зависимости от будущей RPG Core 1.16.0
+## 7. Интеграция с RPG Core 1.16.0
 
-HUD должен интегрироваться через стабильные query contracts, которые будут реализованы новыми системами:
-- Character progression 1–60;
-- XP и прогресс следующего уровня;
+HUD интегрируется через стабильные query contracts. Character progression 1–60, текущий XP и XP до следующего уровня уже реализованы в RPG Core и публикуются `PaperHudSnapshotProvider` из собственного профиля. Остальные read contracts должны оставаться независимыми от внутренней модели YAML, миграций профиля и реализации XP curve:
+- class lock;
+- specialization v160;
+- STR/AGI/INT;
+- equipment/gear stats;
+- talents;
+- class resources.
 - class lock;
 - specialization v160;
 - STR/AGI/INT;
