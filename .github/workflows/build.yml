@@ -340,7 +340,7 @@ jobs:
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_DIRECT_NESTED_CHARACTERIZED" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_CANCELLED_HIT_CHARACTERIZED" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_MULTI_COMPONENT_CHARACTERIZED" server.log \
-              && grep -Fq "[RASKOL-COMBAT-QA] ACTIVE_EFFECT_SAME_INSTANCE_ORDER_CHARACTERIZED" server.log \
+              && grep -Fq "[RASKOL-COMBAT-QA] ACTIVE_EFFECT_BLOOD_FURY_SUPPRESSION_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] DOT_SUPPRESSION_CHARACTERIZED" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] PATH_A_MONITOR_PREAPPLICATION_CHARACTERIZED" server.log; then
               MATRIX_READY=1
