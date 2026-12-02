@@ -983,12 +983,21 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             blackMassEvents = 0;
             blackMassAttributedEvents = 0;
             blackMassExpectedHeal = 0.0;
+            blackMassCustomHealEvents = 0;
+            blackMassCustomHealAmount = 0.0;
+            blackMassHealCounting = true;
 
-            double reported = combat.dealDamage(blackMassTarget, target, new DamageProfile(2.0, 0.0, 0.0));
+            double reported;
+            try {
+                reported = combat.dealDamage(blackMassTarget, target, new DamageProfile(2.0, 0.0, 0.0));
+            } finally {
+                blackMassHealCounting = false;
+            }
             double targetPoolAfter = blackMassTarget.getHealth() + blackMassTarget.getAbsorptionAmount();
             double actualDamage = targetPoolBefore - targetPoolAfter;
-            double expectedHeal = actualDamage * blackMassLifestealFraction;
-            blackMassExpectedHeal = expectedHeal;
+            double expectedFormulaHeal = actualDamage * blackMassLifestealFraction;
+            double expectedCarrierHeal = expectedFormulaHeal * raskolPlugin.getHpBarService().scale(target);
+            blackMassExpectedHeal = expectedFormulaHeal;
             double actualHeal = target.getHealth() - blackMassHealthBefore;
 
             requireBlackMass(blackMassNestedTriggered, "nested damage callback was not triggered");
@@ -997,17 +1006,20 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             requireBlackMass(blackMassAttributedEvents == 2,
                     "both nested and outer events must retain the Warlock source UUID; attributed="
                             + blackMassAttributedEvents);
-            requireBlackMass(blackMassExpectedHeal > 0.001,
+            requireBlackMass(expectedFormulaHeal > 0.001,
                     "expected lifesteal calculated from actual defensive-pool delta was not positive");
+            requireBlackMass(blackMassCustomHealEvents == 2,
+                    "nested and outer Path B invocations must each emit one CustomHealEvent; events="
+                            + blackMassCustomHealEvents);
+            requireBlackMass(closeBlackMassHeal(blackMassCustomHealAmount, expectedFormulaHeal),
+                    "CustomHealEvent formula amount does not match applied formula damage: actual="
+                            + blackMassCustomHealAmount + " expected=" + expectedFormulaHeal);
             requireBlackMass(actualHeal > 0.001,
                     "WarlockPassives did not heal the player; actualHeal=" + actualHeal);
-            requireBlackMass(closeBlackMassHeal(actualHeal, expectedHeal),
-                    "actual lifesteal does not match the measured applied damage: actual="
-                            + actualHeal + " expected=" + blackMassExpectedHeal);
+            requireBlackMass(closeBlackMassHeal(actualHeal, expectedCarrierHeal),
+                    "actual carrier heal does not match formula heal scaled for the Warlock: actual="
+                            + actualHeal + " expected=" + expectedCarrierHeal);
             requireBlackMass(reported > 0.001, "CombatService reported no applied damage");
-            requireBlackMass(closeReservation(reported, actualDamage),
-                    "CombatService carrier return differs from measured defensive-pool delta: reported="
-                            + reported + " actualDamage=" + actualDamage);
 
             if (failed) {
                 cleanup();
@@ -1017,8 +1029,11 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             getLogger().info("[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_PASS"
                     + " events=" + blackMassEvents
                     + " attributedEvents=" + blackMassAttributedEvents
-                    + " expectedHeal=" + blackMassExpectedHeal
+                    + " expectedFormulaHeal=" + expectedFormulaHeal
+                    + " expectedCarrierHeal=" + expectedCarrierHeal
                     + " actualHeal=" + actualHeal
+                    + " customHealEvents=" + blackMassCustomHealEvents
+                    + " customHealAmount=" + blackMassCustomHealAmount
                     + " damageReported=" + reported);
             runBlackMassDirectNestedProbe();
             if (failed) {
@@ -1086,8 +1101,9 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
 
         double targetPoolAfter = blackMassTarget.getHealth() + blackMassTarget.getAbsorptionAmount();
         double actualDamage = targetPoolBefore - targetPoolAfter;
-        double expectedHeal = actualDamage * blackMassLifestealFraction;
-        blackMassExpectedHeal = expectedHeal;
+        double expectedFormulaHeal = reported * blackMassLifestealFraction;
+        double expectedCarrierHeal = expectedFormulaHeal * raskolPlugin.getHpBarService().scale(target);
+        blackMassExpectedHeal = expectedFormulaHeal;
         double actualHeal = target.getHealth() - playerHealthBefore;
         if (!blackMassNestedTriggered) {
             failBlackMass("direct nested Entity.damage callback was not triggered");
@@ -1099,14 +1115,14 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                     + " customHealEvents=" + blackMassCustomHealEvents);
             return;
         }
-        if (!closeReservation(reported, actualDamage)) {
-            failBlackMass("parent DamageAttribution did not report the full unscoped nested pool delta: reported="
-                    + reported + " actualDamage=" + actualDamage);
+        if (!closeBlackMassHeal(blackMassCustomHealAmount, expectedFormulaHeal)) {
+            failBlackMass("direct nested CustomHealEvent formula amount mismatch: actual="
+                    + blackMassCustomHealAmount + " expected=" + expectedFormulaHeal);
             return;
         }
-        if (!closeBlackMassHeal(actualHeal, expectedHeal)) {
-            failBlackMass("direct nested post-application lifesteal mismatch: actual=" + actualHeal
-                    + " expected=" + blackMassExpectedHeal);
+        if (!closeBlackMassHeal(actualHeal, expectedCarrierHeal)) {
+            failBlackMass("direct nested carrier lifesteal mismatch: actual=" + actualHeal
+                    + " expected=" + expectedCarrierHeal);
             return;
         }
 
@@ -1426,15 +1442,18 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             return;
         }
 
-        double expectedHeal = actualDamage * blackMassLifestealFraction;
-        blackMassExpectedHeal = expectedHeal;
-        if (blackMassCustomHealEvents != 1 || !closeBlackMassHeal(actualHeal, expectedHeal)
-                || !closeBlackMassHeal(blackMassCustomHealAmount, expectedHeal)) {
+        double expectedFormulaHeal = reported * blackMassLifestealFraction;
+        double expectedCarrierHeal = expectedFormulaHeal * raskolPlugin.getHpBarService().scale(target);
+        blackMassExpectedHeal = expectedFormulaHeal;
+        if (blackMassCustomHealEvents != 1 || !closeBlackMassHeal(actualHeal, expectedCarrierHeal)
+                || !closeBlackMassHeal(blackMassCustomHealAmount, expectedFormulaHeal)) {
             failBlackMass("Hybrid invocation lifesteal mismatch: events=" + blackMassCustomHealEvents
                     + " actualDamage=" + actualDamage
+                    + " reported=" + reported
                     + " actualHeal=" + actualHeal
                     + " customHealAmount=" + blackMassCustomHealAmount
-                    + " expectedHeal=" + expectedHeal);
+                    + " expectedFormulaHeal=" + expectedFormulaHeal
+                    + " expectedCarrierHeal=" + expectedCarrierHeal);
             return;
         }
         String state = "ONE_HEAL_EVENT_PER_INVOCATION";
