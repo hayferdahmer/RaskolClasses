@@ -64,11 +64,7 @@ public final class PlaceholderSnapshotService {
             raskol.put("class", playerClass == null ? "" : playerClass.getDisplayName());
             dev.raskol.classes.character.progression.CharacterExperienceService.ProgressSnapshot progression =
                     plugin.getCharacterExperience().snapshot(playerId);
-            raskol.put("level", Integer.toString(progression.level()));
-            raskol.put("xp", Long.toString(progression.currentExperience()));
-            raskol.put(
-                    "xp_to_next",
-                    Long.toString(progression.experienceToNextLevel().orElse(0L)));
+            raskol.putAll(progressionValues(progression));
             raskol.put("hp", Integer.toString((int) plugin.getHpBarService().currentFormulaHp(player)));
             raskol.put("hp_max", Integer.toString((int) plugin.getHpBarService().formulaMaxHp(playerId)));
             raskol.put("resource", Integer.toString((int) plugin.getResources().getValue(playerId)));
@@ -114,6 +110,15 @@ public final class PlaceholderSnapshotService {
                                 + exception.getMessage());
             }
         }
+    }
+
+    static Map<String, String> progressionValues(
+            dev.raskol.classes.character.progression.CharacterExperienceService.ProgressSnapshot progression) {
+        Map<String, String> values = new HashMap<>();
+        values.put("level", Integer.toString(progression.level()));
+        values.put("xp", Long.toString(progression.currentExperience()));
+        values.put("xp_to_next", Long.toString(progression.experienceToNextLevel().orElse(0L)));
+        return Map.copyOf(values);
     }
 
     private static String safe(String value) {
