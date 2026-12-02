@@ -138,10 +138,10 @@ public final class RogueAbilities extends AbstractKit {
         double mult = 1.0 + vendettaAmplifyOf(t.getUniqueId());
         if (mult != 1.0) {
             return plugin.getCombat()
-                    .dealDamage(
+                    .dealDamageFormula(
                             t, p, new DamageProfile(prof.physical() * mult, prof.magic() * mult, prof.trueDamage()));
         }
-        return plugin.getCombat().dealDamage(t, p, prof);
+        return plugin.getCombat().dealDamageFormula(t, p, prof);
     }
 
     private boolean isBehind(LivingEntity target, Player attacker) {
