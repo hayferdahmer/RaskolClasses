@@ -550,21 +550,28 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
 
             double formulaMaxHp = raskol.getHpBarService().formulaMaxHp(targetId);
             double carrierMaxHp = raskol.getHpBarService().carrierMaxHp(target);
+            double vanillaMaxHp = target.getMaxHealth();
             double hpScale = raskol.getHpBarService().scale(target);
             if (!Double.isFinite(formulaMaxHp)
                     || formulaMaxHp <= 1024.0
                     || !Double.isFinite(carrierMaxHp)
                     || carrierMaxHp > 1024.001
+                    || !Double.isFinite(vanillaMaxHp)
+                    || Math.abs(vanillaMaxHp - carrierMaxHp) > 0.05
+                    || vanillaMaxHp > 1024.001
                     || !Double.isFinite(hpScale)
                     || hpScale <= 0.0
                     || hpScale >= 1.0) {
                 fail("Plan B high-HP precondition failed: formulaMax=" + formulaMaxHp
-                        + " carrierMax=" + carrierMaxHp + " scale=" + hpScale);
+                        + " carrierMax=" + carrierMaxHp
+                        + " vanillaMax=" + vanillaMaxHp
+                        + " scale=" + hpScale);
                 return;
             }
             getLogger().info("[RASKOL-HP-QA] PLAN_B_HIGH_HP_PASS"
                     + " formulaMax=" + formulaMaxHp
                     + " carrierMax=" + carrierMaxHp
+                    + " vanillaMax=" + vanillaMaxHp
                     + " scale=" + hpScale);
 
             World world = target.getWorld();
