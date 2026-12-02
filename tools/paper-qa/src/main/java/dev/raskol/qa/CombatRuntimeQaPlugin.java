@@ -998,6 +998,9 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                     "actual lifesteal does not match the measured applied damage: actual="
                             + actualHeal + " expected=" + blackMassExpectedHeal);
             requireBlackMass(reported > 0.001, "CombatService reported no applied damage");
+            requireBlackMass(closeReservation(reported, actualDamage),
+                    "CombatService carrier return differs from measured defensive-pool delta: reported="
+                            + reported + " actualDamage=" + actualDamage);
 
             if (failed) {
                 cleanup();
@@ -1417,6 +1420,7 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
         }
 
         double expectedHeal = actualDamage * blackMassLifestealFraction;
+        blackMassExpectedHeal = expectedHeal;
         if (blackMassCustomHealEvents != 1 || !closeBlackMassHeal(actualHeal, expectedHeal)
                 || !closeBlackMassHeal(blackMassCustomHealAmount, expectedHeal)) {
             failBlackMass("Hybrid invocation lifesteal mismatch: events=" + blackMassCustomHealEvents
