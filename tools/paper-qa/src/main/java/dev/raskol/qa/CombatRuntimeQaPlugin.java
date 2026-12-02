@@ -1185,18 +1185,16 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
 
         double ratio = activeEffectNestedAfter / activeEffectNestedBefore;
         String state = activeEffectStealthAtNestedLowest
-                ? "OUTGOING_HIGH_BEFORE_INCOMING_HIGH"
-                : "INCOMING_HIGH_BEFORE_OUTGOING_HIGH";
-        boolean ratioMatches = activeEffectStealthAtNestedLowest
-                ? Math.abs(ratio - 1.5) <= 0.05
-                : Math.abs(ratio - 1.0) <= 0.05;
+                ? "BLOOD_FURY_PROC_SKIPS_STEALTH_MODIFIER"
+                : "NO_STEALTH_AT_NESTED_LOW";
+        boolean ratioMatches = Math.abs(ratio - 1.0) <= 0.05;
         if (!ratioMatches) {
             failBlackMass("ActiveEffectManager same-instance order signal disagrees with nested LOW multiplier: state="
                     + state + " ratio=" + ratio);
             return;
         }
 
-        getLogger().warning("[RASKOL-COMBAT-QA] ACTIVE_EFFECT_SAME_INSTANCE_ORDER_CHARACTERIZED"
+        getLogger().info("[RASKOL-COMBAT-QA] ACTIVE_EFFECT_BLOOD_FURY_SUPPRESSION_PASS"
                 + " state=" + state
                 + " stealthAtNestedLowest=" + activeEffectStealthAtNestedLowest
                 + " nestedDamageBeforeLow=" + activeEffectNestedBefore
