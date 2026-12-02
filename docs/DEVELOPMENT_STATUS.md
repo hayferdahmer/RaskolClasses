@@ -25,6 +25,7 @@
 | [#95](https://github.com/hayferdahmer/RaskolClasses/pull/95) | Modifier-before-cap correction | Draft | Финальное ревью, затем отдельное решение Ready/merge |
 | [#96](https://github.com/hayferdahmer/RaskolClasses/pull/96) | HPpool / Plan B integrity | Draft | Forge, Quality Gate, Watchtower с формульным HP > 1024 |
 | [#97](https://github.com/hayferdahmer/RaskolClasses/pull/97) | Combat formula units / Black Mass / Reflect | Draft | Forge, Arena, Watchtower; после #95 — синхронизация и повторная проверка |
+| [#98](https://github.com/hayferdahmer/RaskolClasses/pull/98) | Unified progression storage / XP placeholders / integrations | Draft | Forge, Storage Integrity, Watchtower; data-copy migration validation |
 
 Открытые PR не считаются частью main до фактического merge. PR #95 и #97 затрагивают пересекающиеся боевые файлы; перед объединением #97 требуется интеграция #95 и обновление ветки через штатный GitHub Update branch.
 
@@ -35,7 +36,7 @@
 | CI/CD | Forge/Arena/Sentinel/Archivist прошли на PR #92 HEAD; tree SHA совпадает с merge commit #92 | Отдельно подтвердить push-triggered runs на текущем main и единый CI на release candidate |
 | HPpool / Plan B | Формула и carrier architecture source-traced; найдены дефекты конечности лечения и два владельца MAX_HEALTH | PR #96, Paper runtime сценарии scale < 1, HP > 1024, Absorption/heal/restore |
 | Combat | Path A/B characterization; PR #95 targeted modifier ordering | PR #97, Reflect, Black Mass, formula/carrier parity, DoT/ActiveEffectManager semantics |
-| Storage / Integrations | Schema 3, unified characters.yml, migration/backup/restore, quest ledger; focused tests уже существуют | Повторная миграция на копиях реальных данных, XP persistence/quit/restart, PAPI XP placeholders, release docs |
+| Storage / Integrations | Schema 3, unified characters.yml, migration/backup/restore, quest ledger; focused tests уже существуют | Повторная миграция на копиях реальных данных, XP persistence/quit/restart, PAPI XP placeholders and release docs (in #98) |
 
 ## Release gate 1.16.0
 
