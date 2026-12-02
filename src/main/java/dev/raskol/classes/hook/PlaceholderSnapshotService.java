@@ -117,7 +117,8 @@ public final class PlaceholderSnapshotService {
         Map<String, String> values = new HashMap<>();
         values.put("level", Integer.toString(progression.level()));
         values.put("xp", Long.toString(progression.currentExperience()));
-        values.put("xp_to_next", Long.toString(progression.experienceToNextLevel().orElse(0L)));
+        values.put(
+                "xp_to_next", Long.toString(progression.experienceToNextLevel().orElse(0L)));
         return Map.copyOf(values);
     }
 
