@@ -321,8 +321,7 @@ public final class CombatService implements Listener {
     }
 
     /** Вариант формульного контракта для способностей, обходящих single-hit/burst cap. */
-    public double dealDamageFormula(
-            LivingEntity target, Entity source, DamageProfile profile, boolean allowOverCap) {
+    public double dealDamageFormula(LivingEntity target, Entity source, DamageProfile profile, boolean allowOverCap) {
         return toFormulaDamage(target, dealDamage(target, source, profile, allowOverCap));
     }
 
