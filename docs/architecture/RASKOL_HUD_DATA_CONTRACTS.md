@@ -85,7 +85,7 @@ record PlayerHudSnapshot(
 - experienceToNextLevel либо другой явно определённый progression measure;
 - состояние доступности данных.
 
-Важно: текущий `CharacterLevelService` рассчитывает уровень на основе AuraSkills и fallback-конфигурации. Этот источник будет заменён в 1.16.0. RaskolHUD не должен зависеть от `CharacterLevelService` или `SkillLevelProvider` напрямую. Для HUD нужен новый Character read contract, реализация которого будет предоставлена RPG Core.
+Актуальный контракт 1.16.0: `CharacterLevelService` читает собственный профиль, а `CharacterExperienceService.snapshot(UUID)` предоставляет уровень, XP текущего уровня и XP до следующего уровня. AuraSkills и `SkillLevelProvider` не являются источниками прогрессии. `PaperHudSnapshotProvider` уже публикует эти значения в immutable HUD snapshot; отдельный новый Character read contract для уровня/XP не требуется. При этом `HudWidgetRegistry` пока пуст, поэтому наличие данных в snapshot не означает, что отдельный видимый level/XP widget уже включён.
 
 Текущий `ClassProvider.getClassOf(Player)` может вернуть null как при отсутствии класса, так и при неразрешённом источнике. До появления более точного результата разрешения snapshot не должен выдумывать причину: статус следует обозначать как unknown/unavailable, если адаптер не может доказать отсутствие класса.
 
@@ -232,7 +232,7 @@ HUD не должен заранее зависеть от внутренней 
 ## 8. Результаты HUD-B.1
 
 - Подтверждены источники для health, resources, attributes, effects и DoT.
-- Установлено, что Character level source будет заменён в 1.16.0; нужна независимая query seam.
+- Character level/XP read source реализован в 1.16.0 через собственный профиль и уже доступен в `PaperHudSnapshotProvider`; отдельная query seam для уровня/XP не требуется.
 - Установлено, что current target selection contract отсутствует в проверенных исходниках.
 - Зафиксировано требование копировать mutable ResourceState, DotInstance и effect maps в immutable view types.
 - Runtime-код, YAML, PDC и существующие API не изменялись.
