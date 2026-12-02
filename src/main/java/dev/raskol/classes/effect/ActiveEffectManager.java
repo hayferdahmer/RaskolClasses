@@ -186,6 +186,7 @@ public final class ActiveEffectManager implements Listener {
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onOutgoingEarly(EntityDamageByEntityEvent event) {
+        // Вложенный BLOOD_FURY proc не является новой первой атакой владельца эффекта.
         if (BLOOD_FURY_ACTIVE.get()) {
             return;
         }
@@ -212,6 +213,7 @@ public final class ActiveEffectManager implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onOutgoingLate(EntityDamageByEntityEvent event) {
         Player attacker = resolveAttacker(event.getDamager());
+        // Не расходуем STEALTH/AIMED_SHOT на автоматическом возвратном proc-ударе.
         if (attacker != null && !BLOOD_FURY_ACTIVE.get()) {
             UUID id = attacker.getUniqueId();
 
