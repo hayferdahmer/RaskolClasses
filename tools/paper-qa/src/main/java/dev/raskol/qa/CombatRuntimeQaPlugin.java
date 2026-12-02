@@ -542,6 +542,25 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             target.setNoDamageTicks(0);
             targetId = target.getUniqueId();
 
+            double formulaMaxHp = raskol.getHpBarService().formulaMaxHp(targetId);
+            double carrierMaxHp = raskol.getHpBarService().carrierMaxHp(target);
+            double hpScale = raskol.getHpBarService().scale(target);
+            if (!Double.isFinite(formulaMaxHp)
+                    || formulaMaxHp <= 1024.0
+                    || !Double.isFinite(carrierMaxHp)
+                    || carrierMaxHp > 1024.001
+                    || !Double.isFinite(hpScale)
+                    || hpScale <= 0.0
+                    || hpScale >= 1.0) {
+                fail("Plan B high-HP precondition failed: formulaMax=" + formulaMaxHp
+                        + " carrierMax=" + carrierMaxHp + " scale=" + hpScale);
+                return;
+            }
+            getLogger().info("[RASKOL-HP-QA] PLAN_B_HIGH_HP_PASS"
+                    + " formulaMax=" + formulaMaxHp
+                    + " carrierMax=" + carrierMaxHp
+                    + " scale=" + hpScale);
+
             World world = target.getWorld();
             Location spawn = target.getLocation().clone().add(3.0, 0.0, 0.0);
             Entity mob = world.spawnEntity(spawn, EntityType.ZOMBIE);
