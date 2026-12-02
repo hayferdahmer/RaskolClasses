@@ -67,8 +67,14 @@ public final class HpPool {
      * Хил в formula-единицах: конвертируем в carrier через scale цели и клампим
      * по carrier. Мобы: scale = 1 (carrier == formula == ванильный max).
      */
+    static boolean isValidFormulaHealAmount(double formulaAmount) {
+        return Double.isFinite(formulaAmount) && formulaAmount > 0.0;
+    }
+
     public void healFormula(LivingEntity target, double formulaAmount) {
-        if (target == null || target.isDead() || !Double.isFinite(formulaAmount) || formulaAmount <= 0.0
+        if (target == null
+                || target.isDead()
+                || !isValidFormulaHealAmount(formulaAmount)
                 || AttributeService.maxHealthAttr() == null) {
             return;
         }
