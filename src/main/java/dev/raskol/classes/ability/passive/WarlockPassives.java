@@ -46,12 +46,21 @@ public final class WarlockPassives extends BaseClassPassive {
         if (!Double.isFinite(formulaDamage) || formulaDamage <= 0.0) {
             return;
         }
-        double heal = formulaDamage * cfgD("black_mass", "lifesteal", 0.0666);
+        double heal = blackMassHealAmount(formulaDamage, cfgD("black_mass", "lifesteal", 0.0666));
         if (heal > 0.0 && Double.isFinite(heal)) {
             // Считаем один раз после фактического применения обоих каналов урона.
             plugin.getHpBarService().heal(attacker, heal);
             plugin.getFx().procByKey(attacker, "☾ Чёрная Месса", "black_mass");
         }
+    }
+
+    static double blackMassHealAmount(double formulaDamage, double lifestealFraction) {
+        if (!Double.isFinite(formulaDamage) || formulaDamage <= 0.0
+                || !Double.isFinite(lifestealFraction) || lifestealFraction <= 0.0) {
+            return 0.0;
+        }
+        double heal = formulaDamage * lifestealFraction;
+        return Double.isFinite(heal) && heal > 0.0 ? heal : 0.0;
     }
 
     @Override
