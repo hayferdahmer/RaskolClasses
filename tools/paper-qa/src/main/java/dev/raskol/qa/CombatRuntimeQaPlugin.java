@@ -809,6 +809,13 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             cleanup();
             return;
         }
+        try {
+            // Каждый Path A сценарий должен начинаться с пустого burst ledger.
+            clearReservations(pathATargetId);
+        } catch (ReflectiveOperationException exception) {
+            failPathA("Could not isolate Path A scenario ledger: " + exception);
+            return;
+        }
 
         pathAScenario = scenario;
         outerEvent = null;
