@@ -18,5 +18,4 @@ class ItemValidatorTest {
     void rejectsLegacyUnknownGoldChestplateAlias() {
         assertThrows(IllegalArgumentException.class, () -> ItemValidator.validateMaterial("GOLD_CHESTPLATE"));
     }
-
 }
