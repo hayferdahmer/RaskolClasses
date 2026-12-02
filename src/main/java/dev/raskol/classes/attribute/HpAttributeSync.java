@@ -16,7 +16,6 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.bootstrap.runtime.PlayerCallbackRuntimeOwner;
 
-
 /**
  * 1.9.3 (план B — виртуальный пул HP):
  * Ванильный MAX_HEALTH = carrier = min(formula, 1024) — носитель-пропорция.
@@ -44,12 +43,15 @@ public final class HpAttributeSync implements Listener {
      * собственный модификатор без конкурирующей записи в baseValue.
      */
     public void sync(Player player) {
-        if (player == null || !player.isOnline()) {
+        var hpBarService = plugin.getHpBarService();
+        if (!shouldDelegate(player, hpBarService != null)) {
             return;
         }
-        if (plugin.getHpBarService() != null) {
-            plugin.getHpBarService().syncMaxHealth(player);
-        }
+        hpBarService.syncMaxHealth(player);
+    }
+
+    static boolean shouldDelegate(Player player, boolean canonicalOwnerReady) {
+        return player != null && player.isOnline() && canonicalOwnerReady;
     }
 
     /** Массовая синхронизация всех онлайн-игроков (для /rc reload и reconcile). */
