@@ -506,7 +506,7 @@ Pure-модули (`*Math`, `WeaponMastery`) не касаются Bukkit — н
 %raskolclasses_talent_points%  %raskolclasses_talents%     %raskolcrown_*%
 ```
 
-`spec`, `talent_points` и `talents` читают spec2-слой: основная спека, доступные очки, потрачено и заработано.
+`xp` показывает текущий опыт персонажа, `xp_to_next` — остаток до следующего уровня (на уровне 60 — `0`). Значения уровня и XP берутся из одного опубликованного снимка прогрессии. `spec`, `talent_points` и `talents` читают spec2-слой: основная спека, доступные очки, потрачено и заработано.
 
 </details>
 
