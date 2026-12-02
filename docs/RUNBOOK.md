@@ -8,7 +8,7 @@
 
 **Статус:** `1.16.0-SNAPSHOT`, development-only. Это не опубликованный релиз и не production-артефакт. Последний официальный GitHub Release — [v1.15.8](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.15.8). Тег `v1.16.0` и GitHub Release пока не созданы.
 
-**Целевая платформа:** Paper 26.2, Java 25; Maven compiler release 25, Paper API `26.2.build.135-stable`, `api-version: '26.2'`. CI PR #44 для Class Lock + Spec 2.0 lifecycle подтвердил Build и Analyze: 769 unit-тестов, SpotBugs 0, Spotless — 528 файлов чисты, license headers и 13 RIPS policy tests прошли. Это CI-проверка, а не live smoke test на сервере.
+**Целевая платформа:** Paper 26.2, Java 25; Maven compiler release 25, Paper API `26.2.build.135-stable`, `api-version: '26.2'`. Для PR #92 на HEAD `f14677cab63ccc13ec369f57c84484fdab1ba971` прошли Forge `46313647486` (Build & Test, Quality Gate, Watchtower), Arena `46313647404`, Sentinel `46313647410` и Archivist `46313647415`. Merge commit `62d2f18401038c3dcb44b298a1bc33eeba9ae547` имеет тот же Git tree, что и PR HEAD. Это PR-triggered CI на идентичном дереве; отдельные push-triggered post-merge runs для merge SHA ещё не подтверждены. Watchtower — изолированный Paper 26.2 QA, не live smoke test production-сервера.
 
 **Что уже входит в main:** собственная прогрессия персонажа 1–60, PvE XP, анти-фарм, квестовый reward ledger, административные команды `/rc xp` и полное удаление AuraSkills из runtime-интеграций. `characters.yml` schema 3 — единое активное хранилище уровня/XP, специализаций и квитанций квестовых наград; `Spec2Storage` является фасадом над `CharacterProfileStorage`.
 
