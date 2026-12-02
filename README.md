@@ -211,7 +211,7 @@
 - Квитанции квестовых наград хранятся в `processed-quest-rewards` того же файла; повторная доставка одного completion UUID не выдаёт XP повторно.
 - Команды администратора: `/rc xp view`, `/rc xp add`, `/rc xp set` (право `raskolclasses.admin.progression`).
 
-**Граница текущей реализации:** `characters.yml` хранит прогрессию и ledger квестовых наград (storage schema v2; schema профиля v1). Данные Spec 2.0 пока остаются в отдельном `spec2-storage.yml`. Class Lock и связанный lifecycle Spec 2.0 уже реализованы в `main`: единственная primary-группа `class_<NAME>`, конфликтующие группы блокируют определение класса, сохранённые ранги при конфликте не удаляются, а подтверждённая смена класса сбрасывает несовместимую специализацию. Фолиант использует проверяемую замену группы с откатом. Live-проверка на конфигурации LuckPerms сервера ещё не проведена. Миграция к `yaml-single` и политика Soul Tome `replace` остаются незакрытыми задачами релизного объёма 1.16.0.
+**Граница текущей реализации:** `characters.yml` schema 3 — единое активное хранилище прогрессии, специализаций и ledger квестовых наград (schema профиля v1). `Spec2Storage` — совместимый фасад; legacy `spec2-storage.yml` и `spec2.yml` мигрируются в `characters.yml`, после подтверждённой записи и backup исходники архивируются. Class Lock уже реализован в `main`: единственная primary-группа `class_<NAME>`, конфликтующие группы блокируют определение класса, сохранённые ранги при конфликте не удаляются, а подтверждённая смена класса сбрасывает несовместимую специализацию. Фолиант использует проверяемую замену группы с откатом. Live-проверка Class Lock на конфигурации LuckPerms сервера относится к 1.16.1; Soul Tome `replace` — к 1.16.4. Для 1.16.0 остаются HPpool/Combat regression, интеграционные проверки и подготовка release candidate.
 
 Подробности: [Class Lock](docs/architecture/V160_CLASS_LOCK.md) · [схема профиля](docs/architecture/V160_CHARACTER_PROFILE_STORAGE.md) · [кривая и награды](docs/architecture/V160_EXPERIENCE_PROGRESSION.md) · [операционный runbook](docs/RUNBOOK.md).
 
@@ -499,8 +499,8 @@ Pure-модули (`*Math`, `WeaponMastery`) не касаются Bukkit — н
 <sub><i>Выбей руну на табличке, табло или в чате — PlaceholderAPI подставит значение.</i></sub>
 
 ```text
-%raskolclasses_class%          %raskolclasses_level%       %raskolclasses_hp%
-%raskolclasses_hp_max%         %raskolclasses_resource%    %raskolclasses_phys_resist%
+%raskolclasses_class%          %raskolclasses_level%       %raskolclasses_xp%
+%raskolclasses_xp_to_next%      %raskolclasses_hp%           %raskolclasses_hp_max%
 %raskolclasses_magic_resist%   %raskolclasses_dodge%       %raskolclasses_parry%
 %raskolclasses_crit_melee%     %raskolclasses_crit_spell%  %raskolclasses_spec%
 %raskolclasses_talent_points%  %raskolclasses_talents%     %raskolcrown_*%
