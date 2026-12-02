@@ -59,6 +59,17 @@ public final class PassiveListener implements Listener {
         passives.values().forEach(p -> p.clear(uuid));
     }
 
+    /** Диспетчеризация постфактум после измерения реально применённого Path B урона. */
+    public void onAbilityDamageApplied(Player attacker, double formulaDamage) {
+        if (attacker == null || !Double.isFinite(formulaDamage) || formulaDamage <= 0.0) {
+            return;
+        }
+        ClassPassive passive = passives.get(plugin.getClassProvider().getClassOf(attacker));
+        if (passive != null) {
+            passive.onAbilityDamageApplied(attacker, formulaDamage);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamageByEntity(EntityDamageByEntityEvent event) {
         Player attacker = BaseClassPassive.resolvePlayer(event.getDamager());
