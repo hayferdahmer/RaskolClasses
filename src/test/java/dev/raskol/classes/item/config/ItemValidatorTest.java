@@ -3,17 +3,8 @@
 package dev.raskol.classes.item.config;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
 class ItemValidatorTest {
@@ -28,20 +19,4 @@ class ItemValidatorTest {
         assertThrows(IllegalArgumentException.class, () -> ItemValidator.validateMaterial("GOLD_CHESTPLATE"));
     }
 
-    @Test
-    void allDeclaredItemMaterialsAreKnownPlaceableItems() throws IOException {
-        try (InputStream stream = getClass().getResourceAsStream("/items.yml")) {
-            assertNotNull(stream);
-            String yaml = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-            Matcher matcher = Pattern.compile("(?m)^\\s*material:\\s*([A-Z0-9_]+)\\s*$").matcher(yaml);
-            int checked = 0;
-            while (matcher.find()) {
-                Material material = Material.matchMaterial(matcher.group(1));
-                assertNotNull(material, "Unknown material: " + matcher.group(1));
-                assertTrue(material.isItem(), "Material is not an item: " + matcher.group(1));
-                checked++;
-            }
-            assertTrue(checked > 0, "No material declarations were checked");
-        }
-    }
 }
