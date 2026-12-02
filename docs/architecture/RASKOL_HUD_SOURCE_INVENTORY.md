@@ -421,7 +421,7 @@ HUD-A source inventory завершён. Следующий шаг — **HUD-B.1
 
 - Character class доступен, если ClassProvider его разрешил. Неизвестный класс остаётся `UNAVAILABLE`.
 - Specialization/role доступны при валидной выбранной специализации; отсутствие выбора — `NOT_APPLICABLE`.
-- Character level и XP пока `UNAVAILABLE`: текущий CharacterLevelService зависит от AuraSkills и не используется как будущий RPG Core read contract.
+- Character level и XP — `AVAILABLE`: `CharacterExperienceService.snapshot(UUID)` читает профиль из `characters.yml`, а `PaperHudSnapshotProvider` публикует level/current XP/XP-to-next в snapshot. AuraSkills не используется. Отдельный видимый widget пока не включён, поскольку `HudWidgetRegistry` пуст.
 - Target пока `UNAVAILABLE(POLICY_PROVIDER_UNAVAILABLE)`: targeting application/Paper interaction runtime ещё не подключён к production root. Provider не подменяет Locked Target на crosshair target или на ложный `NONE`.
 - Combat flag читается из combat window ResourceState; точное expiry timestamp пока unavailable, поскольку ResourceState не публикует last-combat timestamp.
 - Theme ID берётся из class ID. `enabledWidgetIds` пока пустой набор без персонального HUD profile store; это не означает отключение всех будущих default widgets.
