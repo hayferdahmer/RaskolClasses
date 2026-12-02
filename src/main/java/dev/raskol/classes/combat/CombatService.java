@@ -329,9 +329,13 @@ public final class CombatService implements Listener {
     private double toFormulaDamage(LivingEntity target, double carrierDamage) {
         if (target instanceof Player player) {
             double scale = caps.scaleOf(player);
-            return scale > 0.0 && Double.isFinite(scale) ? carrierDamage / scale : carrierDamage;
+            return carrierToFormulaDamage(carrierDamage, scale);
         }
         return carrierDamage;
+    }
+
+    static double carrierToFormulaDamage(double carrierDamage, double scale) {
+        return scale > 0.0 && Double.isFinite(scale) ? carrierDamage / scale : carrierDamage;
     }
 
     public double dealDamage(LivingEntity target, Entity source, DamageProfile profile, boolean allowOverCap) {
