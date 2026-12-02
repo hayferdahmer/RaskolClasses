@@ -297,7 +297,7 @@ HUD-A/B можно начинать после определения необх
 
 Аудит существующих исходников завершён без изменений runtime-кода. Установлено, что текущие обязанности распределены между тремя разными по смыслу реализациями: HudService (ресурсный ActionBar), BossBarService (BossBar активных эффектов) и HpBarService (HP runtime, healing, persistence и частично presentation). HpBarService не является чистым HUD-модулем и должен сохранять совместимую HP facade. Обнаружены source-level проблемы reload/task ownership и per-player cleanup. Подробности, call-site примеры, конфигурационные ключи, риски и SHA файлов приведены в [RASKOL_HUD_SOURCE_INVENTORY.md](RASKOL_HUD_SOURCE_INVENTORY.md).
 
-HUD-B.1 уточнил read contracts и правила snapshot. Отдельно зафиксировано, что текущий CharacterLevelService AuraSkills-backed не может быть источником уровня в 1.16.0, а выбранная target entity не имеет единого владельца в текущем коде. Контракты и поля описаны в [RASKOL_HUD_DATA_CONTRACTS.md](RASKOL_HUD_DATA_CONTRACTS.md).
+HUD-B.1 уточнил read contracts и правила snapshot. С 1.16.0 CharacterLevelService читает собственный профиль; `PaperHudSnapshotProvider` публикует level/current XP/XP-to-next без AuraSkills. Отдельный level/XP widget пока не включён: `HudWidgetRegistry` остаётся пустым. Выбранная target entity по-прежнему не имеет единого production-владельца. Актуальные контракты и поля описаны в [RASKOL_HUD_DATA_CONTRACTS.md](RASKOL_HUD_DATA_CONTRACTS.md).
 
 **Следующий этап:** HUD-B.2 — Snapshot Schema и HUD-B.3 — Widget Contracts. Runtime implementation пока не начиналась.
 
@@ -416,7 +416,7 @@ HUD-C.4 закрыл legacy producer migration, а HUD-C.5 подключил pr
 - `PaperHudSnapshotProvider` собирает единый immutable snapshot на Paper main thread и отклоняет capture вне main thread или для offline UUID.
 - Подключены class/spec identity, formula HP, resource, STR/AGI/INT, active effects, DoT и combat state.
 - `ResourceService.readSnapshot` — read-only projection: отсутствующий runtime state даёт `Optional.empty`, resource state не создаётся и не мутируется ради отображения.
-- Неиспользуемые или пока не подключённые источники обозначаются явно: character level/XP — UNAVAILABLE до RPG Core progression read contract; Locked Target — UNAVAILABLE до production targeting adapter; combat expiry — UNAVAILABLE до публикации timestamp источником.
+- Неиспользуемые или пока не подключённые источники обозначаются явно: character level/XP доступны из собственного progression profile; отдельный видимый widget остаётся неактивным до регистрации в `HudWidgetRegistry`; Locked Target — UNAVAILABLE до production targeting adapter; combat expiry — UNAVAILABLE до публикации timestamp источником.
 - `HudCoordinator` подключён к root с round-robin budget 64 players per HUD refresh cycle. Текущий production path использует bounded fallback; event-driven dirty invalidation остаётся следующим улучшением.
 - Quit и shutdown очищают snapshot state; coordinator закрывается до channel owner.
 - Registry пока пустой, поэтому C.5 не меняет визуальный HUD и не отключает legacy frames.
