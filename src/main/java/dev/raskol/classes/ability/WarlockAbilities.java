@@ -469,7 +469,7 @@ public final class WarlockAbilities extends AbstractKit implements Listener {
             if (!plugin.getCombat().canHit(caster, t)) {
                 continue;
             }
-            double dealt = plugin.getCombat().dealDamage(t, caster, DamageProfile.magic(dmg));
+            double dealt = plugin.getCombat().dealDamageFormula(t, caster, DamageProfile.magic(dmg));
             if (dealt > 0.0) {
                 totalDealt += dealt;
                 WarlockFx.safeFx(t.getLocation(), Particle.SCULK_SOUL, 10, 0.4);
