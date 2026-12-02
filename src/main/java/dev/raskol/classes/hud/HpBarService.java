@@ -317,6 +317,13 @@ public final class HpBarService implements Listener {
         }
     }
 
+    /** Единственная точка синхронизации carrier max-health для остальных runtime owners. */
+    public void syncMaxHealth(Player player) {
+        if (player != null && player.isOnline()) {
+            applyMaxHealth(player);
+        }
+    }
+
     private void applyMaxHealth(Player player) {
         if (AttributeService.maxHealthAttr() == null) {
             return;
