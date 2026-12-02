@@ -55,8 +55,10 @@ public final class WarlockPassives extends BaseClassPassive {
     }
 
     static double blackMassHealAmount(double formulaDamage, double lifestealFraction) {
-        if (!Double.isFinite(formulaDamage) || formulaDamage <= 0.0
-                || !Double.isFinite(lifestealFraction) || lifestealFraction <= 0.0) {
+        if (!Double.isFinite(formulaDamage)
+                || formulaDamage <= 0.0
+                || !Double.isFinite(lifestealFraction)
+                || lifestealFraction <= 0.0) {
             return 0.0;
         }
         double heal = formulaDamage * lifestealFraction;
