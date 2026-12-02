@@ -61,6 +61,7 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
     private LivingEntity blackMassTarget;
     private UUID blackMassTargetId;
     private boolean blackMassNestedTriggered;
+    private double blackMassNestedReported;
     private boolean blackMassDirectNestedProbe;
     private int blackMassEvents;
     private int blackMassAttributedEvents;
@@ -289,7 +290,7 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 blackMassTarget.setNoDamageTicks(0);
                 blackMassTarget.damage(1.0, target);
             } else {
-                combat.dealDamage(blackMassTarget, target, new DamageProfile(1.0, 0.0, 0.0));
+                blackMassNestedReported = combat.dealDamage(blackMassTarget, target, new DamageProfile(1.0, 0.0, 0.0));
             }
             if (!target.getUniqueId().equals(CombatService.abilitySourceMark())) {
                 failBlackMass("outer ability source UUID was not preserved after nested damage");
@@ -983,6 +984,7 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             blackMassEvents = 0;
             blackMassAttributedEvents = 0;
             blackMassExpectedHeal = 0.0;
+            blackMassNestedReported = 0.0;
 
             double reported = combat.dealDamage(blackMassTarget, target, new DamageProfile(2.0, 0.0, 0.0));
             double targetPoolAfter = blackMassTarget.getHealth() + blackMassTarget.getAbsorptionAmount();
@@ -990,6 +992,7 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             double expectedHeal = actualDamage * blackMassLifestealFraction;
             blackMassExpectedHeal = expectedHeal;
             double actualHeal = target.getHealth() - blackMassHealthBefore;
+            double actualHealFormula = blackMassActualFormulaHeal(actualHeal);
 
             requireBlackMass(blackMassNestedTriggered, "nested damage callback was not triggered");
             requireBlackMass(blackMassEvents == 2,
@@ -1001,13 +1004,14 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                     "expected lifesteal calculated from actual defensive-pool delta was not positive");
             requireBlackMass(actualHeal > 0.001,
                     "WarlockPassives did not heal the player; actualHeal=" + actualHeal);
-            requireBlackMass(closeBlackMassHeal(actualHeal, expectedHeal),
-                    "actual lifesteal does not match the measured applied damage: actual="
-                            + actualHeal + " expected=" + blackMassExpectedHeal);
+            requireBlackMass(closeBlackMassHeal(actualHealFormula, expectedHeal),
+                    "actual lifesteal in formula units does not match measured applied damage: actual="
+                            + actualHealFormula + " expected=" + blackMassExpectedHeal);
             requireBlackMass(reported > 0.001, "CombatService reported no applied damage");
-            requireBlackMass(closeReservation(reported, actualDamage),
-                    "CombatService carrier return differs from measured defensive-pool delta: reported="
-                            + reported + " actualDamage=" + actualDamage);
+            requireBlackMass(blackMassNestedReported > 0.001, "Nested CombatService call reported no applied damage");
+            requireBlackMass(closeReservation(reported + blackMassNestedReported, actualDamage),
+                    "Nested and outer CombatService returns differ from total defensive-pool delta: outer="
+                            + reported + " nested=" + blackMassNestedReported + " actualDamage=" + actualDamage);
 
             if (failed) {
                 cleanup();
@@ -1018,8 +1022,10 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                     + " events=" + blackMassEvents
                     + " attributedEvents=" + blackMassAttributedEvents
                     + " expectedHeal=" + blackMassExpectedHeal
-                    + " actualHeal=" + actualHeal
-                    + " damageReported=" + reported);
+                    + " actualHealCarrier=" + actualHeal
+                    + " actualHealFormula=" + actualHealFormula
+                    + " outerDamageReported=" + reported
+                    + " nestedDamageReported=" + blackMassNestedReported);
             runBlackMassDirectNestedProbe();
             if (failed) {
                 cleanup();
@@ -1067,6 +1073,7 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
         blackMassEvents = 0;
         blackMassAttributedEvents = 0;
         blackMassExpectedHeal = 0.0;
+        blackMassNestedReported = 0.0;
         blackMassCustomHealEvents = 0;
         blackMassCustomHealAmount = 0.0;
         blackMassCustomHealHealerNull = false;
@@ -1089,6 +1096,7 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
         double expectedHeal = actualDamage * blackMassLifestealFraction;
         blackMassExpectedHeal = expectedHeal;
         double actualHeal = target.getHealth() - playerHealthBefore;
+        double actualHealFormula = blackMassActualFormulaHeal(actualHeal);
         if (!blackMassNestedTriggered) {
             failBlackMass("direct nested Entity.damage callback was not triggered");
             return;
@@ -1104,8 +1112,8 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                     + reported + " actualDamage=" + actualDamage);
             return;
         }
-        if (!closeBlackMassHeal(actualHeal, expectedHeal)) {
-            failBlackMass("direct nested post-application lifesteal mismatch: actual=" + actualHeal
+        if (!closeBlackMassHeal(actualHealFormula, expectedHeal)) {
+            failBlackMass("direct nested post-application lifesteal mismatch in formula units: actual=" + actualHealFormula
                     + " expected=" + blackMassExpectedHeal);
             return;
         }
@@ -1116,7 +1124,8 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 + " customHealEvents=" + blackMassCustomHealEvents
                 + " parentReported=" + reported
                 + " totalPoolDelta=" + actualDamage
-                + " actualHeal=" + actualHeal);
+                + " actualHealCarrier=" + actualHeal
+                + " actualHealFormula=" + actualHealFormula);
     }
 
     /**
@@ -1428,11 +1437,13 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
 
         double expectedHeal = actualDamage * blackMassLifestealFraction;
         blackMassExpectedHeal = expectedHeal;
-        if (blackMassCustomHealEvents != 1 || !closeBlackMassHeal(actualHeal, expectedHeal)
+        double actualHealFormula = blackMassActualFormulaHeal(actualHeal);
+        if (blackMassCustomHealEvents != 1 || !closeBlackMassHeal(actualHealFormula, expectedHeal)
                 || !closeBlackMassHeal(blackMassCustomHealAmount, expectedHeal)) {
             failBlackMass("Hybrid invocation lifesteal mismatch: events=" + blackMassCustomHealEvents
                     + " actualDamage=" + actualDamage
-                    + " actualHeal=" + actualHeal
+                    + " actualHealCarrier=" + actualHeal
+                    + " actualHealFormula=" + actualHealFormula
                     + " customHealAmount=" + blackMassCustomHealAmount
                     + " expectedHeal=" + expectedHeal);
             return;
@@ -1445,7 +1456,8 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 + " customHealEvents=" + blackMassCustomHealEvents
                 + " actualDamage=" + actualDamage
                 + " reported=" + reported
-                + " actualHeal=" + actualHeal
+                + " actualHealCarrier=" + actualHeal
+                + " actualHealFormula=" + actualHealFormula
                 + " customHealAmount=" + blackMassCustomHealAmount
                 + " healerNull=" + blackMassCustomHealHealerNull);
     }
@@ -1507,6 +1519,11 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
 
     private boolean closeReservation(double actual, double expected) {
         return Math.abs(actual - expected) < BURST_RESERVATION_TOLERANCE;
+    }
+
+    private double blackMassActualFormulaHeal(double carrierHeal) {
+        double scale = raskolPlugin.getAttributes().scale(target);
+        return scale > 0.0 && Double.isFinite(scale) ? carrierHeal / scale : carrierHeal;
     }
 
     private boolean closeBlackMassHeal(double actual, double expected) {
