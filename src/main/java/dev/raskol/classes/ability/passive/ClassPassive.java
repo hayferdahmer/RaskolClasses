@@ -33,6 +33,9 @@ public interface ClassPassive {
     /** Игрок этого класса получил урон от сущности. */
     default void onDamageIn(EntityDamageByEntityEvent event, Player victim, double damage) {}
 
+    /** Path B ability damage after actual health/absorption attribution, in formula units. */
+    default void onAbilityDamageApplied(Player attacker, double formulaDamage) {}
+
     /**
      * Пассивка этого класса как ЦЕЛИТЕЛЬ на пути лечения китов (CustomHealEvent).
      * Вызывается из PassiveListener.onCustomHeal (приоритет HIGHEST, ДО spec2-множителей).
