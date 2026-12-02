@@ -62,7 +62,13 @@ public final class PlaceholderSnapshotService {
             Map<String, String> crown = new HashMap<>();
 
             raskol.put("class", playerClass == null ? "" : playerClass.getDisplayName());
-            raskol.put("level", Integer.toString(plugin.getCharacterLevels().characterLevel(playerId)));
+            dev.raskol.classes.character.progression.CharacterExperienceService.ProgressSnapshot progression =
+                    plugin.getCharacterExperience().snapshot(playerId);
+            raskol.put("level", Integer.toString(progression.level()));
+            raskol.put("xp", Long.toString(progression.currentExperience()));
+            raskol.put(
+                    "xp_to_next",
+                    Long.toString(progression.experienceToNextLevel().orElse(0L)));
             raskol.put("hp", Integer.toString((int) plugin.getHpBarService().currentFormulaHp(player)));
             raskol.put("hp_max", Integer.toString((int) plugin.getHpBarService().formulaMaxHp(playerId)));
             raskol.put("resource", Integer.toString((int) plugin.getResources().getValue(playerId)));
