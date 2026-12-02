@@ -68,7 +68,8 @@ public final class HpPool {
      * по carrier. Мобы: scale = 1 (carrier == formula == ванильный max).
      */
     public void healFormula(LivingEntity target, double formulaAmount) {
-        if (target == null || target.isDead() || formulaAmount <= 0.0 || AttributeService.maxHealthAttr() == null) {
+        if (target == null || target.isDead() || !Double.isFinite(formulaAmount) || formulaAmount <= 0.0
+                || AttributeService.maxHealthAttr() == null) {
             return;
         }
         double carrier;
@@ -88,8 +89,17 @@ public final class HpPool {
             formula = carrier;
         }
         double s = formula > 0.0 ? carrier / formula : 1.0;
+        if (!Double.isFinite(s) || s <= 0.0) {
+            return;
+        }
         double add = formulaAmount * s;
-        double newHp = Math.min(carrier, target.getHealth() + add);
-        target.setHealth(Math.max(0.0, newHp));
+        double current = target.getHealth();
+        if (!Double.isFinite(add) || add <= 0.0 || !Double.isFinite(current) || current < 0.0) {
+            return;
+        }
+        double newHp = Math.min(carrier, current + add);
+        if (Double.isFinite(newHp)) {
+            target.setHealth(Math.max(0.0, newHp));
+        }
     }
 }
