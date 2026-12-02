@@ -239,7 +239,7 @@ public final class WarriorAbilities extends AbstractKit {
         }
         castFx(p, "bloodthirst", "ENTITY_PLAYER_ATTACK_STRONG", "CRIMSON_SPORE", 0.6f, 1.0f, 10);
         double dmg = tdmg(p, def, 10.0, 0.9);
-        double dealt = plugin.getCombat().dealDamage(t, p, DamageProfile.physical(dmg));
+        double dealt = plugin.getCombat().dealDamageFormula(t, p, DamageProfile.physical(dmg));
         double heal = dealt * 0.15;
         if (heal > 0.0) {
             // 1.14.1 (Волна 1): атрибуция целителя для роли HEALER
