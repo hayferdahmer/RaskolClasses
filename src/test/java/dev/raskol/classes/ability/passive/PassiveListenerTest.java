@@ -15,9 +15,7 @@ class PassiveListenerTest {
     @Test
     void appliedDamageDispatchRequiresPlayerAndPositiveFiniteFormulaDamage() {
         Player player = (Player) Proxy.newProxyInstance(
-                Player.class.getClassLoader(),
-                new Class<?>[] {Player.class},
-                (proxy, method, args) -> null);
+                Player.class.getClassLoader(), new Class<?>[] {Player.class}, (proxy, method, args) -> null);
 
         assertTrue(PassiveListener.isValidAppliedDamage(player, 1.0));
         assertFalse(PassiveListener.isValidAppliedDamage(null, 1.0));
