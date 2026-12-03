@@ -60,10 +60,12 @@ final class DamageIndicatorBudget {
     }
 
     private void evictOldestForTarget(UUID targetId, List<Long> evicted) {
-        for (Map.Entry<Long, UUID> entry : entries.entrySet()) {
+        var iterator = entries.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<Long, UUID> entry = iterator.next();
             if (entry.getValue().equals(targetId)) {
                 evicted.add(entry.getKey());
-                entries.remove(entry.getKey());
+                iterator.remove();
                 return;
             }
         }
