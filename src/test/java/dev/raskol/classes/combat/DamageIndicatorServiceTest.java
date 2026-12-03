@@ -42,4 +42,14 @@ class DamageIndicatorServiceTest {
         assertEquals("12.3", DamageIndicatorService.formatDamage(12.34));
         assertEquals("0.5", DamageIndicatorService.formatDamage(0.5));
     }
+
+    @Test
+    void positiveDamageBelowDisplayPrecisionNeverLooksLikeZero() {
+        assertEquals("<0.1", DamageIndicatorService.formatDamage(0.04));
+        assertEquals("<0.1", DamageIndicatorService.formatDamage(0.049));
+        assertEquals("<0.1", DamageIndicatorService.formatDamage(Double.MIN_VALUE));
+        assertEquals("0.1", DamageIndicatorService.formatDamage(0.05));
+        assertEquals("0.1", DamageIndicatorService.formatDamage(0.14));
+        assertEquals("0.2", DamageIndicatorService.formatDamage(0.15));
+    }
 }
