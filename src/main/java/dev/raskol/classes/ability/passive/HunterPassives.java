@@ -28,7 +28,13 @@ public final class HunterPassives extends BaseClassPassive {
         }
         double threshold = cfgD("predator", "threshold", 0.80);
         if (hpFraction(attacker) >= threshold) {
-            Runnable procEffect = () -> plugin.getFx().procByKey(attacker, "🐺 Хищник!", "predator");
+            Runnable procEffect = () -> {
+                try {
+                    plugin.getFx().procByKey(attacker, "🐺 Хищник!", "predator");
+                } catch (RuntimeException exception) {
+                    plugin.getLogger().warning("Не удалось выполнить эффект пассивки Хищник: " + exception.getMessage());
+                }
+            };
             if (!CombatService.deferOutgoingProcEffect(procEffect, () -> {})) {
                 procEffect.run();
             }
