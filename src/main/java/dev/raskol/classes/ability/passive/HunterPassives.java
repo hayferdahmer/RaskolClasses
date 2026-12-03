@@ -32,7 +32,8 @@ public final class HunterPassives extends BaseClassPassive {
                 try {
                     plugin.getFx().procByKey(attacker, "🐺 Хищник!", "predator");
                 } catch (RuntimeException exception) {
-                    plugin.getLogger().warning("Не удалось выполнить эффект пассивки Хищник: " + exception.getMessage());
+                    plugin.getLogger()
+                            .warning("Не удалось выполнить эффект пассивки Хищник: " + exception.getMessage());
                 }
             };
             if (!CombatService.deferOutgoingProcEffect(procEffect, () -> {})) {
