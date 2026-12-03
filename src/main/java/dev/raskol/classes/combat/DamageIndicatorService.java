@@ -62,7 +62,9 @@ public final class DamageIndicatorService {
             return;
         }
         if (!Bukkit.isPrimaryThread()) {
-            Bukkit.getScheduler().runTask(plugin, () -> show(target, source, damage, school, critical));
+            // Damage production paths are synchronous Paper events. Reject accidental
+            // async callers instead of enqueueing an unbounded task per hit.
+            plugin.getLogger().fine("[DamageIndicators] Пропущен вызов вне основного потока");
             return;
         }
         if (!target.isValid()) {
