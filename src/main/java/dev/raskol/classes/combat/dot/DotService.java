@@ -440,33 +440,10 @@ public final class DotService implements Listener {
                 if (amount <= 0.0) {
                     continue;
                 }
-                CombatService.beginSuppress();
-                CombatService.beginReflect();
-                try {
-                    target.setNoDamageTicks(0);
-                    // 1.15.6 (Волна 7, аудит 2.6-38): канал школы → тип события урона.
-                    // MAGIC/TRUE идут через magic-DamageSource: путь A не считает их
-                    // PHYSICAL (уклонение/парирование/stagger на маг-DoT исключены).
-                    School channelSchool = outcome.inst().def().school();
-                    if (channelSchool.channel() == DamageType.PHYSICAL) {
-                        target.damage(amount, owner);
-                    } else {
-                        org.bukkit.damage.DamageType magic = magicType();
-                        if (magic != null) {
-                            target.damage(
-                                    amount,
-                                    org.bukkit.damage.DamageSource.builder(magic)
-                                            .withDirectEntity(owner)
-                                            .withCausingEntity(owner)
-                                            .build());
-                        } else {
-                            target.damage(amount, owner);
-                        }
-                    }
-                } finally {
-                    CombatService.endReflect();
-                    CombatService.endSuppress();
-                }
+                // DoT carrier event остаётся подавленным для combat modifiers, но
+                // CombatService отдельно измеряет его собственный defensive-pool delta
+                // и публикует один индикатор фактически применённого тика.
+                combat.applyDotDamage(target, owner, amount, outcome.inst().def().school());
                 tickVfx(target, outcome.inst().def().school());
             }
             if (list.isEmpty()) {
