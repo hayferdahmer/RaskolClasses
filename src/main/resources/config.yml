@@ -515,6 +515,14 @@ hp-display:
     color: "#F5E6B8"
   format: "❤ {hp}/{max}"
 
+damage-indicators:
+  enabled: true
+  duration-ticks: 24
+  height-offset: 1.8
+  # Ограничения защищают сервер от лавины TextDisplay в массовых боях.
+  max-active-displays: 256
+  max-per-target: 6
+
 damage-types:
   env-lethal-scale: true
   env-lethal:
