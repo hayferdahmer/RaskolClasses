@@ -78,6 +78,21 @@ def matching_test_exists(source_path: str, test_paths: set[str]) -> bool:
     )
 
 
+def resolve_base_sha(base_sha: str, base_ref: str) -> str:
+    """Для workflow_dispatch вычисляет merge-base с явно выбранной базовой веткой."""
+    if base_sha and set(base_sha) != {"0"}:
+        return base_sha
+    if not base_ref:
+        raise ValueError("Для workflow_dispatch не задана базовая ветка BASE_REF.")
+    result = subprocess.run(
+        ["git", "merge-base", "HEAD", base_ref],
+        check=False, capture_output=True, text=True,
+    )
+    if result.returncode or not result.stdout.strip():
+        raise RuntimeError(f"Не удалось определить merge-base с {base_ref}: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
 def changed_files(base: str, head: str, event_name: str) -> list[str]:
     """Возвращает оба пути rename и сохраняет удалённые пути для аудита."""
     if not head:
@@ -123,8 +138,11 @@ def audit(combat_paths: list[str], test_paths: list[str]) -> list[str]:
 
 def main() -> int:
     try:
+        base_sha = os.environ.get("BASE_SHA", "")
+        if os.environ.get("EVENT_NAME", "") == "workflow_dispatch":
+            base_sha = resolve_base_sha(base_sha, os.environ.get("BASE_REF", ""))
         changed = changed_files(
-            os.environ.get("BASE_SHA", ""),
+            base_sha,
             os.environ.get("HEAD_SHA", ""),
             os.environ.get("EVENT_NAME", ""),
         )
