@@ -74,6 +74,7 @@ public final class CombatService implements Listener {
     private static final ThreadLocal<Deque<OutgoingDamageFrame>> PREAPPLIED_OUTGOING_DAMAGE = new ThreadLocal<>();
     /** Отложенные побочные эффекты исходящих пассивок до прохождения HIGH Paper listener. */
     private static final ThreadLocal<Deque<OutgoingProcFrame>> OUTGOING_PROC_SCOPES = new ThreadLocal<>();
+
     private static final ThreadLocal<Integer> OUTGOING_MODIFIER_DEPTH = ThreadLocal.withInitial(() -> 0);
     /** 1.12.3: школа текущего каста (set перед вызовом кастера, clear после). */
     private static final ThreadLocal<School> CURRENT_CAST_SCHOOL = new ThreadLocal<>();
