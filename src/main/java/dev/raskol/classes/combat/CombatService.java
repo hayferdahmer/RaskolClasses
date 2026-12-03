@@ -1015,7 +1015,7 @@ public final class CombatService implements Listener {
      * 1.15.6 (Волна 7, аудит 2.6-33): channel+school резист профиля моба с pen/
      * schoolPen атакующего — зеркало моб-ветви пути A (VanillaDamageListener).
      */
-    private static School damageIndicatorSchool(DamageProfile profile, School castSchool) {
+    static School damageIndicatorSchool(DamageProfile profile, School castSchool) {
         if (profile.trueDamage() > 0.0 && profile.physical() <= 0.0 && profile.magic() <= 0.0) {
             return School.TRUE;
         }

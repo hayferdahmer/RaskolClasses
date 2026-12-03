@@ -542,19 +542,21 @@ public final class VanillaDamageListener implements Listener {
     }
 
     private School indicatorSchool(EntityDamageEvent event) {
-        School castSchool = CombatService.currentCastSchool();
+        return indicatorSchool(
+                effectiveType(event), CombatService.currentCastSchool(), schoolConfig.schoolOf(event.getCause()));
+    }
+
+    static School indicatorSchool(DamageType type, School castSchool, School configuredSchool) {
         if (castSchool != null) {
             return castSchool;
         }
-        DamageType type = effectiveType(event);
         if (type == DamageType.PHYSICAL) {
             return School.PHYSICAL;
         }
         if (type == DamageType.TRUE) {
             return School.TRUE;
         }
-        School configured = schoolConfig.schoolOf(event.getCause());
-        return configured != null ? configured : School.ARCANE;
+        return configuredSchool != null ? configuredSchool : School.ARCANE;
     }
 
     private Player resolveAttacker(EntityDamageByEntityEvent by) {
