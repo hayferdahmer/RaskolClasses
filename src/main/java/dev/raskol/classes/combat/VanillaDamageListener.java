@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.combat;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 import org.bukkit.GameMode;
 import org.bukkit.entity.Entity;
@@ -54,6 +57,7 @@ public final class VanillaDamageListener implements Listener {
     private final DamageCaps caps;
     private final SchoolConfig schoolConfig;
     private final SchoolImmunity immunity;
+    private final Set<EntityDamageEvent> criticalEvents = Collections.newSetFromMap(new WeakHashMap<>());
 
     private static final long BURST_HANDLE_TTL_MILLIS = 30_000L;
 
@@ -345,6 +349,18 @@ public final class VanillaDamageListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDamageMonitor(EntityDamageEvent event) {
+        boolean critical = criticalEvents.remove(event);
+        if (event.getEntity() instanceof LivingEntity target) {
+            double finalDamage = event.getFinalDamage();
+            double scale = caps.scaleOf(target);
+            double formulaDamage = scale > 0.0 ? finalDamage / scale : finalDamage;
+            if (DamageIndicatorService.isEligible(formulaDamage, event.isCancelled(), CombatService.isSuppressed())) {
+                School school = indicatorSchool(event);
+                Entity source = event instanceof EntityDamageByEntityEvent by ? sourceEntity(by) : null;
+                combat.damageIndicators().show(target, source, formulaDamage, school, critical);
+            }
+        }
+
         BurstRollbackTracker.Handle handle = burstRollbacks.take(event);
         if (handle == null) {
             return;
@@ -510,6 +526,7 @@ public final class VanillaDamageListener implements Listener {
         }
 
         if (crit) {
+            criticalEvents.add(event);
             double baseMult = type == DamageType.PHYSICAL ? meleeMult(attacker) : spellMult(attacker);
             total *= baseMult;
             combat.critFeedback(attacker, type == DamageType.PHYSICAL);
@@ -522,6 +539,24 @@ public final class VanillaDamageListener implements Listener {
         if (Math.abs(total - base) > 1e-9 && Double.isFinite(total) && total >= 0.0) {
             event.setDamage(total);
         }
+    }
+
+    private School indicatorSchool(EntityDamageEvent event) {
+        return indicatorSchool(
+                effectiveType(event), CombatService.currentCastSchool(), schoolConfig.schoolOf(event.getCause()));
+    }
+
+    static School indicatorSchool(DamageType type, School castSchool, School configuredSchool) {
+        if (castSchool != null) {
+            return castSchool;
+        }
+        if (type == DamageType.PHYSICAL) {
+            return School.PHYSICAL;
+        }
+        if (type == DamageType.TRUE) {
+            return School.TRUE;
+        }
+        return configuredSchool != null ? configuredSchool : School.ARCANE;
     }
 
     private Player resolveAttacker(EntityDamageByEntityEvent by) {

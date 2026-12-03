@@ -56,8 +56,6 @@ public final class DotService implements Listener {
 
     private static final long TICK_MILLIS = 1000L;
 
-    private static volatile org.bukkit.damage.DamageType magicTypeCache;
-
     private final RaskolClasses plugin;
     private final CombatService combat;
     private final NamespacedKey dotKey;
@@ -67,18 +65,6 @@ public final class DotService implements Listener {
         this.plugin = plugin;
         this.combat = combat;
         this.dotKey = new NamespacedKey(plugin, "rc_dot");
-    }
-
-    /** 1.15.6 (2.6-38): magic-DamageType из реестра (кэш, лениво). */
-    private static org.bukkit.damage.DamageType magicType() {
-        org.bukkit.damage.DamageType local = magicTypeCache;
-        if (local == null) {
-            local = io.papermc.paper.registry.RegistryAccess.registryAccess()
-                    .getRegistry(io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE)
-                    .get(NamespacedKey.minecraft("magic"));
-            magicTypeCache = local;
-        }
-        return local;
     }
 
     /* ------------------------------ реестр определений ------------------------------ */
@@ -436,38 +422,21 @@ public final class DotService implements Listener {
                 if (owner == null) {
                     continue;
                 }
-                double amount = outcome.damage() * factor * (TICK_MILLIS / 1000.0) * scale;
-                if (amount <= 0.0) {
+                School school = outcome.inst().def().school();
+                // Единая точка передачи тика в атрибутированный путь CombatService.
+                // Она сохраняет cap factor, длительность тика и entity scale.
+                if (!DotTickDamage.dispatch(
+                        target,
+                        owner,
+                        outcome.damage(),
+                        factor,
+                        TICK_MILLIS / 1000.0,
+                        scale,
+                        school,
+                        combat::applyDotDamage)) {
                     continue;
                 }
-                CombatService.beginSuppress();
-                CombatService.beginReflect();
-                try {
-                    target.setNoDamageTicks(0);
-                    // 1.15.6 (Волна 7, аудит 2.6-38): канал школы → тип события урона.
-                    // MAGIC/TRUE идут через magic-DamageSource: путь A не считает их
-                    // PHYSICAL (уклонение/парирование/stagger на маг-DoT исключены).
-                    School channelSchool = outcome.inst().def().school();
-                    if (channelSchool.channel() == DamageType.PHYSICAL) {
-                        target.damage(amount, owner);
-                    } else {
-                        org.bukkit.damage.DamageType magic = magicType();
-                        if (magic != null) {
-                            target.damage(
-                                    amount,
-                                    org.bukkit.damage.DamageSource.builder(magic)
-                                            .withDirectEntity(owner)
-                                            .withCausingEntity(owner)
-                                            .build());
-                        } else {
-                            target.damage(amount, owner);
-                        }
-                    }
-                } finally {
-                    CombatService.endReflect();
-                    CombatService.endSuppress();
-                }
-                tickVfx(target, outcome.inst().def().school());
+                tickVfx(target, school);
             }
             if (list.isEmpty()) {
                 dots.remove(targetUuid);

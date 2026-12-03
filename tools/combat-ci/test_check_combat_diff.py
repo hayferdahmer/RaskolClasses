@@ -7,11 +7,28 @@ import unittest
 from unittest.mock import patch
 
 from check_combat_diff import (
-    audit, changed_files, existing_paths_at_head, is_combat_path, is_test_path, matching_test_exists,
+    audit, changed_files, existing_paths_at_head, is_combat_path, is_test_path, matching_test_exists, resolve_base_sha,
 )
 
 
 class CombatDiffAuditTests(unittest.TestCase):
+    def test_dispatch_base_ref_resolves_to_merge_base(self):
+        with patch("check_combat_diff.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout="abc123\n", stderr="")) as run:
+            self.assertEqual("abc123", resolve_base_sha("", "origin/release/1.16.0"))
+            run.assert_called_once_with(
+                ["git", "merge-base", "HEAD", "origin/release/1.16.0"],
+                check=False, capture_output=True, text=True,
+            )
+
+    def test_explicit_base_sha_takes_precedence(self):
+        with patch("check_combat_diff.subprocess.run") as run:
+            self.assertEqual("base456", resolve_base_sha("base456", "origin/release/1.16.0"))
+            run.assert_not_called()
+
+    def test_dispatch_without_base_ref_fails_closed(self):
+        with self.assertRaises(ValueError):
+            resolve_base_sha("", "")
+
     def test_combat_packages_are_detected(self):
         self.assertTrue(is_combat_path("src/main/java/dev/raskol/classes/combat/DamageService.java"))
         self.assertTrue(is_combat_path("src/main/resources/items.yml"))

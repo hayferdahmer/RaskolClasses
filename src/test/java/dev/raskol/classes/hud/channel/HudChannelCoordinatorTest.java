@@ -293,6 +293,43 @@ class HudChannelCoordinatorTest {
     }
 
     @Test
+    void unchangedPersistentActionBarIsRefreshedDuringLongIdle() {
+        Harness harness = new Harness();
+        UUID playerId = UUID.randomUUID();
+        List<WidgetFrame> frames = List.of(frame("resource", "ACTION_BAR", 10, "unchanged", OptionalLong.empty()));
+        harness.coordinator.upsertPersistentFrame(playerId, frames.get(0));
+        assertEquals(1, harness.output.actionBarWrites);
+
+        harness.now.set(1_999L);
+        harness.coordinator.tick();
+        assertEquals(1, harness.output.actionBarWrites);
+
+        harness.now.set(2_000L);
+        harness.coordinator.tick();
+        assertEquals(2, harness.output.actionBarWrites);
+        assertEquals("unchanged", harness.output.actionBars.get(playerId));
+    }
+
+    @Test
+    void restoredPersistentActionBarAlsoReceivesIdleKeepalive() {
+        Harness harness = new Harness();
+        UUID playerId = UUID.randomUUID();
+        harness.coordinator.upsertPersistentFrame(
+                playerId, frame("resource", "ACTION_BAR", 10, "resource", OptionalLong.empty()));
+        harness.coordinator.publishNotification(
+                playerId, frame("notice", "ACTION_BAR", 100, "ready", OptionalLong.of(1_500L)));
+        harness.now.set(1_500L);
+        harness.coordinator.tick();
+        assertEquals("resource", harness.output.actionBars.get(playerId));
+
+        harness.now.set(2_500L);
+        harness.coordinator.tick();
+
+        assertEquals(4, harness.output.actionBarWrites);
+        assertEquals("resource", harness.output.actionBars.get(playerId));
+    }
+
+    @Test
     void notificationRequiresAnExpiry() {
         Harness harness = new Harness();
         UUID playerId = UUID.randomUUID();

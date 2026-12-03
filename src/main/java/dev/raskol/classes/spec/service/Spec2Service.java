@@ -97,6 +97,7 @@ public final class Spec2Service {
         RATE_LIMITED,
         NO_MAIN,
         WRONG_CLASS_TREE,
+        WRONG_SPECIALIZATION,
         TREE_NOT_FOUND,
         NODE_NOT_FOUND,
         NODE_DISABLED,
@@ -110,6 +111,7 @@ public final class Spec2Service {
         OK,
         RATE_LIMITED,
         NO_MAIN,
+        WRONG_SPECIALIZATION,
         TREE_NOT_FOUND,
         NO_RANKS,
         POOR,
@@ -121,6 +123,7 @@ public final class Spec2Service {
         OK,
         RATE_LIMITED,
         NO_MAIN,
+        WRONG_SPECIALIZATION,
         TREE_NOT_FOUND,
         NODE_NOT_FOUND,
         NO_RANKS,
@@ -137,6 +140,7 @@ public final class Spec2Service {
         RATE_LIMITED,
         NO_MAIN,
         WRONG_CLASS_TREE,
+        WRONG_SPECIALIZATION,
         TREE_NOT_FOUND,
         TEMPLATE_INVALID,
         NOT_ENOUGH_POINTS,
@@ -194,6 +198,10 @@ public final class Spec2Service {
         this.plugin = plugin;
         this.storage = storage;
         this.economy = new EconomyHook(plugin);
+    }
+
+    static boolean mutationAllowed(PlayerClass currentClass, String mainSpec, String treeId) {
+        return Spec2ClassState.isSelectedMainSpec(currentClass, mainSpec, treeId);
     }
 
     public Spec2Storage storage() {
@@ -332,6 +340,9 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return PurchaseResult.WRONG_CLASS_TREE;
         }
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+            return PurchaseResult.WRONG_SPECIALIZATION;
+        }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
         if (tree == null) {
             return PurchaseResult.TREE_NOT_FOUND;
@@ -378,6 +389,12 @@ public final class Spec2Service {
         }
         if (storage.getMain(uuid) == null) {
             return ResetResult.NO_MAIN;
+        }
+        if (!classTreeIds(uuid).contains(treeId)) {
+            return ResetResult.TREE_NOT_FOUND;
+        }
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+            return ResetResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
         if (tree == null) {
@@ -428,6 +445,12 @@ public final class Spec2Service {
         }
         if (storage.getMain(uuid) == null) {
             return NodeResetResult.NO_MAIN;
+        }
+        if (!classTreeIds(uuid).contains(treeId)) {
+            return NodeResetResult.TREE_NOT_FOUND;
+        }
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+            return NodeResetResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
         if (tree == null) {
@@ -558,6 +581,9 @@ public final class Spec2Service {
         }
         if (!classTreeIds(uuid).contains(treeId)) {
             return new BuildApplyOutcome(BuildApplyResult.WRONG_CLASS_TREE, 0, 0, 0);
+        }
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+            return new BuildApplyOutcome(BuildApplyResult.WRONG_SPECIALIZATION, 0, 0, 0);
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
         if (tree == null) {

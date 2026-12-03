@@ -402,7 +402,9 @@ public final class PlusGui implements Listener {
             case NOT_ENOUGH_POINTS ->
                 player.sendMessage(msg("Не хватает очков путей: нужно " + out.needPoints() + ", доступно "
                         + out.poolPoints() + " (после сброса дерева)"));
-            case WRONG_CLASS_TREE, TREE_NOT_FOUND -> player.sendMessage(msg("⚜ Шаблон недоступен для текущей спеки"));
+            case WRONG_SPECIALIZATION ->
+                player.sendMessage(msg("⚜ Шаблон доступен только для выбранной основной специализации"));
+            case WRONG_CLASS_TREE, TREE_NOT_FOUND -> player.sendMessage(msg("⚜ Шаблон недоступен для текущего класса"));
             case TEMPLATE_INVALID -> player.sendMessage(msg("⚜ Шаблон несовместим с правилами дерева (сообщи админу)"));
             case RATE_LIMITED -> player.sendMessage(msg("Слишком часто: повтори через секунду"));
             case PRUNED ->

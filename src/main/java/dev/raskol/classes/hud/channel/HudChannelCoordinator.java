@@ -27,6 +27,8 @@ public final class HudChannelCoordinator implements HudFramePublisher, AutoClose
     private static final String ACTION_BAR = HudChannel.ACTION_BAR.name();
     private static final String BOSS_BAR = HudChannel.BOSS_BAR.name();
     private static final String SCOREBOARD = HudChannel.SCOREBOARD.name();
+    /** ActionBar client-side lifetime is finite; refresh unchanged persistent frames before expiry. */
+    private static final long ACTION_BAR_KEEPALIVE_MILLIS = 1_000L;
 
     private static final Comparator<FrameEntry> ACTION_BAR_ORDER = Comparator.comparingInt(
                     (FrameEntry entry) -> entry.frame().priority())
@@ -244,13 +246,19 @@ public final class HudChannelCoordinator implements HudFramePublisher, AutoClose
     private void reconcile(UUID playerId, PlayerChannels state, long now) {
         FrameEntry winner = selectActionBar(state, now);
         WidgetFrame desiredActionBar = winner == null ? null : winner.frame();
-        if (!sameActionBar(state.renderedActionBar, desiredActionBar)) {
+        boolean actionBarChanged = !sameActionBar(state.renderedActionBar, desiredActionBar);
+        boolean actionBarKeepaliveDue = desiredActionBar != null
+                && !actionBarChanged
+                && now - state.lastActionBarSentAtMillis >= ACTION_BAR_KEEPALIVE_MILLIS;
+        if (actionBarChanged || actionBarKeepaliveDue) {
             if (desiredActionBar == null) {
                 if (state.renderedActionBar != null) {
                     output.clearActionBar(playerId);
                 }
+                state.lastActionBarSentAtMillis = 0L;
             } else {
                 output.sendActionBar(playerId, desiredActionBar.payload());
+                state.lastActionBarSentAtMillis = now;
             }
             state.renderedActionBar = desiredActionBar;
         }
@@ -357,6 +365,7 @@ public final class HudChannelCoordinator implements HudFramePublisher, AutoClose
         private final Map<String, FrameEntry> notifications = new LinkedHashMap<>();
         private final Map<String, WidgetFrame> renderedBossBars = new HashMap<>();
         private WidgetFrame renderedActionBar;
+        private long lastActionBarSentAtMillis;
     }
 
     private record FrameEntry(WidgetFrame frame, long sequence) {}

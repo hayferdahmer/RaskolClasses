@@ -38,7 +38,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
  * 1.14.1 (Волна 1): добавлен переключатель спек (main + 2 secondary), ROW_LINE_SLOTS
  *   расширен до 9 слотов для покрытия всех узлов ряда.
  * 1.14.4 (Волна 4, П7): респец узла через ПКМ (взвод 30 с → подтверждение).
- * 1.14.7 (Спринт 2, P1-3): purgeOfflineSessions() чистит VIEW_ROW/VIEW_SPEC/
+ * 1.14.7 (Спринт 2, P1-3): purgeOfflineSessions() чистит сессионные данные рядов/узлов.
  *   NODE_RESET_ARM/RESET_ARM для оффлайн-игроков на каждом render.
  * 1.14.7 (Спринт 2, P0-6B): узлы из spec2.disabled-nodes рендерятся серыми с lore
  *   «в разработке», клик возвращает NODE_DISABLED без траты очков.
@@ -63,8 +63,6 @@ public final class TalentsTab implements BookTabView {
     private static final Map<UUID, Long> RESET_ARM = new ConcurrentHashMap<>();
     /** 1.14.0-fix (ряды): просматриваемый ряд per-player (1..6). */
     private static final Map<UUID, Integer> VIEW_ROW = new ConcurrentHashMap<>();
-    /** 1.14.1 (Волна 1): просматриваемая спека per-player (0=main, 1=secondary1, 2=secondary2). */
-    private static final Map<UUID, Integer> VIEW_SPEC = new ConcurrentHashMap<>();
     /** 1.14.4 (П7): взвод респеца конкретного узла. Значение = "treeId:nodeId:timestamp". */
     private static final Map<UUID, String> NODE_RESET_ARM = new ConcurrentHashMap<>();
 
@@ -87,7 +85,6 @@ public final class TalentsTab implements BookTabView {
             return;
         }
         VIEW_ROW.remove(uuid);
-        VIEW_SPEC.remove(uuid);
         NODE_RESET_ARM.remove(uuid);
         RESET_ARM.remove(uuid);
     }
@@ -95,7 +92,6 @@ public final class TalentsTab implements BookTabView {
     /** 1.14.7 (P1-3): чистка сессионных карт для оффлайн-игроков (страховка render). */
     private static void purgeOfflineSessions() {
         VIEW_ROW.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
-        VIEW_SPEC.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         NODE_RESET_ARM.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         RESET_ARM.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
     }
@@ -137,14 +133,10 @@ public final class TalentsTab implements BookTabView {
             return;
         }
 
-        // 1.14.1 (Волна 1): переключатель спек (0=main, 1=secondary1, 2=secondary2)
-        int specIdx = VIEW_SPEC.getOrDefault(uuid, 0);
-        List<String> allSpecs = svc.classTreeIds(uuid);
-        if (specIdx >= allSpecs.size()) {
-            specIdx = 0;
-            VIEW_SPEC.put(uuid, specIdx);
-        }
-        String currentSpec = allSpecs.get(specIdx);
+        // Единственное доступное дерево — выбранная основная специализация.
+        List<String> allSpecs = List.of(main);
+        int specIdx = 0;
+        String currentSpec = main;
 
         Spec2Tree tree = Spec2Registry.treeOf(currentSpec);
         if (tree == null) {
@@ -390,21 +382,6 @@ public final class TalentsTab implements BookTabView {
         Spec2Service svc = plugin.getSpec2Service();
         String main = svc.mainSpec(uuid);
 
-        // 1.14.1 (Волна 1): клик по селектору спек
-        if (left) {
-            int specIdx = BookSlots.indexOf(BookSlots.SPEC_SLOTS, slot);
-            if (specIdx >= 0) {
-                List<String> allSpecs = svc.classTreeIds(uuid);
-                if (specIdx < allSpecs.size()) {
-                    VIEW_SPEC.put(uuid, specIdx);
-                    VIEW_ROW.put(uuid, 1); // сброс на ряд 1
-                    NODE_RESET_ARM.remove(uuid);
-                    ctx.refresh();
-                    return;
-                }
-            }
-        }
-
         // --- навигация рядов ---
         if (left && (slot == BookSlots.SLOT_ROW_PREV || slot == BookSlots.SLOT_ROW_NEXT)) {
             int cur = clampRow(VIEW_ROW.getOrDefault(uuid, 1));
@@ -436,6 +413,7 @@ public final class TalentsTab implements BookTabView {
                             switch (result) {
                                 case OK -> "Дерево сброшено: очки возвращены в общий пул.";
                                 case NO_MAIN -> "Основная спека не выбрана.";
+                                case WRONG_SPECIALIZATION -> "Можно сбрасывать только основную специализацию.";
                                 case TREE_NOT_FOUND -> "Дерево не найдено.";
                                 case NO_RANKS -> "В дереве нет рангов.";
                                 case POOR -> "Не хватает монет на сброс.";
@@ -453,12 +431,7 @@ public final class TalentsTab implements BookTabView {
             return;
         }
 
-        int specIdx = VIEW_SPEC.getOrDefault(uuid, 0);
-        List<String> allSpecs = svc.classTreeIds(uuid);
-        if (specIdx >= allSpecs.size()) {
-            specIdx = 0;
-        }
-        String currentSpec = allSpecs.get(specIdx);
+        String currentSpec = main;
 
         int lineIdx = BookSlots.indexOf(BookSlots.ROW_LINE_SLOTS, slot);
         if (lineIdx < 0) {
@@ -510,6 +483,7 @@ public final class TalentsTab implements BookTabView {
                             "«" + node.name() + "» — ранг " + newRank + "/" + node.maxRank()
                                     + ". Очко возвращено в пул.";
                         case NO_MAIN -> "Основная спека не выбрана.";
+                        case WRONG_SPECIALIZATION -> "Можно сбрасывать только основную специализацию.";
                         case TREE_NOT_FOUND, NODE_NOT_FOUND -> "Узел не найден.";
                         case NO_RANKS -> "Узел уже 0/× — снимать нечего.";
                         case POOR -> "Не хватает монет на респец.";
@@ -539,6 +513,7 @@ public final class TalentsTab implements BookTabView {
                     case DISABLED -> "Деревья путей отключены.";
                     case RATE_LIMITED -> "Слишком часто.";
                     case NO_MAIN -> "Основная спека не выбрана.";
+                    case WRONG_SPECIALIZATION -> "Можно прокачивать только выбранную основную специализацию.";
                     case WRONG_CLASS_TREE, TREE_NOT_FOUND -> "Дерево не найдено.";
                     case NODE_NOT_FOUND -> "Узел не найден.";
                     // 1.14.7 (P0-6B): узел в стоп-листе — очки не потрачены

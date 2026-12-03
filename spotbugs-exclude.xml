@@ -966,4 +966,37 @@ SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
         <Bug pattern="EI_EXPOSE_REP2"/>
     </Match>
 
+
+    <!--
+      Damage Indicators dependency injection: this service retains the owning
+      RaskolClasses plugin instance because it is the Bukkit lifecycle/scheduler
+      owner and the source of the live configuration and logger used by show(),
+      clear() and the shared cleanup task. Replacing it with static Bukkit access
+      would not remove the need for a plugin task owner; copying configuration or
+      logger references would change reload/diagnostic semantics. This is the
+      established plugin-service ownership pattern used by neighboring combat
+      services. Exclusion is limited to this exact field and EI_EXPOSE_REP2.
+    -->
+    <Match>
+        <Class name="dev.raskol.classes.combat.DamageIndicatorService"/>
+        <Field name="plugin"/>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
+
+
+    <!--
+      Damage Indicators API: CombatService owns one DamageIndicatorService for the
+      complete combat lifecycle. The public accessor is required by the plugin
+      shutdown hook (clear()) and preserves the same service instance for combat
+      integrations. Returning a copy would split the active-display registry,
+      budget and cleanup task; narrowing visibility would break the cross-package
+      lifecycle call. This is an intentional live-service accessor, not a value
+      object. Exclusion is limited to this exact method and bug pattern.
+    -->
+    <Match>
+        <Class name="dev.raskol.classes.combat.CombatService"/>
+        <Method name="damageIndicators"/>
+        <Bug pattern="EI_EXPOSE_REP"/>
+    </Match>
+
 </FindBugsFilter>
