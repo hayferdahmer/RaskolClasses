@@ -74,11 +74,9 @@ public final class CombatService implements Listener {
     /** Контекст одного синхронного Path B damage-вызова с уже применёнными модификаторами. */
     private static final ThreadLocal<Deque<OutgoingDamageFrame>> PREAPPLIED_OUTGOING_DAMAGE = new ThreadLocal<>();
     /** Отложенные побочные эффекты исходящих пассивок до прохождения HIGH Paper listener. */
-    private static final ThreadLocal<Deque<OutgoingProcFrame>> OUTGOING_PROC_SCOPES =
-            new ThreadLocal<>();
+    private static final ThreadLocal<Deque<OutgoingProcFrame>> OUTGOING_PROC_SCOPES = new ThreadLocal<>();
 
-    private static final ThreadLocal<Integer> OUTGOING_MODIFIER_DEPTH =
-            ThreadLocal.withInitial(() -> 0);
+    private static final ThreadLocal<Integer> OUTGOING_MODIFIER_DEPTH = ThreadLocal.withInitial(() -> 0);
     /** 1.12.3: школа текущего каста (set перед вызовом кастера, clear после). */
     private static final ThreadLocal<School> CURRENT_CAST_SCHOOL = new ThreadLocal<>();
 
@@ -481,15 +479,13 @@ public final class CombatService implements Listener {
         }
     }
 
-    private double applyOutgoingDamageModifiersBeforeCaps(
-            Player attacker, LivingEntity target, double damage) {
+    private double applyOutgoingDamageModifiersBeforeCaps(Player attacker, LivingEntity target, double damage) {
         if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
             return damage;
         }
         try (OutgoingModifierScope ignored = beginOutgoingModifierScope()) {
             if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
-                double bonus = ConfigReads.finiteDouble(
-                        plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
+                double bonus = ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
                 damage *= 1.0 + bonus;
             }
             return plugin.getPassives().modifyOutgoingDamageBeforeCaps(attacker, target, damage);
