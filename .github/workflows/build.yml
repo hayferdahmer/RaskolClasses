@@ -202,8 +202,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p runtime/plugins
+          mkdir -p runtime/plugins/RaskolClasses
           cp artifacts/raskol-classes-*.jar runtime/plugins/RaskolClasses.jar
+          cp src/main/resources/config.yml runtime/plugins/RaskolClasses/config.yml
+          sed -i 's/^    base-hp: 100$/    base-hp: 2000/' runtime/plugins/RaskolClasses/config.yml
           printf 'eula=true\n' > runtime/eula.txt
           cat > runtime/server.properties <<'PROPERTIES'
           online-mode=false
@@ -334,7 +336,8 @@ jobs:
           trap 'kill -TERM "$SERVER_PID" "$BOT_PID" 2>/dev/null || true' EXIT
           MATRIX_READY=0
           for attempt in $(seq 1 300); do
-            if grep -Fq "[RASKOL-COMBAT-QA] PATH_B_SETTLEMENT_MATRIX_PASS" server.log \
+            if grep -Fq "[RASKOL-HP-QA] PLAN_B_HIGH_HP_PASS" server.log \
+              && grep -Fq "[RASKOL-COMBAT-QA] PATH_B_SETTLEMENT_MATRIX_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_DIRECT_NESTED_CHARACTERIZED" server.log \

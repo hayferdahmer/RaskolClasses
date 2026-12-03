@@ -147,12 +147,15 @@ public final class HpBarService implements Listener {
     }
 
     public void heal(LivingEntity target, double formulaAmount, Player healer) {
+        if (target == null || !Double.isFinite(formulaAmount) || formulaAmount <= 0.0) {
+            return;
+        }
         if (target instanceof Player p && WarlockAbilities.isAntihealed(p.getUniqueId())) {
             return;
         }
         CustomHealEvent event = new CustomHealEvent(healer, target, formulaAmount);
         plugin.getServer().getPluginManager().callEvent(event);
-        if (event.isCancelled() || event.getAmount() <= 0.0) {
+        if (event.isCancelled() || !Double.isFinite(event.getAmount()) || event.getAmount() <= 0.0) {
             return;
         }
         attrs().healFormula(target, event.getAmount());
@@ -314,6 +317,13 @@ public final class HpBarService implements Listener {
         }
     }
 
+    /** Единственная точка синхронизации carrier max-health для остальных runtime owners. */
+    public void syncMaxHealth(Player player) {
+        if (player != null && player.isOnline()) {
+            applyMaxHealth(player);
+        }
+    }
+
     private void applyMaxHealth(Player player) {
         if (AttributeService.maxHealthAttr() == null) {
             return;
@@ -364,7 +374,11 @@ public final class HpBarService implements Listener {
         if (formula <= 0.0) {
             return;
         }
-        double ratio = Math.max(0.0, Math.min(1.0, attrs().currentFormulaHp(player) / formula));
+        double current = attrs().currentFormulaHp(player);
+        if (!Double.isFinite(formula) || formula <= 0.0 || !Double.isFinite(current) || current < 0.0) {
+            return;
+        }
+        double ratio = normalizeHealthRatio(current / formula);
         healthStore.set(player.getUniqueId().toString(), ratio);
         storageDirty.markDirty(player.getUniqueId());
     }
@@ -403,12 +417,16 @@ public final class HpBarService implements Listener {
         });
     }
 
+    static double normalizeHealthRatio(double ratio) {
+        return Double.isFinite(ratio) ? Math.max(0.0, Math.min(1.0, ratio)) : 1.0;
+    }
+
     private double readRatio(UUID uuid) {
         String key = uuid.toString();
         if (!healthStore.isSet(key)) {
             return 1.0;
         }
-        return Math.max(0.0, Math.min(1.0, healthStore.getDouble(key, 1.0)));
+        return normalizeHealthRatio(healthStore.getDouble(key, 1.0));
     }
 
     /**

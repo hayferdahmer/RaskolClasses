@@ -34,7 +34,7 @@ public final class CustomHealEvent extends Event implements Cancellable {
     public CustomHealEvent(@Nullable Player healer, @NotNull LivingEntity target, double amount) {
         this.healer = healer;
         this.target = target;
-        this.amount = amount;
+        this.amount = normalizeAmount(amount);
         this.cancelled = false;
     }
 
@@ -57,7 +57,11 @@ public final class CustomHealEvent extends Event implements Cancellable {
 
     /** Установить количество лечения (для модификации в listener'ах). */
     public void setAmount(double amount) {
-        this.amount = Math.max(0.0, amount);
+        this.amount = normalizeAmount(amount);
+    }
+
+    static double normalizeAmount(double amount) {
+        return Double.isFinite(amount) ? Math.max(0.0, amount) : 0.0;
     }
 
     @Override
