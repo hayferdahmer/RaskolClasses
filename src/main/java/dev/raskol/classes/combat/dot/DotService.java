@@ -56,7 +56,6 @@ public final class DotService implements Listener {
 
     private static final long TICK_MILLIS = 1000L;
 
-    private static volatile org.bukkit.damage.DamageType magicTypeCache;
 
     private final RaskolClasses plugin;
     private final CombatService combat;
@@ -67,18 +66,6 @@ public final class DotService implements Listener {
         this.plugin = plugin;
         this.combat = combat;
         this.dotKey = new NamespacedKey(plugin, "rc_dot");
-    }
-
-    /** 1.15.6 (2.6-38): magic-DamageType из реестра (кэш, лениво). */
-    private static org.bukkit.damage.DamageType magicType() {
-        org.bukkit.damage.DamageType local = magicTypeCache;
-        if (local == null) {
-            local = io.papermc.paper.registry.RegistryAccess.registryAccess()
-                    .getRegistry(io.papermc.paper.registry.RegistryKey.DAMAGE_TYPE)
-                    .get(NamespacedKey.minecraft("magic"));
-            magicTypeCache = local;
-        }
-        return local;
     }
 
     /* ------------------------------ реестр определений ------------------------------ */
