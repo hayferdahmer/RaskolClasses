@@ -94,3 +94,15 @@
 2. Arena workflow_dispatch: событие не предоставляет `pull_request.base.sha` или `before`, поэтому diff-аудитор получал пустую/неподходящую базу. Workflow теперь требует базовую ветку (по умолчанию `release/1.16.0`), получает её и вычисляет merge-base с HEAD. Для PR и push остаются event-specific SHA.
 
 Добавлены unit-тесты разрешения базы diff-аудитора. Эти изменения внесены в PR #111; их корректность ещё должна быть подтверждена повторным CI. Нельзя считать ни компиляцию, ни Arena исправленными до PASS повторных запусков на одном SHA.
+
+## Arena #294 — содержательные регрессионные тесты
+
+После запуска Arena #294 на SHA `2348db2e4df6b722cbae5593418cac30a1769847` были подтверждены два отсутствующих тестовых контракта: `DotService.java` и `src/main/resources/config.yml`.
+
+- `DotService.tick()` теперь передаёт рассчитанный тик через отдельную production-границу `DotTickDamage.dispatch`, которая сохраняет cap factor, секунды тика, runtime scale и исходную школу, затем вызывает переданный attributed-damage adapter. В production adapter — `combat::applyDotDamage`.
+- `DotServiceTest` проверяет точные аргументы dispatch и вычисление carrier damage, single dispatch, fail-closed поведение для нулевых/невалидных значений, а также стекование, refresh, expiry и extinguish DoT.
+- `DamageIndicatorConfigTest` читает реальный упакованный `config.yml`, а не fixture/копию, и проверяет `enabled=true`, `duration-ticks=24`, `height-offset=1.8`, `max-active-displays=256`, `max-per-target=6` и соответствие runtime clamp диапазонам.
+- Проверка dispatch не является Paper integration test: фактический defensive-pool delta и появление TextDisplay ещё требуют отдельной runtime-проверки. Это ограничение не скрывается.
+
+Повторный запуск пока не выполнялся. Сначала требуется статически проверить новые тесты, production wiring и документацию. Следующий CI шаг — только Arena; Forge, Sentinel и Archivist не запускать. PR #111 остаётся Draft, `main` и release-процесс не затрагиваются.
+
