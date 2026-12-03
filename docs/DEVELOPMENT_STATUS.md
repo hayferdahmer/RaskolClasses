@@ -1,5 +1,63 @@
 # Текущий статус разработки
 
+**Актуальный срез:** 2026-12-03 15:24 UTC  
+**Основная ветка:** `main` · SHA `21d713793adbbd15e6e223ba000542c4c339def2`  
+**Релизная ветка:** `release/1.16.0` · HEAD `ae52c59297f755d045c6e3b768c65857b8d01153`  
+**PR #110:** открыт, Draft, не слит; base `main`, head совпадает с release SHA.  
+**PR #111:** слит в `release/1.16.0`; merge commit — `ae52c59297f755d045c6e3b768c65857b8d01153`.  
+**Платформа:** Paper 26.2 + Java 25.
+
+## Release candidate 1.16.0 — подтверждения на текущем SHA
+
+Все результаты в этом разделе относятся к одному SHA: `ae52c59297f755d045c6e3b768c65857b8d01153`.
+
+| Контур | Run / Job | Результат |
+|---|---|---|
+| Forge Build & Test + Quality Gate | Run #4723 · ID `47131769743` · attempt 2 | PASS |
+| Paper 26.2 Watchtower | Job `144346289611` в run #4723 | PASS |
+| RIPS Official Signing Check | Job `144347570700` в run #4723 | PASS; verification artifact создан |
+| Arena Combat CI Guard | Run #300 · ID `47131903079` | PASS; база сравнения — `main` |
+| Sentinel — RIPS Security | Post-merge run на этом SHA не подтверждён | PENDING |
+| Archivist — Storage Integrity | Post-merge run на этом SHA не подтверждён | PENDING |
+
+Forge #4723 checkout-ил непосредственно `release/1.16.0` на SHA `ae52c592...`. Первая попытка Watchtower завершилась из-за HTTP 429 от Maven Central при загрузке Maven JAR plugin; повторная попытка выполнила Paper runtime QA полностью и завершилась PASS. Arena #300 проверила release SHA относительно main SHA `21d713793adbbd15e6e223ba000542c4c339def2`. Отменённый Arena run #299 не учитывается.
+
+**Ограничение:** Sentinel и Archivist нельзя считать пройденными на release SHA, пока не появятся их собственные post-merge результаты на том же commit. В текущем доступном GitHub-инструментарии нет действия запуска workflow_dispatch; не подменять эти проверки PR-run результатами или результатами на другом SHA.
+
+## RIPS verification artifact — фактическое состояние
+
+Внутри повторной попытки Forge #4723 job RIPS Official Signing Check выполнился автоматически. Отдельного предварительного согласования на создание нового verification JAR не было; это побочный результат конфигурации workflow при повторном запуске.
+
+- Job: `144347570700` — PASS.
+- Artifact: `raskol-classes-1.16.0-official-verification`.
+- Artifact ID: `15739915738`.
+- Размер: 1,469,741 bytes.
+- JAR SHA-256: `0c7a942dc89bb9ee2a3b278fe03a54444b6ad5038f8a4179bc9363dd30e679ba`.
+- Artifact URL: https://github.com/hayferdahmer/RaskolClasses/actions/runs/47131769743/artifacts/15739915738
+- GitHub Release не создавался; tag-triggered publication job пропущен.
+
+Артефакт сформирован из сборки текущего release SHA, но его появление не означает разрешения владельца на передачу, установку на сервер или публикацию. Не запускать повторное signing и не использовать этот JAR для live smoke test до отдельного решения владельца.
+
+## Оставшиеся gates и ограничения
+
+- [ ] Подтвердить Sentinel — RIPS Security на SHA `ae52c59297f755d045c6e3b768c65857b8d01153`.
+- [ ] Подтвердить Archivist — Storage Integrity на том же SHA.
+- [ ] Отдельно согласовать с владельцем дальнейшее обращение с уже автоматически созданным verification artifact.
+- [ ] Владелец сервера проводит live smoke test на Paper 26.2 + Java 25; тест ещё не выполнялся.
+- [ ] После smoke test — финальное ревью и отдельные разрешения на Ready, merge, tag и публикацию.
+
+**Запреты сохраняются:** PR #110 остаётся Draft; `main` не изменять; PR #110 не переводить в Ready и не сливать; тег `v1.16.0`, GitHub Release и production publication не создавать; серверный deploy не выполнять.
+
+## Правило доказательств
+
+Для каждого контура фиксировать точный SHA, run ID, job ID, attempt и conclusion. Не смешивать PR synthetic merge SHA, feature branch SHA и release merge SHA. Успешный signing check и загруженный Actions artifact не равны опубликованному релизу и не заменяют live smoke test.
+
+## Архив предыдущих срезов
+
+Ниже сохранены записи предыдущих этапов разработки. Их статусы и SHA относятся к датам соответствующих записей и не описывают текущее состояние release candidate.
+
+---
+
 **Срез:** 2026-12-03  
 **Основная ветка:** `main` · **HEAD:** `21d713793adbbd15e6e223ba000542c4c339def2`  
 **Релизная ветка:** `release/1.16.0` · **PR:** [#110](https://github.com/hayferdahmer/RaskolClasses/pull/110) (Draft, open, не слит)  
