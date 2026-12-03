@@ -109,6 +109,17 @@ jobs:
             sleep $((attempt * 20))
           done
 
+      - name: Verify tag artifact version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          JAR="target/raskol-classes-${VERSION}.jar"
+          test -f "${JAR}"
+          unzip -p "${JAR}" plugin.yml | grep -Fq "version: ${VERSION}"
+          echo "Verified release JAR and plugin.yml version: ${VERSION}"
+
       - name: Upload artifact
         if: success()
         uses: actions/upload-artifact@v5
