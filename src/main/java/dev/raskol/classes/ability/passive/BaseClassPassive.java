@@ -16,8 +16,8 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.util.Vector;
 
 import dev.raskol.classes.RaskolClasses;
-import dev.raskol.classes.combat.CombatService;
 import dev.raskol.classes.attribute.AttributeMath;
+import dev.raskol.classes.combat.CombatService;
 
 /** 1.11.4 (P1): общая база пассивок: конфиг-хелперы, proc-КД, утилиты. */
 public abstract class BaseClassPassive implements ClassPassive {
@@ -85,7 +85,8 @@ public abstract class BaseClassPassive implements ClassPassive {
         try {
             onProc.run();
         } catch (RuntimeException exception) {
-            plugin.getLogger().warning("Не удалось выполнить эффект пассивки: " + exception.getMessage());
+            plugin.getLogger()
+                    .warning("Не удалось выполнить эффект пассивки: " + exception.getMessage());
         }
     }
 
