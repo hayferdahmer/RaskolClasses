@@ -74,18 +74,8 @@ public final class DamageIndicatorService {
         int maxPerTarget = Math.max(1, Math.min(16,
                 plugin.getConfig().getInt("damage-indicators.max-per-target", DEFAULT_MAX_PER_TARGET)));
         UUID targetId = target.getUniqueId();
-        int targetCount = evictExpiredAndCountTarget(targetId);
-        while (targetCount >= maxPerTarget) {
-            if (!evictOldestForTarget(targetId)) {
-                break;
-            }
-            targetCount--;
-        }
-        while (activeDisplays.size() >= maxActive) {
-            if (!evictOldest()) {
-                break;
-            }
-        }
+        expireDisplays();
+        int targetCount = budget.countFor(targetId);
         ensureCleanupTask();
 
         double configuredHeight = plugin.getConfig().getDouble("damage-indicators.height-offset", DEFAULT_HEIGHT);
@@ -113,7 +103,12 @@ public final class DamageIndicatorService {
             // Если конкретная сущность не допускает пассажира, display остаётся
             // в точке удара и всё равно удаляется общим lifecycle owner.
             target.addPassenger(display);
-            activeDisplays.put(display, new ActiveDisplay(targetId, System.currentTimeMillis() + duration * 50L));
+            long displayId = nextDisplayId++;
+            for (long evictedId : budget.register(displayId, targetId, maxActive, maxPerTarget)) {
+                removeById(evictedId);
+            }
+            activeDisplays.put(display,
+                    new ActiveDisplay(displayId, targetId, System.currentTimeMillis() + duration * 50L));
         } catch (RuntimeException failure) {
             if (display != null && display.isValid()) {
                 display.remove();
@@ -156,6 +151,7 @@ public final class DamageIndicatorService {
             TextDisplay display = entry.getKey();
             if (entry.getValue().expiresAtMillis() <= now || !display.isValid()) {
                 iterator.remove();
+                budget.remove(entry.getValue().id());
                 if (display.isValid()) {
                     display.remove();
                 }
@@ -197,9 +193,21 @@ public final class DamageIndicatorService {
     }
 
     private void remove(TextDisplay display) {
-        activeDisplays.remove(display);
+        ActiveDisplay active = activeDisplays.remove(display);
+        if (active != null) {
+            budget.remove(active.id());
+        }
         if (display != null && display.isValid()) {
             display.remove();
+        }
+    }
+
+    private void removeById(long id) {
+        for (Map.Entry<TextDisplay, ActiveDisplay> entry : activeDisplays.entrySet()) {
+            if (entry.getValue().id() == id) {
+                remove(entry.getKey());
+                return;
+            }
         }
     }
 
@@ -227,5 +235,5 @@ public final class DamageIndicatorService {
         return String.format(Locale.ROOT, "%.1f", damage);
     }
 
-    private record ActiveDisplay(UUID targetId, long expiresAtMillis) {}
+    private record ActiveDisplay(long id, UUID targetId, long expiresAtMillis) {}
 }
