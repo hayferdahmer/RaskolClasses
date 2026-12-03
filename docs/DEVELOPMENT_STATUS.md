@@ -94,3 +94,14 @@ RIPS signing-verification сформировал подписанный OFFICIAL
 - Нагрузка реального сервера и повторный live smoke test не выполнены; это отдельный обязательный gate.
 
 **Статус:** реализация продолжается; не считать три live-дефекта закрытыми до PASS CI и повторного серверного smoke test. Не менять main, не переводить PR #110/#111 в Ready, не выполнять merge/tag/release/publication.
+
+
+## Повторный CI после исправления блокирующих ошибок PR #111
+
+- Первые ручные запуски на SHA `9deb22f58009ae2c36f202060e7150987da454a3` завершились failure: Forge, Sentinel и Archivist остановились на неверном импорте Bukkit Display; Arena получил некорректную базу diff для workflow_dispatch и сравнил несвязанный диапазон.
+- Исправлен импорт: `org.bukkit.entity.Display`.
+- Arena workflow теперь принимает явный `base_ref` (по умолчанию `release/1.16.0`) и вычисляет `git merge-base HEAD origin/<base_ref>` для ручного запуска; для pull_request и push использует соответствующие event SHA. При отсутствии валидной базы workflow завершается с понятной ошибкой, не выполняя аудит по пустой/несвязанной базе.
+- В `check_combat_diff.py` добавлено fail-closed разрешение базы для workflow_dispatch; добавлены unit-тесты на вычисление merge-base, приоритет явного SHA и отсутствие base_ref.
+- Новые проверки ещё не запускались на итоговом HEAD. До их запуска все четыре контура считаются PENDING; Paper Watchtower также PENDING.
+- Для повторного запуска использовать один и тот же актуальный SHA ветки `fix/1.16.0-release-candidate-live-defects`: Forge, Arena (base_ref=`release/1.16.0`), Sentinel, Archivist. Не запускать signing/publication.
+- PR #111 остаётся Draft; merge, перевод в Ready, изменение main, tag/release и публикация запрещены без отдельного разрешения.
