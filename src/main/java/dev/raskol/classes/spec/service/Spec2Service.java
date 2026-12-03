@@ -386,6 +386,9 @@ public final class Spec2Service {
         if (storage.getMain(uuid) == null) {
             return ResetResult.NO_MAIN;
         }
+        if (!classTreeIds(uuid).contains(treeId)) {
+            return ResetResult.TREE_NOT_FOUND;
+        }
         if (!Spec2ClassState.isSelectedMainSpec(storage.getMain(uuid), treeId)) {
             return ResetResult.WRONG_SPECIALIZATION;
         }
@@ -438,6 +441,9 @@ public final class Spec2Service {
         }
         if (storage.getMain(uuid) == null) {
             return NodeResetResult.NO_MAIN;
+        }
+        if (!classTreeIds(uuid).contains(treeId)) {
+            return NodeResetResult.TREE_NOT_FOUND;
         }
         if (!Spec2ClassState.isSelectedMainSpec(storage.getMain(uuid), treeId)) {
             return NodeResetResult.WRONG_SPECIALIZATION;
