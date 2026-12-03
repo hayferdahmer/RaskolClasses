@@ -101,6 +101,7 @@
 
 - `DotService.tick()` теперь передаёт рассчитанный тик через отдельную production-границу `DotTickDamage.dispatch`, которая сохраняет cap factor, секунды тика, runtime scale и исходную школу, затем вызывает переданный attributed-damage adapter. В production adapter — `combat::applyDotDamage`.
 - `DotServiceTest` проверяет точные аргументы dispatch и вычисление carrier damage, single dispatch, fail-closed поведение для нулевых/невалидных значений, а также стекование, refresh, expiry и extinguish DoT.
+- `DotTickDamageTest` отдельно проверяет fail-closed поведение при переполнении carrier damage; таким образом, новый helper также имеет собственный соответствующий тест, а не полагается на тест соседнего сервиса.
 - `DamageIndicatorConfigTest` читает реальный упакованный `config.yml`, а не fixture/копию, и проверяет `enabled=true`, `duration-ticks=24`, `height-offset=1.8`, `max-active-displays=256`, `max-per-target=6` и соответствие runtime clamp диапазонам.
 - Проверка dispatch не является Paper integration test: фактический defensive-pool delta и появление TextDisplay ещё требуют отдельной runtime-проверки. Это ограничение не скрывается.
 
