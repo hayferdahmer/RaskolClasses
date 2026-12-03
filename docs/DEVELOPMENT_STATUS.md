@@ -1,39 +1,63 @@
-
 # Текущий статус разработки
 
 **Срез:** 2026-12-03  
-**Ветка:** main · **HEAD:** 85685f27f134a1b5d39ab683f7491bf1cd52236b  
-**Версия:** 1.16.0-SNAPSHOT · **Последний официальный релиз:** v1.15.8
+**Основная ветка:** `main` · **HEAD:** `21d713793adbbd15e6e223ba000542c4c339def2`  
+**Релизная ветка:** `release/1.16.0` · подготовка кандидата релиза  
+**Версия main:** `1.16.0-SNAPSHOT` · **Версия кандидата в релизной ветке:** `1.16.0`  
+**Последний официальный релиз:** `v1.15.8`
 
-## Mainline
+## Mainline — подтверждённое состояние
 
-- PR #97 — интегрирован; merge commit bd6ea3ef1f7373a77298591a7c0a15df7137e5a4.
-- PR #105 — интегрирован; текущий HEAD 85685f27f134a1b5d39ab683f7491bf1cd52236b.
-- Post-merge workflows на HEAD 85685f27: Forge Build & Release — success; Arena Combat CI Guard — success; Chronicle Live Badges — success.
-- Forge проверил Maven verify на Java 25, Spotless/SpotBugs и изолированный Paper 26.2 runtime QA.
-- Обычный push build — DEVELOPMENT artifact. Он не является подписанным OFFICIAL JAR и не является GitHub Release.
-- Archivist Storage Integrity и Sentinel RIPS Security прошли на PR HEAD до merge; их post-merge доказательства должны быть зафиксированы для единого SHA перед release tag.
+Интегрированы:
+- PR #97 — `bd6ea3ef1f7373a77298591a7c0a15df7137e5a4`.
+- PR #105 — `85685f27f134a1b5d39ab683f7491bf1cd52236b`.
+- PR #108 — `21d713793adbbd15e6e223ba000542c4c339def2`.
+
+Все пять post-merge workflows прошли на одном SHA `21d713793adbbd15e6e223ba000542c4c339def2`:
+
+| Контур | Run ID | Результат |
+|---|---:|---|
+| RASKOL Forge — Build & Release | 47057878296 | success |
+| RASKOL Arena — Combat CI Guard | 47057878186 | success |
+| RASKOL Chronicle — Live Badges | 47057878189 | success |
+| RASKOL Sentinel — RIPS Security | 47057878198 | success |
+| RASKOL Archivist — Storage Integrity CI | 47057878149 | success |
+
+В Forge прошли Build & Test (Java 25), Quality Gate (Spotless + SpotBugs) и изолированный Paper 26.2 Watchtower. RIPS Official Signing Check и Signed Release Publication в обычном push-контексте были пропущены ожидаемо: они не являются доказательством подписания релизного артефакта.
 
 ## Фактическое состояние RPG Foundation
 
-| Направление | Состояние в main | Следующий контроль |
+| Направление | Состояние | Релизный контроль |
 |---|---|---|
-| Character progression | Уровни 1–60, PvE XP, квестовый reward ledger, admin-команды | Интеграционные сценарии и эксплуатационная проверка |
-| Unified storage | characters.yml schema v3 объединяет прогрессию, Spec 2.0 и reward ledger | Проверить migration test evidence на актуальном SHA и сценарии восстановления |
-| Spec 2.0 storage | Spec2Storage — совместимый фасад над CharacterProfileStorage; legacy migration включена при старте | Проверить сохранность данных и fail-closed при ошибке |
-| XP placeholders | %raskolclasses_xp%, %raskolclasses_xp_to_next% интегрированы PR #105 | Подтвердить post-merge regression CI |
-| Class Lock | Реализован; единственная подтверждённая LuckPerms primary group | Live-validation относится к 1.16.1 |
-| Soul Tome | Проверяемая замена группы реализована; расширение/окончательная релизная валидация | Release train относит Soul Tome & Equipment к 1.16.4 |
+| Character progression | Уровни 1–60, PvE XP, квестовый reward ledger, admin-команды | Регрессия и интеграционные сценарии кандидата |
+| Unified storage | `characters.yml` schema v3: прогрессия, Spec 2.0 и reward ledger | Migration matrix, backup/rollback, отказ записи |
+| Spec 2.0 storage | `Spec2Storage` — совместимый фасад; legacy migration интегрирована | Подтвердить сохранность на release candidate |
+| XP placeholders | `%raskolclasses_xp%`, `%raskolclasses_xp_to_next%` | Проверить packaged plugin metadata и runtime |
+| Class Lock | Базовая реализация интегрирована | Live-validation относится к 1.16.1 |
+| Soul Tome & Equipment | Следующий функциональный этап | Release train относит завершение к 1.16.4 |
 
-## Release gates 1.16.x
+## Подготовка кандидата 1.16.0
 
-- **1.16.0 RPG Foundation:** прогрессия 1–60, unified storage migration, сохранность данных, XP placeholders, интеграционные/storage tests, эксплуатационная документация, post-merge CI на одном SHA и официальный RIPS-подписанный JAR.
-- **1.16.1 Class System:** live-проверка и hardening Class Lock на фактической конфигурации LuckPerms.
-- **1.16.2 Specialization:** завершение Spec 2.0 lifecycle.
-- **1.16.4 Soul Tome & Equipment:** отдельный завершённый scope Soul Tome replace и интеграции экипировки.
+Создана отдельная ветка `release/1.16.0` от main SHA `21d713793adbbd15e6e223ba000542c4c339def2`.
 
-Class Lock live-validation и Soul Tome не должны ошибочно оставаться блокерами 1.16.0: это противоречит принятому release train в docs/ROADMAP.md.
+В релизной ветке:
+- Maven-версия переключена с `1.16.0-SNAPSHOT` на `1.16.0`; `finalName` формирует `raskol-classes-1.16.0.jar`.
+- `plugin.yml` сохраняет Maven resource filtering: `version: ${project.version}`; итоговое значение проверяется в собранном JAR.
+- Changelog разделяет уже включённый объём кандидата 1.16.0 и незавершённые изменения Unreleased.
+- `main` не изменяется и остаётся на `1.16.0-SNAPSHOT`.
+
+Draft PR и все проверки release branch должны быть привязаны к одному точному HEAD SHA. Изменения в production-формулах, коэффициентах и балансе не входят в релизную подготовку.
+
+## Оставшиеся gates до официальной публикации
+
+1. Проверить diff кандидата и согласованность Maven version, changelog, plugin metadata и release-документации.
+2. Дождаться PASS всех применимых PR workflows на одном SHA, включая Build & Test, Quality Gate, Watchtower, Arena, Sentinel и Archivist.
+3. Подтвердить RIPS release signing policy и выполнить предусмотренную signing-verification процедуру.
+4. Проверить итоговый JAR: имя, версию внутри `plugin.yml`, состав, build identity, подпись и SHA-256.
+5. Провести отдельный live smoke test на Paper 26.2 + Java 25. CI Watchtower является изолированной средой и не заменяет проверку владельца сервера.
+
+**Запрет до отдельного подтверждения:** не создавать тег `v1.16.0`, GitHub Release и не публиковать официальный JAR. Слияние релизного PR также требует отдельного разрешения.
 
 ## Правило обновления
 
-После значимого merge/CI указывать commit SHA, PR state, точный CI run и conclusion, среду runtime (Watchtower CI или реальный сервер), блокеры и следующее разрешённое действие. Не переносить статус PR в mainline до merge и не писать PASS без подтверждения run + SHA.
+После каждого значимого изменения фиксировать точный HEAD SHA, PR state, run ID и conclusion каждого CI-контура. Не смешивать доказательства разных SHA; не объявлять DEVELOPMENT artifact официальным.
