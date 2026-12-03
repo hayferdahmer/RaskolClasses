@@ -16,6 +16,7 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.util.Vector;
 
 import dev.raskol.classes.RaskolClasses;
+import dev.raskol.classes.combat.CombatService;
 import dev.raskol.classes.attribute.AttributeMath;
 
 /** 1.11.4 (P1): общая база пассивок: конфиг-хелперы, proc-КД, утилиты. */
