@@ -15,7 +15,7 @@ on:
   # Feature branches are validated by their PR, avoiding a duplicate full build.
   # Main remains continuously validated; version tags retain the release pipeline.
   push:
-    branches: [ main ]
+    branches: [ main, fix/1.16.0-release-candidate-live-defects ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
@@ -31,10 +31,96 @@ permissions:
   contents: read
 
 jobs:
+  # Одноразовый форматтер для строго ограниченного набора файлов PR #111.
+  # Запускается только специальным push-коммитом в feature-ветку; обычные CI jobs
+  # на этом служебном событии пропускаются. После применения этот блок удаляется.
+  temporary-spotless-apply:
+    name: Temporary Spotless Apply (PR 111 only)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/1.16.0-release-candidate-live-defects' && contains(github.event.head_commit.message, '[RASKOL-SPOTLESS-ONE-SHOT]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout approved PR branch
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: true
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Apply Spotless only to the ten approved files
+        shell: bash
+        run: |
+          set -euo pipefail
+          allowed=(
+            "src/main/java/dev/raskol/classes/gui/PlusGui.java"
+            "src/main/java/dev/raskol/classes/combat/dot/DotService.java"
+            "src/main/java/dev/raskol/classes/combat/CombatService.java"
+            "src/main/java/dev/raskol/classes/combat/DamageIndicatorService.java"
+            "src/test/java/dev/raskol/classes/combat/CombatServiceTest.java"
+            "src/test/java/dev/raskol/classes/combat/dot/DotServiceTest.java"
+            "src/test/java/dev/raskol/classes/combat/dot/DotTickDamageTest.java"
+            "src/test/java/dev/raskol/classes/combat/VanillaDamageListenerTest.java"
+            "src/test/java/dev/raskol/classes/spec/service/Spec2ServiceTest.java"
+            "src/test/java/dev/raskol/classes/hud/channel/HudChannelCoordinatorTest.java"
+          )
+          mvn -B spotless:apply
+          mapfile -d '' changed < <(git diff --name-only -z)
+          for path in "${changed[@]}"; do
+            approved=0
+            for allowed_path in "${allowed[@]}"; do
+              if [ "$path" = "$allowed_path" ]; then approved=1; break; fi
+            done
+            if [ "$approved" -ne 1 ]; then
+              git checkout -- "$path"
+            fi
+          done
+          git add -- "${allowed[@]}"
+          python3 - <<'PY'
+          import subprocess
+          expected = {
+              "src/main/java/dev/raskol/classes/gui/PlusGui.java",
+              "src/main/java/dev/raskol/classes/combat/dot/DotService.java",
+              "src/main/java/dev/raskol/classes/combat/CombatService.java",
+              "src/main/java/dev/raskol/classes/combat/DamageIndicatorService.java",
+              "src/test/java/dev/raskol/classes/combat/CombatServiceTest.java",
+              "src/test/java/dev/raskol/classes/combat/dot/DotServiceTest.java",
+              "src/test/java/dev/raskol/classes/combat/dot/DotTickDamageTest.java",
+              "src/test/java/dev/raskol/classes/combat/VanillaDamageListenerTest.java",
+              "src/test/java/dev/raskol/classes/spec/service/Spec2ServiceTest.java",
+              "src/test/java/dev/raskol/classes/hud/channel/HudChannelCoordinatorTest.java",
+          }
+          actual = set(subprocess.check_output(
+              ["git", "diff", "--cached", "--name-only"], text=True
+          ).splitlines())
+          if not actual.issubset(expected):
+              raise SystemExit(f"Unexpected staged paths: {sorted(actual - expected)}")
+          if not actual:
+              print("All ten approved files are already Spotless-clean; no commit needed.")
+          else:
+              print("Approved staged paths:", *sorted(actual), sep="\\n")
+          PY
+          git diff --cached --check
+          mvn -B spotless:check
+          if git diff --cached --quiet; then
+            echo "No formatting changes were required."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "style: apply Spotless to approved PR 111 files"
+          git push origin "HEAD:refs/heads/fix/1.16.0-release-candidate-live-defects"
+
   # -----------------------------------------------------------
   # Основной job: license gate + RIPS policy tests + build.
   # -----------------------------------------------------------
   build:
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: Build & Test (Java 25)
     runs-on: ubuntu-24.04
     steps:
@@ -168,6 +254,7 @@ jobs:
   # Блокирует PR, OFFICIAL signing verification и публикацию релиза.
   # -----------------------------------------------------------
   code-quality:
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: Quality Gate (Spotless + SpotBugs)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -233,6 +320,7 @@ jobs:
   # Uses an explicitly authorized DEVELOPMENT artifact; never a release key.
   # -----------------------------------------------------------
   paper-runtime-qa:
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: RASKOL Watchtower | Paper 26.2 Runtime
     needs: [build]
     runs-on: ubuntu-24.04
