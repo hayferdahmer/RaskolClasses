@@ -400,7 +400,7 @@ templates:
   mage_chest:
     class: MAGE
     slot: CHEST
-    material: GOLD_CHESTPLATE
+    material: GOLDEN_CHESTPLATE
     custom-model-data: 2302
     names: ["Мантия небесного осколка"]
     set: mage_regalia
@@ -411,7 +411,7 @@ templates:
   mage_legs:
     class: MAGE
     slot: LEGS
-    material: GOLD_LEGGINGS
+    material: GOLDEN_LEGGINGS
     custom-model-data: 2303
     names: ["Поножи астролога"]
     set: mage_regalia
@@ -422,7 +422,7 @@ templates:
   mage_feet:
     class: MAGE
     slot: FEET
-    material: GOLD_BOOTS
+    material: GOLDEN_BOOTS
     custom-model-data: 2304
     names: ["Сапоги между мирами"]
     set: mage_regalia
