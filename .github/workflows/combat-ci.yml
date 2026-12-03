@@ -3,6 +3,13 @@
 name: RASKOL Arena | Combat CI Guard
 
 on:
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 'Ветка, относительно которой проверяется diff (для PR #111 — release/1.16.0)'
+        required: true
+        default: 'release/1.16.0'
+        type: string
   pull_request:
     branches: [main]
   push:
@@ -53,13 +60,31 @@ jobs:
       - name: Validate pending statistical baseline contract
         run: python tools/combat-lab/compare_reports.py --baseline tools/combat-lab/baselines/v1.16.0.json --validate-only
 
+      - name: Resolve diff base for manual dispatch
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BASE_REF: ${{ inputs.base_ref }}
+        run: |
+          git fetch --no-tags origin "${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          BASE_SHA="$(git merge-base HEAD "refs/remotes/origin/${BASE_REF}")"
+          if [ -z "$BASE_SHA" ]; then
+            echo '::error::Не удалось определить merge-base с выбранной базовой веткой.'
+            exit 1
+          fi
+          echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
+          echo "Arena diff base: $BASE_SHA (origin/$BASE_REF)"
+
       - name: Audit changed combat contracts
         id: audit
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.sha }}
-        run: python tools/combat-ci/check_combat_diff.py
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            export BASE_SHA="${BASE_SHA:-$BASE_SHA}"
+          fi
+          python tools/combat-ci/check_combat_diff.py
 
       - name: Upload Arena contract definitions
         if: always()
