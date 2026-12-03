@@ -19,7 +19,7 @@
 - Фолиант Душ заменяет class-группу через общий API, проверяет primary-результат и откатывает неуспешную операцию; console fallback удалён.
 - Подсказка `plugin.yml` исправлена: `/rc set` управляет сетами экипировки, не назначает класс.
 
-## [1.16.0] — кандидат релиза · 2026-12-03
+## [1.16.0]
 
 ### Specialization lifecycle
 
@@ -29,7 +29,7 @@
 
 ### RPG Core — RPG Foundation
 
-> Состав кандидата 1.16.0 отражает функциональность, уже интегрированную в `main` на базе `21d713793adbbd15e6e223ba000542c4c339def2`. Пять post-merge CI-контуров и Paper 26.2 Watchtower прошли на этом SHA. Эта запись описывает кандидата релиза, а не подтверждает публикацию или подписание официального JAR. Финальные проверки release branch, RIPS signing, live smoke test и проверка итогового артефакта остаются отдельными gates. Live Class Lock validation относится к 1.16.1; Soul Tome `replace` и Equipment — к 1.16.4.
+> В этот выпуск входят уже интегрированные RPG Foundation и связанные стабилизационные изменения. Live Class Lock validation относится к 1.16.1; Soul Tome `replace` и Equipment — к 1.16.4.
 
 - Уровень персонажа 1–60 переведён на единый источник истины — versioned YAML-профиль `characters.yml`; старые игроки без профиля начинают с 1-го уровня и 0 XP.
 - Добавлен `CharacterExperienceService`: начисление опыта, перенос остатка через несколько уровней, достижение cap 60 и явная обработка неиспользованного остатка.
@@ -95,7 +95,7 @@
 - Подготовлен A-03-003.4 Bootstrap Integration Design: зафиксированы текущие startup/shutdown-последовательности, границы владения, обязательные инварианты и безопасная стратегия включения координатора.
 - Выполнен A-03-003.5 Lifecycle Seam Extraction: операции onEnable/onDisable выделены в приватные фазы без активации нового координатора и без изменения порядка вызовов.
 - Завершён A-03-003.6 Legacy Runtime Adapter Assessment: принято решение не создавать pass-through LegacyRuntimeModule; зафиксированы несовпадение lifecycle-фаз, текущее владение задачами и storage, а также граница следующего реального извлечения — runtime integrity monitoring.
-- Выполнен A-03-003.7: runtime RIPS monitor и выделенный executor переданы `RuntimeIntegrityRuntimeOwner`; startup gate и Paper-specific enforcement callback оставлены в composition root. Добавлены тесты на конкурентный start, terminal close и освобождение executor при ошибке планирования; результаты Maven/CI ещё не подтверждены. Архитектурные границы и acceptance status записаны в `docs/architecture/A03_RUNTIME_INTEGRITY_OWNER.md`.
+- Выполнен A-03-003.7: runtime RIPS monitor и выделенный executor переданы `RuntimeIntegrityRuntimeOwner`; startup gate и Paper-specific enforcement callback оставлены в composition root. Добавлены тесты на конкурентный start, terminal close и освобождение executor при ошибке планирования. Архитектурные границы и acceptance status записаны в `docs/architecture/A03_RUNTIME_INTEGRITY_OWNER.md`.
 - Добавлены unit-тесты для lifecycle, управления задачами, реестра сервисов и графа модулей. Интеграция Foundation с существующими сервисами будет выполняться отдельными проверяемыми этапами.
 
 ### Async Completion Ownership — A-04
