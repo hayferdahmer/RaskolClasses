@@ -983,4 +983,20 @@ SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
         <Bug pattern="EI_EXPOSE_REP2"/>
     </Match>
 
+
+    <!--
+      Damage Indicators API: CombatService owns one DamageIndicatorService for the
+      complete combat lifecycle. The public accessor is required by the plugin
+      shutdown hook (clear()) and preserves the same service instance for combat
+      integrations. Returning a copy would split the active-display registry,
+      budget and cleanup task; narrowing visibility would break the cross-package
+      lifecycle call. This is an intentional live-service accessor, not a value
+      object. Exclusion is limited to this exact method and bug pattern.
+    -->
+    <Match>
+        <Class name="dev.raskol.classes.combat.CombatService"/>
+        <Method name="damageIndicators"/>
+        <Bug pattern="EI_EXPOSE_REP"/>
+    </Match>
+
 </FindBugsFilter>
