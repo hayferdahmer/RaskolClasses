@@ -88,7 +88,9 @@ RIPS signing-verification сформировал подписанный OFFICIAL
 - Добавлены тесты для idle ActionBar keepalive и восстановления после transient notification.
 - Добавлены тесты eligibility gate и ограниченного budget (per-target eviction, global burst cap, removal, invalid limits).
 - Существующие тесты `DamageAttribution` покрывают nested scopes и absorption; полный integration/runtime путь DoT ещё требует CI и Paper QA.
-- Forge, Quality Gate, Arena, Sentinel, Archivist и Paper 26.2 Watchtower ещё не подтверждены на одном SHA PR #111.
+- Forge, Quality Gate, Arena, Sentinel, Archivist и Paper 26.2 Watchtower ещё не подтверждены на одном SHA PR #111. Текущий кодовый SHA перед документационным обновлением: `3457a79b97a2b1901aeabb2ca48f88d1c52c277f`.
+- GitHub Actions connector не предоставляет запуск `workflow_dispatch`; ручной запуск нужен через Actions UI: Forge (включает Quality Gate и Watchtower), Arena, Sentinel и Archivist — все на ветке `fix/1.16.0-release-candidate-live-defects`.
+- RIPS Official Signing Check намеренно разрешён только на `main` и `release/1.16.0`; на feature branch PR #111 он будет skipped. Новый подписанный кандидат можно сформировать только после отдельного разрешения и интеграции PR #111 в `release/1.16.0`, затем ручного Forge run на этой release-ветке.
 - Нагрузка реального сервера и повторный live smoke test не выполнены; это отдельный обязательный gate.
 
 **Статус:** реализация продолжается; не считать три live-дефекта закрытыми до PASS CI и повторного серверного smoke test. Не менять main, не переводить PR #110/#111 в Ready, не выполнять merge/tag/release/publication.
