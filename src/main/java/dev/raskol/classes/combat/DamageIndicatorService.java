@@ -130,6 +130,7 @@ public final class DamageIndicatorService {
             remove(display);
         }
         activeDisplays.clear();
+        budget.clear();
         if (cleanupTask != null) {
             cleanupTask.cancel();
             cleanupTask = null;
