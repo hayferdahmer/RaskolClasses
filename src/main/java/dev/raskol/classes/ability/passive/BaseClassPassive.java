@@ -68,7 +68,7 @@ public abstract class BaseClassPassive implements ClassPassive {
                     pendingProc.remove(key);
                     lastProc.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>())
                             .put(id, System.currentTimeMillis());
-                    onProc.run();
+                    runProcEffect(onProc);
                 },
                 () -> pendingProc.remove(key));
         if (!deferred) {
@@ -76,9 +76,17 @@ public abstract class BaseClassPassive implements ClassPassive {
             if (!procCdOk(uuid, id, cdSeconds)) {
                 return false;
             }
-            onProc.run();
+            runProcEffect(onProc);
         }
         return true;
+    }
+
+    private void runProcEffect(Runnable onProc) {
+        try {
+            onProc.run();
+        } catch (RuntimeException exception) {
+            plugin.getLogger().warning("Не удалось выполнить эффект пассивки: " + exception.getMessage());
+        }
     }
 
     private boolean procCdAvailable(UUID uuid, String id, int cdSeconds) {
