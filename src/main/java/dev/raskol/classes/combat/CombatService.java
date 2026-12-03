@@ -317,8 +317,10 @@ public final class CombatService implements Listener {
 
     /** Применяет FIGHTER и классовую пассивку в прежнем порядке, но до Path B caps. */
     static double outgoingModifierRatio(double originalTotal, double modifiedTotal) {
-        if (!Double.isFinite(originalTotal) || originalTotal <= 0.0
-                || !Double.isFinite(modifiedTotal) || modifiedTotal < 0.0) {
+        if (!Double.isFinite(originalTotal)
+                || originalTotal <= 0.0
+                || !Double.isFinite(modifiedTotal)
+                || modifiedTotal < 0.0) {
             return 1.0;
         }
         double ratio = modifiedTotal / originalTotal;
@@ -715,7 +717,8 @@ public final class CombatService implements Listener {
                                 if (magic != null) {
                                     DamageSource.Builder builder = DamageSource.builder(magic);
                                     if (source != null) {
-                                        builder = builder.withDirectEntity(source).withCausingEntity(source);
+                                        builder =
+                                            builder.withDirectEntity(source).withCausingEntity(source);
                                     }
                                     target.damage(applyMagic, builder.build());
                                 } else {
