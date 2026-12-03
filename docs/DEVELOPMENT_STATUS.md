@@ -105,3 +105,16 @@ RIPS signing-verification сформировал подписанный OFFICIAL
 - Новые проверки ещё не запускались на итоговом HEAD. До их запуска все четыре контура считаются PENDING; Paper Watchtower также PENDING.
 - Для повторного запуска использовать один и тот же актуальный SHA ветки `fix/1.16.0-release-candidate-live-defects`: Forge, Arena (base_ref=`release/1.16.0`), Sentinel, Archivist. Не запускать signing/publication.
 - PR #111 остаётся Draft; merge, перевод в Ready, изменение main, tag/release и публикация запрещены без отдельного разрешения.
+
+## Arena #294 — устранение реальных пробелов тестового покрытия
+
+- На SHA `2348db2e4df6b722cbae5593418cac30a1769847` ручной запуск Arena #294 корректно сравнил ветку с merge-base `216e91ee07bcf1913a9177605e861b6ef99b3ab2`; проверки схем, Python-тесты аудитора и подготовка diff прошли.
+- Оставшиеся ошибки были содержательными: изменённый `DotService.java` не имел сопровождающего `DotServiceTest`, а `config.yml` — теста конфигурационного контракта.
+- Выделена package-private граница `DotTickDamage.dispatch`, которой теперь пользуется production `DotService.tick()`. Она рассчитывает carrier damage из formula damage, cap factor, длительности тика и entity scale, проверяет конечность/положительность значений и ровно один раз передаёт цель, владельца, сумму и исходную школу callback-у `CombatService.applyDotDamage`.
+- `DotServiceTest` проверяет реальную production-точку dispatch: точные target/owner/school, вычисленную сумму carrier damage, отсутствие вызова для нулевых/нечисловых/невалидных значений; дополнительно проверяются refresh/stack cap/expiry DoT и правила extinguish.
+- `DamageIndicatorConfigTest` загружает ресурс `config.yml` из classpath через Bukkit `YamlConfiguration`, проверяет включение и реальные значения duration/height/global cap/per-target cap, а также диапазоны, соответствующие runtime clamp в `DamageIndicatorService`.
+- Эти unit-тесты проверяют границу передачи и конфигурационный контракт, но не заменяют Paper integration test фактического изменения health/absorption и создания TextDisplay. Такой runtime-доказательный статус остаётся PENDING.
+- Следующий разрешённый CI шаг после статической проверки файлов и diff — только Arena на актуальном SHA. Forge, Sentinel и Archivist не запускать по этому поручению.
+
+**Ограничения сохраняются:** PR #111 остаётся Draft; `main` не меняется; merge, Ready, tag, release, signing/publication и серверный deploy не выполняются.
+
