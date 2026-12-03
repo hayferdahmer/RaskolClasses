@@ -486,8 +486,8 @@ public final class CombatService implements Listener {
             return damage;
         }
         try (OutgoingModifierScope ignored = beginOutgoingModifierScope()) {
-            damage = plugin.getEffects().modifyOutgoingDamageBeforeCaps(
-                    attacker.getUniqueId(), source instanceof AbstractArrow, damage);
+            damage = plugin.getEffects()
+                    .modifyOutgoingDamageBeforeCaps(attacker.getUniqueId(), source instanceof AbstractArrow, damage);
             if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
                 double bonus =
                         ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
