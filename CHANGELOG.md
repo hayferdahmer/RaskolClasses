@@ -802,7 +802,8 @@ Sprint 7: тестируемость, связность, единая точк�
 
 ---
 
-[Unreleased]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.8...HEAD
+[Unreleased]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.8...v1.16.0
 [1.15.8]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.6...v1.15.8
 [1.15.6]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.5...v1.15.6
 [1.15.5]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.4...v1.15.5
