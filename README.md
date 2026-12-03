@@ -500,8 +500,9 @@ Pure-модули (`*Math`, `WeaponMastery`) не касаются Bukkit — н
 
 ```text
 %raskolclasses_class%          %raskolclasses_level%       %raskolclasses_xp%
-%raskolclasses_xp_to_next%     %raskolclasses_hp_max%      %raskolclasses_resource%
-%raskolclasses_magic_resist%   %raskolclasses_dodge%       %raskolclasses_parry%
+%raskolclasses_xp_to_next%     %raskolclasses_hp%         %raskolclasses_hp_max%
+%raskolclasses_resource%      %raskolclasses_phys_resist% %raskolclasses_magic_resist%
+%raskolclasses_dodge%         %raskolclasses_parry%
 %raskolclasses_crit_melee%     %raskolclasses_crit_spell%  %raskolclasses_spec%
 %raskolclasses_talent_points%  %raskolclasses_talents%     %raskolcrown_*%
 ```
