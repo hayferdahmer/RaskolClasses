@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.combat;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -132,6 +134,60 @@ class CombatSuppressionScopeTest {
 
         assertFalse(workerObserved[0]);
         assertTrue(CombatService.reflectSuppressed());
+    }
+
+    @Test
+    void deferredOutgoingProcCommitsOnlyAfterHighEligibility() {
+        AtomicBoolean committed = new AtomicBoolean();
+        AtomicBoolean rolledBack = new AtomicBoolean();
+
+        try (CombatService.OutgoingProcScope ignored = CombatService.beginOutgoingProcScope()) {
+            assertTrue(CombatService.deferOutgoingProcEffect(
+                    () -> committed.set(true),
+                    () -> rolledBack.set(true)));
+            CombatService.markOutgoingProcEligibleForCurrentScope();
+        }
+
+        assertTrue(committed.get());
+        assertFalse(rolledBack.get());
+    }
+
+    @Test
+    void deferredOutgoingProcRollsBackWhenNoCarrierReachesHigh() {
+        AtomicBoolean committed = new AtomicBoolean();
+        AtomicBoolean rolledBack = new AtomicBoolean();
+
+        try (CombatService.OutgoingProcScope ignored = CombatService.beginOutgoingProcScope()) {
+            assertTrue(CombatService.deferOutgoingProcEffect(
+                    () -> committed.set(true),
+                    () -> rolledBack.set(true)));
+        }
+
+        assertFalse(committed.get());
+        assertTrue(rolledBack.get());
+    }
+
+    @Test
+    void nestedOutgoingProcScopeDoesNotCommitParentEffects() {
+        AtomicBoolean outerCommitted = new AtomicBoolean();
+        AtomicBoolean outerRolledBack = new AtomicBoolean();
+        AtomicBoolean innerCommitted = new AtomicBoolean();
+
+        try (CombatService.OutgoingProcScope outer = CombatService.beginOutgoingProcScope()) {
+            assertTrue(CombatService.deferOutgoingProcEffect(
+                    () -> outerCommitted.set(true),
+                    () -> outerRolledBack.set(true)));
+            try (CombatService.OutgoingProcScope inner = CombatService.beginOutgoingProcScope()) {
+                assertTrue(CombatService.deferOutgoingProcEffect(
+                        () -> innerCommitted.set(true),
+                        () -> {}));
+                CombatService.markOutgoingProcEligibleForCurrentScope();
+            }
+        }
+
+        assertFalse(outerCommitted.get());
+        assertTrue(outerRolledBack.get());
+        assertTrue(innerCommitted.get());
     }
 
     @Test
