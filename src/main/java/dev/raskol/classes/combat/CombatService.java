@@ -3,7 +3,9 @@
 package dev.raskol.classes.combat;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -70,6 +72,8 @@ public final class CombatService implements Listener {
     private static final ThreadLocal<Integer> REFLECT_SUPPRESS_DEPTH = ThreadLocal.withInitial(() -> 0);
     /** Контекст одного синхронного Path B damage-вызова с уже применёнными модификаторами. */
     private static final ThreadLocal<Deque<OutgoingDamageFrame>> PREAPPLIED_OUTGOING_DAMAGE = new ThreadLocal<>();
+    /** Отложенные побочные эффекты исходящих пассивок до прохождения HIGH Paper listener. */
+    private static final ThreadLocal<Deque<OutgoingProcFrame>> OUTGOING_PROC_SCOPES = new ThreadLocal<>();
     /** 1.12.3: школа текущего каста (set перед вызовом кастера, clear после). */
     private static final ThreadLocal<School> CURRENT_CAST_SCHOOL = new ThreadLocal<>();
 
@@ -215,6 +219,95 @@ public final class CombatService implements Listener {
     }
 
     /** Starts the next carrier event inside the same logical Path B hit. */
+    /**
+     * Регистрирует побочный эффект модификатора. В Path B он выполняется только если
+     * хотя бы один carrier event дошёл до HIGH (ignoreCancelled); в Path A — сразу.
+     */
+    public static boolean deferOutgoingProcEffect(Runnable commit, Runnable rollback) {
+        if (commit == null || rollback == null) {
+            throw new IllegalArgumentException("Outgoing proc callbacks are required");
+        }
+        Deque<OutgoingProcFrame> frames = OUTGOING_PROC_SCOPES.get();
+        if (frames == null || frames.isEmpty()) {
+            return false;
+        }
+        frames.peek().effects.add(new DeferredOutgoingProc(commit, rollback));
+        return true;
+    }
+
+    /** Вызывается из HIGH listener только для неотменённых carrier events. */
+    public static void markOutgoingProcEligible(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        if (isOutgoingDamagePreapplied(event)) {
+            markOutgoingProcEligibleForCurrentScope();
+        }
+    }
+
+    static void markOutgoingProcEligibleForCurrentScope() {
+        Deque<OutgoingProcFrame> frames = OUTGOING_PROC_SCOPES.get();
+        if (frames != null && !frames.isEmpty()) {
+            frames.peek().eligible = true;
+        }
+    }
+
+    static OutgoingProcScope beginOutgoingProcScope() {
+        Deque<OutgoingProcFrame> frames = OUTGOING_PROC_SCOPES.get();
+        if (frames == null) {
+            frames = new ArrayDeque<>();
+            OUTGOING_PROC_SCOPES.set(frames);
+        }
+        OutgoingProcFrame frame = new OutgoingProcFrame();
+        frames.push(frame);
+        return new OutgoingProcScope(frame, frames);
+    }
+
+    private static final class OutgoingProcFrame {
+        private final List<DeferredOutgoingProc> effects = new ArrayList<>();
+        private boolean eligible;
+    }
+
+    private record DeferredOutgoingProc(Runnable commit, Runnable rollback) {}
+
+    static final class OutgoingProcScope implements AutoCloseable {
+        private final OutgoingProcFrame frame;
+        private final Deque<OutgoingProcFrame> frames;
+        private boolean closed;
+
+        private OutgoingProcScope(OutgoingProcFrame frame, Deque<OutgoingProcFrame> frames) {
+            this.frame = frame;
+            this.frames = frames;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            if (frames.peek() != frame) {
+                throw new IllegalStateException("Outgoing proc scopes must close in LIFO order");
+            }
+            closed = true;
+            frames.pop();
+            if (frames.isEmpty()) {
+                OUTGOING_PROC_SCOPES.remove();
+            }
+            RuntimeException failure = null;
+            for (DeferredOutgoingProc effect : frame.effects) {
+                try {
+                    (frame.eligible ? effect.commit() : effect.rollback()).run();
+                } catch (RuntimeException exception) {
+                    if (failure == null) {
+                        failure = exception;
+                    } else {
+                        failure.addSuppressed(exception);
+                    }
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
+        }
+    }
+
     private static void resetOutgoingDamageEventClaim(Entity target, Entity source) {
         Deque<OutgoingDamageFrame> frames = PREAPPLIED_OUTGOING_DAMAGE.get();
         if (frames == null) {
@@ -686,6 +779,7 @@ public final class CombatService implements Listener {
             magicTruePart *= (1.0 + amp);
         }
 
+        try (OutgoingProcScope outgoingProcScope = beginOutgoingProcScope()) {
         // Path B: evaluate FIGHTER/class passives once per logical hit, not once per
         // physical/magic carrier channel. Preserve the channel ratio after modifying total.
         Player outgoingAttacker = BaseClassPassive.resolvePlayer(source);
@@ -866,6 +960,7 @@ public final class CombatService implements Listener {
         }
 
         return actualTaken;
+        }
     }
 
     /**
