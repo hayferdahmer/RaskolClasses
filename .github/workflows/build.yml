@@ -94,8 +94,10 @@ jobs:
           set -uo pipefail
           for attempt in 1 2 3; do
             echo "Maven build attempt ${attempt}/3"
+            set +e
             mvn -B verify 2>&1 | tee /tmp/maven-build.log
             status=${PIPESTATUS[0]}
+            set -e
             if [ "${status}" -eq 0 ]; then
               exit 0
             fi
@@ -163,12 +165,14 @@ jobs:
           set -uo pipefail
           for attempt in 1 2 3; do
             echo "Maven quality gate attempt ${attempt}/3"
+            set +e
             mvn -Pdev -B -DskipTests verify 2>&1 | tee /tmp/maven-quality.log
             status=${PIPESTATUS[0]}
+            set -e
             if [ "${status}" -eq 0 ]; then
               exit 0
             fi
-            if ! grep -Eqi 'HTTP Status: 429|status 429|Too Many Requests' /tmp/maven-quality.log; then
+            if ! grep -Eqi '429|Too Many Requests' /tmp/maven-quality.log; then
               exit "${status}"
             fi
             if [ "${attempt}" -eq 3 ]; then
