@@ -111,16 +111,39 @@ jobs:
             sleep $((attempt * 20))
           done
 
-      - name: Verify tag artifact version
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Verify release candidate artifact version
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release/1.16.0'
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(python3 - <<'PY'
+          import re
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("pom.xml").getroot()
+          namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
+          version = root.findtext("m:version", namespaces=namespace)
+          if version is None or not re.fullmatch(r"\\d+\\.\\d+\\.\\d+", version):
+              raise SystemExit("Release branch pom.xml must declare a stable SemVer version")
+          print(version)
+          PY
+          )"
+          fi
           JAR="target/raskol-classes-${VERSION}.jar"
           test -f "${JAR}"
-          unzip -p "${JAR}" plugin.yml | grep -Fq "version: ${VERSION}"
-          echo "Verified release JAR and plugin.yml version: ${VERSION}"
+          PLUGIN_VERSION="$(unzip -p "${JAR}" plugin.yml | sed -n 's/^version: //p')"
+          if [[ "${PLUGIN_VERSION}" != "${VERSION}" ]]; then
+            echo "::error::plugin.yml version '${PLUGIN_VERSION}' does not match '${VERSION}'"
+            exit 1
+          fi
+          if unzip -p "${JAR}" plugin.yml | grep -Fq 'SNAPSHOT'; then
+            echo "::error::plugin.yml still contains SNAPSHOT metadata"
+            exit 1
+          fi
+          echo "Verified release JAR name and plugin.yml version: ${VERSION}"
 
       - name: Upload artifact
         if: success()
