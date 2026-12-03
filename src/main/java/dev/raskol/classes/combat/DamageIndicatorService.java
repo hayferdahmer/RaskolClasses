@@ -42,6 +42,8 @@ public final class DamageIndicatorService {
 
     private final RaskolClasses plugin;
     private final Map<TextDisplay, ActiveDisplay> activeDisplays = new LinkedHashMap<>();
+    private final DamageIndicatorBudget budget = new DamageIndicatorBudget();
+    private long nextDisplayId;
     private BukkitTask cleanupTask;
 
     public DamageIndicatorService(RaskolClasses plugin) {
