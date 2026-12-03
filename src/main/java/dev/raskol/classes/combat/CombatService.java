@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
 import org.bukkit.damage.DamageSource;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -484,6 +485,8 @@ public final class CombatService implements Listener {
             return damage;
         }
         try (OutgoingModifierScope ignored = beginOutgoingModifierScope()) {
+            damage = plugin.getEffects().modifyOutgoingDamageBeforeCaps(
+                    attacker.getUniqueId(), target instanceof AbstractArrow, damage);
             if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
                 double bonus =
                         ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
