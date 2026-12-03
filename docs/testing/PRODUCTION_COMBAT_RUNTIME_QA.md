@@ -95,6 +95,19 @@ The helper asserts each scenario's event identity, cancellation state, final dam
 
 The final marker is `[RASKOL-COMBAT-QA] PATH_A_SETTLEMENT_MATRIX_PASS`. Any failed assertion emits `PATH_A_SETTLEMENT_MATRIX_FAIL`.
 
+## Lethal ability damage indicator probe
+
+После успешной Path A settlement matrix Watchtower запускает дополнительную проверку на том же изолированном Paper 26.2 сервере.
+
+1. Временно включает `damage-indicators.enabled` только в памяти тестового сервера и сохраняет исходное значение для cleanup.
+2. Создаёт отдельного zombie с 1 HP и наносит ему lethal-hit через production `CombatService.dealDamage` от реального тестового Player.
+3. Проверяет, что фактически применённый урон положительный, цель умерла, а после удара появился новый Paper `TextDisplay`.
+4. Проверяет, что текст индикатора состоит только из цифр и десятичной точки, без значков, критических маркеров и других символов.
+5. Проверяет, что TextDisplay не является passenger цели, удаляет цель и убеждается, что индикатор остаётся valid ещё минимум два тика.
+6. Cleanup восстанавливает исходное значение `damage-indicators.enabled`; тестовый zombie удаляется.
+
+Успешная проверка выводит `[RASKOL-COMBAT-QA] LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`. Workflow `build.yml` ждёт этот маркер до 30 секунд и завершает Watchtower с FAIL при маркере `LETHAL_ABILITY_DAMAGE_INDICATOR_FAIL`, `ERROR`/`SEVERE`, остановке Paper или тайм-ауте. Этот probe подтверждает именно жизненный цикл отображения lethal ability hit, а не боевые формулы.
+
 ## Workflow acceptance criteria
 
 The Watchtower job accepts the runtime only when all of the following are present in the same server log:
@@ -103,6 +116,7 @@ The Watchtower job accepts the runtime only when all of the following are presen
 - Seven `BURST_SCENARIO_PASS` records, `PATH_B_SETTLEMENT_MATRIX_PASS` and `BURST_CANCELLATION_MATRIX_PASS`
 - `BLACK_MASS_NESTED_CONTEXT_PASS`
 - Four `PATH_A_SETTLEMENT_SCENARIO_PASS` records and `PATH_A_SETTLEMENT_MATRIX_PASS`
+- `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`
 - The Path A increased-damage overage diagnostic
 
 The isolated runtime raises only the burst and single-hit limits in the test server's in-memory plugin configuration so the matrices test reservation settlement rather than an intentionally restrictive cap. No production configuration or balance value is changed.

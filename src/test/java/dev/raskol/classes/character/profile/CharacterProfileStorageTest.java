@@ -315,6 +315,57 @@ class CharacterProfileStorageTest {
     }
 
     @Test
+    void clearsAllSelectedSpecializationTreesAtomicallyAndPreservesMainSpec() throws Exception {
+        UUID playerId = UUID.fromString("6b5c4d3e-2f1a-4b6c-8d7e-9f0a1b2c3d4e");
+        File file = new File(tempDir.toFile(), "characters.yml");
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            CharacterProfileStorage storage = new CharacterProfileStorage(file, writer, LOGGER, () -> 100L);
+            storage.ensureProfile(playerId);
+            storage.setSpecializationMain(playerId, "fire");
+            storage.setSpecializationRanks(playerId, "fire", Map.of("inferno", 1));
+            storage.setSpecializationRanks(playerId, "arcane", Map.of("arcane_blast", 2));
+            storage.setSpecializationRanks(playerId, "frost", Map.of("ice_lance", 1));
+
+            storage.clearSpecializationRanks(playerId, List.of("fire", "arcane", "frost"));
+
+            assertEquals("fire", storage.getSpecializationMain(playerId));
+            assertEquals(List.of(), storage.storedSpecializationTreeIds(playerId));
+            assertEquals(Map.of(), storage.getSpecializationRanks(playerId, "fire"));
+            org.junit.jupiter.api.Assertions.assertTrue(storage.saveIfDirty());
+            org.junit.jupiter.api.Assertions.assertTrue(writer.closeAndAwait(java.time.Duration.ofSeconds(5)));
+        }
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            CharacterProfileStorage reloaded = new CharacterProfileStorage(file, writer, LOGGER, () -> 300L);
+            assertEquals("fire", reloaded.getSpecializationMain(playerId));
+            assertEquals(List.of(), reloaded.storedSpecializationTreeIds(playerId));
+            org.junit.jupiter.api.Assertions.assertFalse(reloaded.isDirty());
+        }
+    }
+
+    @Test
+    void invalidTreeIdPreventsPartialSpecializationReset() throws Exception {
+        UUID playerId = UUID.fromString("7c6d5e4f-3a2b-4c5d-9e8f-0a1b2c3d4e5f");
+        File file = new File(tempDir.toFile(), "invalid-specialization-reset.yml");
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            CharacterProfileStorage storage = new CharacterProfileStorage(file, writer, LOGGER, () -> 100L);
+            storage.ensureProfile(playerId);
+            storage.setSpecializationMain(playerId, "fire");
+            storage.setSpecializationRanks(playerId, "fire", Map.of("inferno", 1));
+            storage.setSpecializationRanks(playerId, "arcane", Map.of("arcane_blast", 2));
+
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class,
+                    () -> storage.clearSpecializationRanks(playerId, List.of("fire", "invalid tree")));
+
+            assertEquals(Map.of("inferno", 1), storage.getSpecializationRanks(playerId, "fire"));
+            assertEquals(Map.of("arcane_blast", 2), storage.getSpecializationRanks(playerId, "arcane"));
+        }
+    }
+
+    @Test
     void rejectsMalformedQuestRewardLedgerInsteadOfIgnoringIt() throws Exception {
         UUID playerId = UUID.fromString("3c7f3c7f-7f3c-4c7f-8c7f-3c7f3c7f3c7f");
         File file = new File(tempDir.toFile(), "characters.yml");

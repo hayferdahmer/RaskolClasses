@@ -1,6 +1,6 @@
 # Architecture Overview
 
-**Срез:** 2026-11-26 · **Платформа:** Paper 26.2 + Java 25 · **Целевая версия:** 1.16.0
+**Срез:** 2026-12-03 · **Платформа:** Paper 26.2 + Java 25 · **Целевая версия:** 1.16.0
 
 Это карта ответственности, а не утверждение, что каждый целевой модуль уже существует как отдельный package или полностью реализован.
 
@@ -24,11 +24,15 @@
 ### Combat Core
 Единый production pipeline физических и магических каналов: source attribution, модификаторы, hit/crit, mitigation, caps, применение результата и post-hit эффекты. Не создавать параллельные resolver/attribution механизмы без отдельного решения.
 
+Damage Indicators — downstream presentation, а не часть формулы. Path A и Path B передают фактически применённый урон вместе со snapshot координат/UUID цели. Paper TextDisplay независим от entity-passenger lifecycle; текст — только число, цвет — по школе урона. Lethal-hit обязан оставлять индикатор видимым после удаления цели.
+
 ### Ability / Effects / Resources
 Проверка доступности способности, resource cost, cooldown/GCD, контекст применения, эффекты, DoT/AoE/projectile, procs и семантика cancellation. Вложенные события сохраняют контекст источника и закрывают scope по LIFO.
 
 ### Character Progression & Specialization
 Профиль персонажа, XP, уровень, Class Lock, специализации, деревья талантов и квестовые награды. Источник уровня — собственная RPG-прогрессия, не AuraSkills и не ванильный XP.
+
+Spec 2.0 хранит одну основную специализацию и три дерева класса. GUI может просматривать любое дерево, но просмотр не меняет mainSpec. Покупка во вторичных деревьях закрыта до полного изучения доступного узла типа `ultimate` в основном дереве. Ранги вторичных деревьев не скрываются и не удаляются автоматически. Полный respec очищает ранги всех деревьев атомарно, сохраняя mainSpec и общий бюджет очков.
 
 ### Equipment
 Загрузка/валидация item templates, PDC/affix, агрегация статов, gear sets, weapon mastery и cadence. Headless/CI использует production definitions, а не вторую копию предметных формул.
@@ -82,3 +86,7 @@ Headless PASS, unit PASS и Paper Runtime PASS — разные доказате
 - [Runbook](RUNBOOK.md)
 - [Architecture details](architecture/)
 - [Testing contracts](testing/)
+- [Spec 2.0 and Damage Indicators contract](architecture/V160_SPECIALIZATION_AND_DAMAGE_INDICATORS.md)
+- [Character profile storage contract](architecture/V160_CHARACTER_PROFILE_STORAGE.md)
+- [Paper 26.2 TextDisplay API research](research/PAPER_26.2_TEXTDISPLAY_API.md)
+- [Production Combat Runtime QA](testing/PRODUCTION_COMBAT_RUNTIME_QA.md)

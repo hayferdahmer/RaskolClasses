@@ -19,17 +19,31 @@ final class Spec2ServiceTest {
             Path.of("src/main/java/dev/raskol/classes/spec/service/Spec2Service.java");
 
     @Test
-    void allMutationEntryPointsShareCurrentClassAndMainSpecPolicy() {
-        assertTrue(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", "frost"));
-        assertFalse(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", "arcane"));
-        assertFalse(Spec2Service.mutationAllowed(PlayerClass.WARRIOR, "frost", "frost"));
-        assertFalse(Spec2Service.mutationAllowed(null, "frost", "frost"));
-        assertFalse(Spec2Service.mutationAllowed(PlayerClass.MAGE, null, "frost"));
-        assertFalse(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", null));
+    void secondaryPurchaseRequiresTheMainUltimateButTheMainTreeRemainsAvailable() {
+        assertTrue(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", "frost", false));
+        assertFalse(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", "arcane", false));
+        assertTrue(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", "arcane", true));
+        assertFalse(Spec2Service.mutationAllowed(PlayerClass.WARRIOR, "frost", "frost", true));
+        assertFalse(Spec2Service.mutationAllowed(null, "frost", "frost", true));
+        assertFalse(Spec2Service.mutationAllowed(PlayerClass.MAGE, null, "frost", true));
+        assertFalse(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", null, true));
     }
 
     @Test
-    void everyMutationEntryPointRejectsWrongSpecializationBeforeSideEffects() throws IOException {
+    void fullResetUsesGlobalSpentPointsAndClearsOnlyAfterPayment() throws IOException {
+        String source = Files.readString(SERVICE_SOURCE);
+        String body = methodBody(source, "public ResetAllResult resetAllTrees(");
+        int spent = body.indexOf("int spent = spentGlobal(uuid)");
+        int withdraw = body.indexOf("economy.withdraw(uuid, cost)");
+        int clear = body.indexOf("storage.clearRanks(uuid, trees)");
+
+        assertTrue(spent >= 0, "full reset must count points across every class tree");
+        assertTrue(withdraw > spent, "full reset must settle its existing cost before clearing ranks");
+        assertTrue(clear > withdraw, "full reset must clear all trees only after successful payment");
+    }
+
+    @Test
+    void purchasesAndBuildsEnforceTheUltimateGateWhileResetsRemainAvailableAcrossTrees() throws IOException {
         String source = Files.readString(SERVICE_SOURCE);
 
         assertGuardBeforeMutation(
@@ -37,16 +51,10 @@ final class Spec2ServiceTest {
                 "public PurchaseResult purchase(",
                 "return PurchaseResult.WRONG_SPECIALIZATION;",
                 "ranks.merge(");
-        assertGuardBeforeMutation(
-                source,
-                "public ResetResult resetTree(",
-                "return ResetResult.WRONG_SPECIALIZATION;",
-                "storage.setRanks(");
-        assertGuardBeforeMutation(
-                source,
-                "public NodeResetResult resetNode(",
-                "return NodeResetResult.WRONG_SPECIALIZATION;",
-                "ranks.remove(");
+        assertTreeOwnershipBeforeMutation(
+                source, "public ResetResult resetTree(", "return ResetResult.TREE_NOT_FOUND;", "storage.setRanks(");
+        assertTreeOwnershipBeforeMutation(
+                source, "public NodeResetResult resetNode(", "return NodeResetResult.TREE_NOT_FOUND;", "ranks.remove(");
         assertGuardBeforeMutation(
                 source,
                 "public BuildApplyOutcome applyBuild(",
@@ -63,6 +71,18 @@ final class Spec2ServiceTest {
         assertTrue(guard >= 0, signature + " must call mutationAllowed");
         assertTrue(rejectionResult > guard, signature + " must return WRONG_SPECIALIZATION from the guard");
         assertTrue(stateMutation > rejectionResult, signature + " must guard before storage mutation");
+    }
+
+    private static void assertTreeOwnershipBeforeMutation(
+            String source, String signature, String rejection, String mutation) {
+        String body = methodBody(source, signature);
+        int guard = body.indexOf("if (!classTreeIds(uuid).contains(treeId))");
+        int rejectionResult = body.indexOf(rejection);
+        int stateMutation = body.indexOf(mutation);
+
+        assertTrue(guard >= 0, signature + " must verify the tree belongs to the current class");
+        assertTrue(rejectionResult > guard, signature + " must reject an unknown class tree");
+        assertTrue(stateMutation > rejectionResult, signature + " must validate before storage mutation");
     }
 
     private static String methodBody(String source, String signature) {

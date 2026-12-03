@@ -1,67 +1,70 @@
 # Релизный контрольный список — RaskolClasses 1.16.0
 
-**Актуальный статус:** release candidate подготовлен на ветке `release/1.16.0`; live smoke test не выполнялся. PR #110 остаётся Draft. Тег и публикация запрещены.  
+**Актуальный статус:** live smoke test выполнен; найдено три дефекта, один пункт подтверждён PASS. Исправления находятся в отдельной ветке; релиз заблокирован до CI и повторного smoke test.  
 **Основная ветка:** `main` · SHA `21d713793adbbd15e6e223ba000542c4c339def2`.  
-**Релизная ветка:** `release/1.16.0` · HEAD `ae52c59297f755d045c6e3b768c65857b8d01153`.  
-**PR #111:** слит в release branch этим merge commit.  
-**PR #110:** Draft, open, не слит; head — release SHA, base — main SHA.  
+**Релизная ветка:** `release/1.16.0` · HEAD `988ec408203336cece7a67bbb1b886942c5820f0`.  
+**PR #111:** слит в release branch; merge commit `ae52c59297f755d045c6e3b768c65857b8d01153`.  
+**PR #110:** Draft, open, не слит; base `main`, head — release SHA.  
+**Feature branch:** `fix/1.16.0-live-smoke-regressions`, создана от release HEAD.  
 **Платформа:** Paper 26.2 + Java 25.
 
-## 1. Версия и метаданные
+## 1. Кодовая база и CI-доказательства
 
 - [x] Кандидат использует стабильную версию `1.16.0`, без `-SNAPSHOT`.
-- [x] Forge Build & Test на release SHA завершился PASS.
-- [x] Packaged artifact и release version metadata проверены.
-- [x] Quality Gate (Spotless + SpotBugs) завершился PASS.
+- [x] Forge Build & Test + Quality Gate — run #4723, ID `47131769743`, attempt 2, на кодовом SHA `ae52c59297f755d045c6e3b768c65857b8d01153`.
+- [x] Paper 26.2 Watchtower — job `144346289611` в run #4723, PASS на том же кодовом SHA.
+- [x] Arena Combat CI Guard — run #300, ID `47131903079`, PASS на SHA `ae52c592...`; база сравнения — main SHA `21d713793adbbd15e6e223ba000542c4c339def2`.
+- [x] Sentinel — RIPS Security — run ID `47150206335`, PASS на release SHA `988ec408...`: 23 PASS, 0 WARN, 0 FAIL; Java 25 — 164 теста, 0 failures/errors/skipped.
+- [x] Archivist — Storage Integrity — run ID `47150253257`, PASS на release SHA `988ec408...`: Java 25 — 63 теста, 0 failures/errors/skipped.
 
-## 2. Интеграция исправлений PR #111
+Forge, Watchtower и Arena подтверждены на кодовом SHA PR #111. Между ним и release HEAD `988ec408...` были только документационные коммиты. Sentinel и Archivist выполнены уже на актуальном release HEAD.
 
-- [x] PR #111 интегрирован в `release/1.16.0`.
-- [x] Итоговый merge commit: `ae52c59297f755d045c6e3b768c65857b8d01153`.
-- [x] PR #110 по-прежнему Draft; `main` не менялся.
-
-## 3. CI на release candidate
-
-Все статусы ниже относятся к одному release SHA `ae52c59297f755d045c6e3b768c65857b8d01153`.
-
-- [x] Forge Build & Test + Quality Gate — run #4723, ID `47131769743`, attempt 2.
-- [x] Paper 26.2 Watchtower — job `144346289611` в run #4723, PASS.
-- [x] Arena Combat CI Guard — run #300, ID `47131903079`, PASS; база сравнения — main SHA `21d713793adbbd15e6e223ba000542c4c339def2`.
-- [ ] Sentinel — RIPS Security — post-merge run на release SHA не подтверждён.
-- [ ] Archivist — Storage Integrity — post-merge run на release SHA не подтверждён.
-
-Watchtower attempt 1 завершился из-за HTTP 429 от Maven Central, а не из-за ошибки исходного кода. Повторная попытка прошла все шаги: сборка временного combat QA plugin, установка protocol client, запуск Paper и проверка включения плагина. Итог — PASS.
-
-Отменённый Arena run #299 не учитывается; успешный run — #300.
-
-## 4. RIPS signing verification — артефакт создан автоматически
-
-В рамках повторного выполнения Forge #4723 job RIPS Official Signing Check неожиданно выполнился автоматически. Отдельного согласования владельца на создание нового JAR до этого не было. Факт фиксируется прозрачно; это не разрешение на передачу, установку или публикацию.
+## 2. Verification artifact, использованный для smoke test
 
 - [x] RIPS Official Signing Check — job `144347570700`, PASS.
-- [x] Actions artifact: `raskol-classes-1.16.0-official-verification`.
-- [x] Artifact ID: `15739915738`; размер 1,469,741 bytes.
-- [x] SHA-256 подписанного JAR: `0c7a942dc89bb9ee2a3b278fe03a54444b6ad5038f8a4179bc9363dd30e679ba`.
-- [x] Artifact URL: https://github.com/hayferdahmer/RaskolClasses/actions/runs/47131769743/artifacts/15739915738
-- [x] GitHub Release не создавался; Signed Release Publication пропущен.
-- [ ] Получить отдельное решение владельца о дальнейшем обращении с уже созданным verification artifact.
-- [ ] Не передавать и не устанавливать этот JAR на сервер до отдельного решения и завершения остальных gates.
+- [x] Artifact: `raskol-classes-1.16.0-official-verification`, ID `15739915738`.
+- [x] Размер: 1,469,741 bytes.
+- [x] SHA-256: `0c7a942dc89bb9ee2a3b278fe03a54444b6ad5038f8a4179bc9363dd30e679ba`.
+- [x] [Artifact в GitHub Actions](https://github.com/hayferdahmer/RaskolClasses/actions/runs/47131769743/artifacts/15739915738).
+- [x] Пользователь отдельно разрешил использовать именно этот уже созданный artifact для live smoke test.
+- [x] Пользователь сообщил результаты проверки.
 
-## 5. Live smoke test
+Этот artifact собран из кода SHA `ae52c592...`, до документационных коммитов release branch. Он не содержит текущих исправлений feature branch. Новый verification JAR не создавался. GitHub Release и tag-triggered publication не выполнялись.
 
-- [ ] Владелец сервера проводит тест на Paper 26.2 + Java 25.
-- [ ] Проверить стартовый RIPS `VERIFIED` и runtime-переход `RUNNING → VERIFIED`.
-- [ ] Сохранить серверный лог и сверить SHA-256 установленного JAR.
+## 3. Результаты live smoke test 2026-12-03
 
-Live smoke test не выполнялся. CI Watchtower — изолированная автоматическая среда и не заменяет проверку на сервере владельца.
+| Проверка | Результат | Фактическое наблюдение |
+|---|---|---|
+| Просмотр вторичных специализаций | FAIL | Деревья не должны скрываться; игрок должен видеть вложенные таланты |
+| Полный сброс специализаций | FAIL | Сбрасывается только текущее дерево; очки в другом дереве остаются в глобальном счётчике |
+| Damage Indicators от способностей | FAIL | Моб умирает от способности, но цифры нет; урон с руки отображается |
+| Standard HUD | PASS | HUD стабилен, не исчезает |
 
-## 6. Публикация
+Стартовый/runtime RIPS лог и SHA установленного JAR пользователь отдельно не описывал; эти пункты не отмечаются как подтверждённые.
 
-- [ ] Завершить Sentinel и Archivist на точном release SHA.
-- [ ] Провести финальное ревью после live smoke test.
-- [ ] Получить отдельное разрешение на перевод PR #110 в Ready.
-- [ ] Получить отдельное разрешение на merge PR #110.
-- [ ] Получить отдельное разрешение на создание тега `v1.16.0`.
-- [ ] Только после закрытия всех gates и отдельных разрешений запускать tag-triggered Signed Release Publication.
+## 4. Исправления в работе
+
+Feature branch создана от `988ec408203336cece7a67bbb1b886942c5820f0`. Код и документация собраны в одной review-ветке; точный SHA фиксируется в PR и последующих CI runs.
+
+- [x] Все три дерева видимы; просмотр вторичного дерева отделён от `mainSpec`.
+- [x] Покупка/применение билдов во вторичных деревьях требуют покупки доступной ульты в основном дереве.
+- [x] Существующие вторичные ранги не удаляются автоматически; сброс дерева/узла доступен.
+- [x] Полный сброс очищает все ранги текущего класса одной synchronized batch-операцией и сохраняет `mainSpec`.
+- [x] Damage Indicators используют snapshot точки попадания и независимый TextDisplay; текст numeric-only, цвет — по школе.
+- [x] Paper Watchtower дополнен lethal-ability probe.
+- [ ] Проверить код на feature branch через Forge Build & Test, Spotless/SpotBugs и Paper 26.2 Watchtower.
+- [ ] Запустить Arena, Sentinel и Archivist на точном feature branch SHA.
+- [ ] Провести повторный live smoke test после получения нового проверенного verification artifact.
+
+**Важно:** Forge workflow автоматически выполняет RIPS Official Signing Check, который ранее создал verification artifact как побочный результат. Не запускать Forge/Signing и не создавать новый artifact без отдельного согласования пользователя. Новые unit/storage/Paper QA изменения пока не имеют CI PASS.
+
+## 5. Публикация и запреты
+
+- [ ] Финальное ревью feature PR и CI на одном SHA.
+- [ ] Повторный live smoke test — все сценарии PASS.
+- [ ] Отдельное разрешение пользователя на перевод PR #110 в Ready.
+- [ ] Отдельное разрешение на merge PR #110.
+- [ ] Отдельное разрешение на создание тега `v1.16.0`.
+- [ ] Только после закрытия gates и отдельных разрешений — GitHub Release и Signed Release Publication.
 
 **Запрещено до отдельных разрешений:** менять `main`, переводить PR #110 в Ready, сливать PR #110, создавать тег, GitHub Release или публиковать production JAR. Серверный deploy не выполнять.

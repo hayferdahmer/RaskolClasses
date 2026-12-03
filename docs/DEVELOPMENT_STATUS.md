@@ -1,56 +1,87 @@
 # Текущий статус разработки
 
-**Актуальный срез:** 2026-12-03 15:24 UTC  
-**Основная ветка:** `main` · SHA `21d713793adbbd15e6e223ba000542c4c339def2`  
-**Релизная ветка:** `release/1.16.0` · HEAD `ae52c59297f755d045c6e3b768c65857b8d01153`  
-**PR #110:** открыт, Draft, не слит; base `main`, head совпадает с release SHA.  
-**PR #111:** слит в `release/1.16.0`; merge commit — `ae52c59297f755d045c6e3b768c65857b8d01153`.  
+**Актуальный срез:** 2026-12-03, после live smoke test владельца.  
+**Основная ветка:** `main` · SHA `21d713793adbbd15e6e223ba000542c4c339def2`.  
+**Релизная ветка:** `release/1.16.0` · HEAD `988ec408203336cece7a67bbb1b886942c5820f0`.  
+**PR #111:** слит в release branch; merge commit `ae52c59297f755d045c6e3b768c65857b8d01153`.  
+**PR #110:** открыт, Draft, не слит; base `main`, head совпадает с release HEAD.  
 **Платформа:** Paper 26.2 + Java 25.
 
-## Release candidate 1.16.0 — подтверждения на текущем SHA
+## Release candidate 1.16.0 — подтверждённые CI
 
-Все результаты в этом разделе относятся к одному SHA: `ae52c59297f755d045c6e3b768c65857b8d01153`.
+| Контур | Run / Job | SHA | Результат |
+|---|---|---|---|
+| Forge Build & Test + Quality Gate | Run #4723 · ID `47131769743` · attempt 2 | `ae52c592...` | PASS |
+| Paper 26.2 Watchtower | Job `144346289611` в run #4723 | `ae52c592...` | PASS |
+| Arena Combat CI Guard | Run #300 · ID `47131903079` | `ae52c592...` | PASS |
+| RIPS Official Signing Check | Job `144347570700` | `ae52c592...` | PASS; verification artifact создан |
+| Sentinel — RIPS Security | Run ID `47150206335` | `988ec408...` | PASS: 23 PASS, 0 WARN, 0 FAIL; 164 Java tests |
+| Archivist — Storage Integrity | Run ID `47150253257` | `988ec408...` | PASS: 63 Java tests, 0 failures/errors/skipped |
 
-| Контур | Run / Job | Результат |
-|---|---|---|
-| Forge Build & Test + Quality Gate | Run #4723 · ID `47131769743` · attempt 2 | PASS |
-| Paper 26.2 Watchtower | Job `144346289611` в run #4723 | PASS |
-| RIPS Official Signing Check | Job `144347570700` в run #4723 | PASS; verification artifact создан |
-| Arena Combat CI Guard | Run #300 · ID `47131903079` | PASS; база сравнения — `main` |
-| Sentinel — RIPS Security | Post-merge run на этом SHA не подтверждён | PENDING |
-| Archivist — Storage Integrity | Post-merge run на этом SHA не подтверждён | PENDING |
+Forge, Watchtower и Arena прошли на кодовом merge SHA PR #111. Между `ae52c592...` и актуальным release HEAD `988ec408...` были только документационные коммиты. Sentinel и Archivist выполнены на актуальном release HEAD.
 
-Forge #4723 checkout-ил непосредственно `release/1.16.0` на SHA `ae52c592...`. Первая попытка Watchtower завершилась из-за HTTP 429 от Maven Central при загрузке Maven JAR plugin; повторная попытка выполнила Paper runtime QA полностью и завершилась PASS. Arena #300 проверила release SHA относительно main SHA `21d713793adbbd15e6e223ba000542c4c339def2`. Отменённый Arena run #299 не учитывается.
+Ссылки:
+- [Forge #4723](https://github.com/hayferdahmer/RaskolClasses/actions/runs/47131769743)
+- [Arena #300](https://github.com/hayferdahmer/RaskolClasses/actions/runs/47131903079)
+- [Sentinel](https://github.com/hayferdahmer/RaskolClasses/actions/runs/47150206335)
+- [Archivist](https://github.com/hayferdahmer/RaskolClasses/actions/runs/47150253257)
 
-**Ограничение:** Sentinel и Archivist нельзя считать пройденными на release SHA, пока не появятся их собственные post-merge результаты на том же commit. В текущем доступном GitHub-инструментарии нет действия запуска workflow_dispatch; не подменять эти проверки PR-run результатами или результатами на другом SHA.
+## RIPS verification artifact
 
-## RIPS verification artifact — фактическое состояние
+В повторном Forge #4723 автоматически выполнился RIPS Official Signing Check и создал artifact. Пользователь отдельно разрешил использовать именно этот уже созданный artifact для live smoke test.
 
-Внутри повторной попытки Forge #4723 job RIPS Official Signing Check выполнился автоматически. Отдельного предварительного согласования на создание нового verification JAR не было; это побочный результат конфигурации workflow при повторном запуске.
-
-- Job: `144347570700` — PASS.
 - Artifact: `raskol-classes-1.16.0-official-verification`.
-- Artifact ID: `15739915738`.
-- Размер: 1,469,741 bytes.
-- JAR SHA-256: `0c7a942dc89bb9ee2a3b278fe03a54444b6ad5038f8a4179bc9363dd30e679ba`.
-- Artifact URL: https://github.com/hayferdahmer/RaskolClasses/actions/runs/47131769743/artifacts/15739915738
-- GitHub Release не создавался; tag-triggered publication job пропущен.
+- ID: `15739915738`; размер 1,469,741 bytes.
+- SHA-256: `0c7a942dc89bb9ee2a3b278fe03a54444b6ad5038f8a4179bc9363dd30e679ba`.
+- [Artifact URL](https://github.com/hayferdahmer/RaskolClasses/actions/runs/47131769743/artifacts/15739915738).
 
-Артефакт сформирован из сборки текущего release SHA, но его появление не означает разрешения владельца на передачу, установку на сервер или публикацию. Не запускать повторное signing и не использовать этот JAR для live smoke test до отдельного решения владельца.
+GitHub Release не создавался, tag-triggered publication был пропущен. Новый verification artifact не создавался.
+
+## Результат live smoke test владельца — 2026-12-03
+
+| Область | Результат |
+|---|---|
+| GUI вторичных специализаций | FAIL — деревья скрыты вместо режима просмотра |
+| Полный сброс специализаций | FAIL — сбрасывается только текущее дерево, очки других деревьев остаются |
+| Damage Indicators от способностей | FAIL — lethal ability hit убивает моба, но число не появляется; урон с руки отображается |
+| Standard HUD | PASS — стабилен и не исчезает |
+
+Пользователь подтвердил, что HUD исправлен. В рамках текущей работы HUD не меняется.
+
+## Feature branch — исправления live smoke test
+
+**Ветка:** `fix/1.16.0-live-smoke-regressions`  
+**База:** release HEAD `988ec408203336cece7a67bbb1b886942c5820f0`.  
+**Состояние:** код и документация собраны в одной review-ветке; точный SHA фиксируется в PR и последующих CI runs.  
+**CI на feature branch:** ещё не запускался; PASS не заявляется.
+
+Реализовано в ветке:
+- GUI снова показывает все три дерева; просмотр не меняет основную специализацию.
+- Покупка/применение билдов во вторичных деревьях закрыты до покупки доступного `ultimate` в основном дереве.
+- Существующие вторичные ранги остаются видимыми; сброс отдельного дерева/узла разрешён.
+- Добавлен полный атомарный сброс всех деревьев класса с сохранением `mainSpec` и существующей формулы стоимости.
+- Path A, Path B и DoT используют snapshot точки попадания и UUID; TextDisplay независим от entity-passenger lifecycle.
+- Текст урона — только число и цвет школы; критические символы/значки убраны; числа плавно перемещаются вверх.
+- Paper Watchtower получил lethal ability damage indicator probe с marker `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`.
+- Русскоязычные ADR, архитектурные контракты, storage и release docs обновлены.
+
+**Проверки:** unit/storage/Paper QA изменения добавлены, но CI на feature branch ещё не подтверждён. Forge включает автоматический RIPS Official Signing Check, который ранее создавал verification artifact. Не запускать Forge/Signing и не создавать новый artifact без отдельного согласования владельца. Arena, Sentinel и Archivist должны быть запущены на одном точном feature SHA; Paper Watchtower требует Forge и отдельного согласования из-за signing side effect.
 
 ## Оставшиеся gates и ограничения
 
-- [ ] Подтвердить Sentinel — RIPS Security на SHA `ae52c59297f755d045c6e3b768c65857b8d01153`.
-- [ ] Подтвердить Archivist — Storage Integrity на том же SHA.
-- [ ] Отдельно согласовать с владельцем дальнейшее обращение с уже автоматически созданным verification artifact.
-- [ ] Владелец сервера проводит live smoke test на Paper 26.2 + Java 25; тест ещё не выполнялся.
-- [ ] После smoke test — финальное ревью и отдельные разрешения на Ready, merge, tag и публикацию.
+- [ ] Провести финальное ревью feature branch.
+- [ ] Подтвердить Forge Build & Test, Spotless, SpotBugs и Paper 26.2 Watchtower на одном SHA после согласования artifact side effect.
+- [ ] Подтвердить Arena, Sentinel и Archivist на точном feature SHA.
+- [ ] Получить CI PASS, затем создать новый verification artifact только после отдельного разрешения.
+- [ ] Повторить live smoke test на Paper 26.2 + Java 25; все сценарии должны быть PASS.
+- [ ] После этого — отдельные разрешения на Ready, merge, tag и публикацию.
 
 **Запреты сохраняются:** PR #110 остаётся Draft; `main` не изменять; PR #110 не переводить в Ready и не сливать; тег `v1.16.0`, GitHub Release и production publication не создавать; серверный deploy не выполнять.
 
 ## Правило доказательств
 
-Для каждого контура фиксировать точный SHA, run ID, job ID, attempt и conclusion. Не смешивать PR synthetic merge SHA, feature branch SHA и release merge SHA. Успешный signing check и загруженный Actions artifact не равны опубликованному релизу и не заменяют live smoke test.
+Для каждого контура фиксировать точный SHA, run ID, job ID, attempt и conclusion. Не смешивать PR synthetic merge SHA, feature branch SHA и release merge SHA. Успешный signing check и Actions artifact не равны опубликованному релизу и не заменяют live smoke test.
+
 
 ## Архив предыдущих срезов
 

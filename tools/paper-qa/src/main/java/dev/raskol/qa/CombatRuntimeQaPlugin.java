@@ -12,7 +12,9 @@ import dev.raskol.classes.classsystem.PlayerClass;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
@@ -28,6 +30,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -36,6 +39,8 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
  * Временный CI-плагин: проверяет транзакции burst-резерва на настоящем Paper Player.
@@ -145,6 +150,8 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
     private double originalBurstWindowPct;
     private double originalSingleHitPct;
     private boolean configOverridden;
+    private boolean previousDamageIndicatorsEnabled;
+    private boolean damageIndicatorsEnabledOverridden;
     private boolean cleanupDone;
     private boolean targetStateCaptured;
     private GameMode originalGameMode;
@@ -521,9 +528,12 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             // а не упирались в намеренно малый burst cap.
             originalBurstWindowPct = raskol.getConfig().getDouble("combat.burst-window-pct", 18.0);
             originalSingleHitPct = raskol.getConfig().getDouble("combat.max-single-hit-pct", 35.0);
+            previousDamageIndicatorsEnabled = raskol.getConfig().getBoolean("damage-indicators.enabled", true);
             raskol.getConfig().set("combat.burst-window-pct", 1000.0);
             raskol.getConfig().set("combat.max-single-hit-pct", 1000.0);
+            raskol.getConfig().set("damage-indicators.enabled", true);
             configOverridden = true;
+            damageIndicatorsEnabledOverridden = true;
 
             var maxAbsorptionAttribute = target.getAttribute(Attribute.MAX_ABSORPTION);
             if (maxAbsorptionAttribute == null) {
@@ -947,7 +957,7 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 Bukkit.getScheduler().runTaskLater(this, () -> runPathAScenario(scenarios[next]), 80L);
             } else {
                 getLogger().info("[RASKOL-COMBAT-QA] PATH_A_SETTLEMENT_MATRIX_PASS");
-                cleanup();
+                runLethalAbilityIndicatorProbe();
             }
         } catch (ReflectiveOperationException exception) {
             failPathA("Could not inspect burst ledger: " + exception);
@@ -1663,6 +1673,87 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
         cleanup();
     }
 
+    /**
+     * Проверяет Path B на lethal-hit: цифра должна появиться в точке удара,
+     * не становиться пассажиром мёртвой цели и не содержать декоративных символов.
+     */
+    private void runLethalAbilityIndicatorProbe() {
+        if (failed) {
+            cleanup();
+            return;
+        }
+        if (target == null || !target.isOnline() || combat == null) {
+            failLethalAbilityIndicator("Live test player or CombatService is unavailable");
+            return;
+        }
+        World world = target.getWorld();
+        Location hitLocation = target.getLocation().clone().add(5.0, 0.0, 0.0);
+        Entity spawnedVictim = world.spawnEntity(hitLocation, EntityType.ZOMBIE);
+        if (!(spawnedVictim instanceof LivingEntity victim)) {
+            failLethalAbilityIndicator("Could not spawn the isolated lethal-hit target");
+            return;
+        }
+        if (victim instanceof Mob passive) {
+            passive.setAI(false);
+            passive.setAware(false);
+        }
+        victim.setRemoveWhenFarAway(false);
+        victim.setNoDamageTicks(0);
+        victim.setHealth(1.0);
+
+        Set<UUID> before = new HashSet<>();
+        for (TextDisplay display : world.getEntitiesByClass(TextDisplay.class)) {
+            before.add(display.getUniqueId());
+        }
+
+        double applied = combat.dealDamage(victim, target, new DamageProfile(50.0, 0.0, 0.0));
+        boolean lethal = victim.isDead() || !victim.isValid();
+        TextDisplay created = null;
+        for (TextDisplay display : world.getEntitiesByClass(TextDisplay.class)) {
+            if (!before.contains(display.getUniqueId())) {
+                created = display;
+                break;
+            }
+        }
+
+        if (!Double.isFinite(applied) || applied <= 0.0 || !lethal || created == null) {
+            victim.remove();
+            failLethalAbilityIndicator("Lethal ability hit did not leave an independent damage TextDisplay: applied="
+                    + applied + " lethal=" + lethal + " displayCreated=" + (created != null));
+            return;
+        }
+
+        String visibleText = PlainTextComponentSerializer.plainText().serialize(created.text());
+        if (!visibleText.matches("[0-9]+(?:\\.[0-9]+)?")) {
+            victim.remove();
+            failLethalAbilityIndicator("Damage indicator must contain only numeric text; actual text was: " + visibleText);
+            return;
+        }
+        if (created.getVehicle() == victim) {
+            victim.remove();
+            failLethalAbilityIndicator("Damage TextDisplay must not be attached as a passenger to the damaged entity");
+            return;
+        }
+
+        // Удаляем цель явно: отдельный display обязан пережить её смерть/удаление.
+        victim.remove();
+        final TextDisplay independentDisplay = created;
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (!independentDisplay.isValid()) {
+                failLethalAbilityIndicator("Lethal-hit damage TextDisplay was removed together with its target");
+                return;
+            }
+            getLogger().info("[RASKOL-COMBAT-QA] LETHAL_ABILITY_DAMAGE_INDICATOR_PASS"
+                    + " applied=" + applied + " text=" + visibleText + " independent=true");
+            cleanup();
+        }, 2L);
+    }
+
+    private void failLethalAbilityIndicator(String message) {
+        getLogger().severe("[RASKOL-COMBAT-QA] LETHAL_ABILITY_DAMAGE_INDICATOR_FAIL: " + message);
+        fail(message);
+    }
+
     private void cleanup() {
         if (cleanupDone) {
             return;
@@ -1713,8 +1804,12 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             if (raskol != null) {
                 raskol.getConfig().set("combat.burst-window-pct", originalBurstWindowPct);
                 raskol.getConfig().set("combat.max-single-hit-pct", originalSingleHitPct);
+                if (damageIndicatorsEnabledOverridden) {
+                    raskol.getConfig().set("damage-indicators.enabled", previousDamageIndicatorsEnabled);
+                }
             }
             configOverridden = false;
+            damageIndicatorsEnabledOverridden = false;
         }
         if (source != null && source.isValid()) {
             source.remove();

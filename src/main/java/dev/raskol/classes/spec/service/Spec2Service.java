@@ -118,6 +118,17 @@ public final class Spec2Service {
         NO_ECONOMY
     }
 
+    /** Результат полного сброса рангов всех деревьев текущего класса. */
+    public enum ResetAllResult {
+        OK,
+        RATE_LIMITED,
+        NO_MAIN,
+        NO_CLASS,
+        NO_RANKS,
+        POOR,
+        NO_ECONOMY
+    }
+
     /** 1.14.4 (П7): результат респеца одного ранга узла. 1.14.7 (P1-5): +HAS_DEPENDENTS. */
     public enum NodeResetResult {
         OK,
@@ -200,8 +211,9 @@ public final class Spec2Service {
         this.economy = new EconomyHook(plugin);
     }
 
-    static boolean mutationAllowed(PlayerClass currentClass, String mainSpec, String treeId) {
-        return Spec2ClassState.isSelectedMainSpec(currentClass, mainSpec, treeId);
+    static boolean mutationAllowed(
+            PlayerClass currentClass, String mainSpec, String treeId, boolean mainUltimatePurchased) {
+        return Spec2ClassState.canPurchaseTree(currentClass, mainSpec, treeId, mainUltimatePurchased);
     }
 
     public Spec2Storage storage() {
@@ -261,6 +273,23 @@ public final class Spec2Service {
 
     public String mainSpec(UUID uuid) {
         return storage.getMain(uuid);
+    }
+
+    /** Вторичные деревья разрешены для прокачки только после полного изучения ульты основной спеки. */
+    public boolean secondaryTreesUnlocked(UUID uuid) {
+        Player online = plugin.getServer().getPlayer(uuid);
+        String main = storage.getMain(uuid);
+        if (online == null || !Spec2ClassState.isMainSpecCompatible(
+                plugin.getClassProvider().getClassOf(online), main)) {
+            return false;
+        }
+        return mainUltimatePurchased(uuid);
+    }
+
+    private boolean mainUltimatePurchased(UUID uuid) {
+        String main = storage.getMain(uuid);
+        Spec2Tree tree = Spec2Registry.treeOf(main);
+        return tree != null && tree.hasPurchasedUltimate(storage.getRanks(uuid, main), disabledSet());
     }
 
     public SpecRole roleOfOwner(UUID uuid) {
@@ -340,7 +369,9 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return PurchaseResult.WRONG_CLASS_TREE;
         }
-        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+        String main = storage.getMain(uuid);
+        if (!mutationAllowed(
+                plugin.getClassProvider().getClassOf(player), main, treeId, mainUltimatePurchased(uuid))) {
             return PurchaseResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
@@ -393,9 +424,6 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return ResetResult.TREE_NOT_FOUND;
         }
-        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
-            return ResetResult.WRONG_SPECIALIZATION;
-        }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
         if (tree == null) {
             return ResetResult.TREE_NOT_FOUND;
@@ -426,6 +454,45 @@ public final class Spec2Service {
     }
 
     /**
+     * Полный сброс рангов всех деревьев текущего класса одной операцией хранилища.
+     * Основная специализация сохраняется; стоимость использует существующую формулу
+     * respec-base-cost + respec-per-level × все потраченные очки.
+     */
+    public ResetAllResult resetAllTrees(Player player, boolean free) {
+        UUID uuid = player.getUniqueId();
+        if (!actionAllowed(uuid)) {
+            return ResetAllResult.RATE_LIMITED;
+        }
+        if (storage.getMain(uuid) == null) {
+            return ResetAllResult.NO_MAIN;
+        }
+        List<String> trees = classTreeIds(uuid);
+        if (trees.isEmpty()) {
+            return ResetAllResult.NO_CLASS;
+        }
+        int spent = spentGlobal(uuid);
+        if (spent <= 0) {
+            return ResetAllResult.NO_RANKS;
+        }
+        if (!free) {
+            int cost = plugin.getConfig().getInt("spec2.respec-base-cost", 250)
+                    + plugin.getConfig().getInt("spec2.respec-per-level", 10) * spent;
+            if (!economy.available()) {
+                return ResetAllResult.NO_ECONOMY;
+            }
+            if (economy.balance(uuid) < cost) {
+                return ResetAllResult.POOR;
+            }
+            if (!economy.withdraw(uuid, cost)) {
+                return ResetAllResult.NO_ECONOMY;
+            }
+        }
+        storage.clearRanks(uuid, trees);
+        reconcile(uuid);
+        return ResetAllResult.OK;
+    }
+
+    /**
      * 1.14.4 (П7): респец одного ранга узла.
      * 1.14.7 (P0-6B): для disabled-узлов респец РАЗРЕШЁН — это путь вернуть очки,
      * вложенные до попадания узла в стоп-лист.
@@ -448,9 +515,6 @@ public final class Spec2Service {
         }
         if (!classTreeIds(uuid).contains(treeId)) {
             return NodeResetResult.TREE_NOT_FOUND;
-        }
-        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
-            return NodeResetResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
         if (tree == null) {
@@ -582,7 +646,9 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return new BuildApplyOutcome(BuildApplyResult.WRONG_CLASS_TREE, 0, 0, 0);
         }
-        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+        String main = storage.getMain(uuid);
+        if (!mutationAllowed(
+                plugin.getClassProvider().getClassOf(player), main, treeId, mainUltimatePurchased(uuid))) {
             return new BuildApplyOutcome(BuildApplyResult.WRONG_SPECIALIZATION, 0, 0, 0);
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);

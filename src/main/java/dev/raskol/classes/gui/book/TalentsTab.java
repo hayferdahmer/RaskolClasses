@@ -19,6 +19,7 @@ import org.bukkit.inventory.ItemStack;
 
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.gui.ClassBook;
+import dev.raskol.classes.spec.Spec;
 import dev.raskol.classes.spec.model.Spec2Node;
 import dev.raskol.classes.spec.model.Spec2Points;
 import dev.raskol.classes.spec.model.Spec2Tree;
@@ -61,6 +62,9 @@ import net.kyori.adventure.text.format.NamedTextColor;
 public final class TalentsTab implements BookTabView {
 
     private static final Map<UUID, Long> RESET_ARM = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> RESET_ALL_ARM = new ConcurrentHashMap<>();
+    /** Просматриваемое дерево per-player; выбор дерева не меняет основную специализацию. */
+    private static final Map<UUID, String> VIEW_SPEC = new ConcurrentHashMap<>();
     /** 1.14.0-fix (ряды): просматриваемый ряд per-player (1..6). */
     private static final Map<UUID, Integer> VIEW_ROW = new ConcurrentHashMap<>();
     /** 1.14.4 (П7): взвод респеца конкретного узла. Значение = "treeId:nodeId:timestamp". */
@@ -85,15 +89,31 @@ public final class TalentsTab implements BookTabView {
             return;
         }
         VIEW_ROW.remove(uuid);
+        VIEW_SPEC.remove(uuid);
         NODE_RESET_ARM.remove(uuid);
         RESET_ARM.remove(uuid);
+        RESET_ALL_ARM.remove(uuid);
+    }
+
+    /** Сбрасывает временный выбор дерева после смены основной специализации. */
+    static void resetView(UUID uuid) {
+        if (uuid == null) {
+            return;
+        }
+        VIEW_SPEC.remove(uuid);
+        VIEW_ROW.put(uuid, 1);
+        NODE_RESET_ARM.remove(uuid);
+        RESET_ARM.remove(uuid);
+        RESET_ALL_ARM.remove(uuid);
     }
 
     /** 1.14.7 (P1-3): чистка сессионных карт для оффлайн-игроков (страховка render). */
     private static void purgeOfflineSessions() {
         VIEW_ROW.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+        VIEW_SPEC.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         NODE_RESET_ARM.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         RESET_ARM.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+        RESET_ALL_ARM.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
     }
 
     /** Узлы одного ряда, отсортированные по колонке (детерминированно для render/click). */
@@ -133,10 +153,27 @@ public final class TalentsTab implements BookTabView {
             return;
         }
 
-        // Единственное доступное дерево — выбранная основная специализация.
-        List<String> allSpecs = List.of(main);
-        int specIdx = 0;
-        String currentSpec = main;
+        // Все три дерева остаются видимыми. Выбор здесь меняет только просмотр,
+        // но не основную специализацию и не активный набор способностей.
+        List<String> allSpecs = svc.classTreeIds(uuid);
+        if (allSpecs.isEmpty() || !allSpecs.contains(main)) {
+            ctx.inv().setItem(
+                    BookSlots.SLOT_TALENT_INFO,
+                    BookItems.infoItem(Material.BARRIER, "Деревья специализаций недоступны",
+                            List.of("Проверь выбранный класс и основную специализацию")));
+            return;
+        }
+        String requestedSpec = VIEW_SPEC.get(uuid);
+        if (requestedSpec == null || !allSpecs.contains(requestedSpec)) {
+            requestedSpec = main;
+        }
+        final String currentSpec = requestedSpec;
+        VIEW_SPEC.put(uuid, currentSpec);
+        int specIdx = allSpecs.indexOf(currentSpec);
+        boolean secondaryUnlocked = svc.secondaryTreesUnlocked(uuid);
+        boolean secondaryLocked = !currentSpec.equals(main) && !secondaryUnlocked;
+        Spec currentDefinition = Spec.fromId(currentSpec);
+        String currentSpecName = currentDefinition == null ? currentSpec : currentDefinition.displayName();
 
         Spec2Tree tree = Spec2Registry.treeOf(currentSpec);
         if (tree == null) {
@@ -178,7 +215,7 @@ public final class TalentsTab implements BookTabView {
 
         ItemStack info = new ItemStack(Material.EXPERIENCE_BOTTLE);
         info.editMeta(meta -> {
-            meta.displayName(Component.text("Дерево: " + currentSpec, NamedTextColor.GOLD));
+            meta.displayName(Component.text("Дерево: " + currentSpecName, NamedTextColor.GOLD));
             List<Component> lore = new ArrayList<>();
             lore.add(Component.empty());
             lore.add(Component.text(
@@ -222,7 +259,7 @@ public final class TalentsTab implements BookTabView {
                 String spec = allSpecs.get(i);
                 boolean isMain = spec.equals(main);
                 boolean isCurrent = i == specIdx;
-                ctx.inv().setItem(slot, specSelectorItem(spec, isMain, isCurrent));
+                ctx.inv().setItem(slot, specSelectorItem(spec, isMain, isCurrent, secondaryUnlocked));
             } else {
                 ctx.inv().setItem(slot, new ItemStack(Material.AIR));
             }
@@ -258,7 +295,8 @@ public final class TalentsTab implements BookTabView {
                                     inTree,
                                     isArmed,
                                     uuid,
-                                    disabledIds));
+                                    disabledIds,
+                                    secondaryLocked));
         }
 
         // --- сброс дерева ---
@@ -280,6 +318,31 @@ public final class TalentsTab implements BookTabView {
             meta.lore(lore);
         });
         ctx.inv().setItem(BookSlots.SLOT_TALENT_RESET, reset);
+
+        int resetAllSpent = svc.spentGlobal(uuid);
+        int resetAllBaseCost = plugin.getConfig().getInt("spec2.respec-base-cost", 250);
+        int resetAllPerPointCost = plugin.getConfig().getInt("spec2.respec-per-level", 10);
+        int resetAllCost = resetAllSpent <= 0
+                ? 0
+                : resetAllBaseCost + resetAllPerPointCost * resetAllSpent;
+        ItemStack resetAll = new ItemStack(Material.BARRIER);
+        resetAll.editMeta(meta -> {
+            meta.displayName(Component.text("Полный сброс талантов", NamedTextColor.RED));
+            meta.lore(List.of(
+                    Component.empty(),
+                    Component.text("Сбрасывает ранги во всех трёх деревьях класса", NamedTextColor.GRAY),
+                    Component.text("Основная специализация останется выбранной", NamedTextColor.GRAY),
+                    Component.text(
+                            resetAllSpent > 0
+                                    ? "Стоимость сейчас: " + resetAllCost + " монет"
+                                    : "Сейчас нет вложенных очков для сброса",
+                            resetAllSpent > 0 ? NamedTextColor.RED : NamedTextColor.GRAY),
+                    Component.text("Формула: " + resetAllBaseCost + " + " + resetAllPerPointCost
+                            + "×все потраченные очки", NamedTextColor.GRAY),
+                    Component.empty(),
+                    Component.text("ПКМ №1 — взвести · ПКМ №2 (30 с) — сбросить", NamedTextColor.YELLOW)));
+        });
+        ctx.inv().setItem(BookSlots.SLOT_TALENT_RESET_ALL, resetAll);
     }
 
     /** Извлечь nodeId из armed-ключа uuid, если он активен. */
@@ -312,21 +375,30 @@ public final class TalentsTab implements BookTabView {
         return treeId + ":" + nodeId + ":" + System.currentTimeMillis();
     }
 
-    private ItemStack specSelectorItem(String spec, boolean isMain, boolean isCurrent) {
+    private ItemStack specSelectorItem(
+            String spec, boolean isMain, boolean isCurrent, boolean secondaryUnlocked) {
         ItemStack item = new ItemStack(isMain ? Material.BEACON : Material.NETHER_STAR);
+        Spec definition = Spec.fromId(spec);
+        String displayName = definition == null ? spec : definition.displayName();
         item.editMeta(meta -> {
             NamedTextColor color = isCurrent ? NamedTextColor.GREEN : NamedTextColor.GRAY;
             String prefix = isMain ? "★ " : "";
-            String suffix = isCurrent ? " (текущая)" : "";
-            meta.displayName(Component.text(prefix + spec + suffix, color));
+            String suffix = isCurrent ? " (просмотр)" : "";
+            meta.displayName(Component.text(prefix + displayName + suffix, color));
             List<Component> lore = new ArrayList<>();
             lore.add(Component.text(
-                    isMain ? "Основная спека" : "Вторичная спека", isMain ? NamedTextColor.GOLD : NamedTextColor.GRAY));
+                    isMain ? "Основная специализация" : "Вторичная специализация",
+                    isMain ? NamedTextColor.GOLD : NamedTextColor.GRAY));
             lore.add(Component.empty());
-            if (isCurrent) {
-                lore.add(Component.text("✔ Выбрана", NamedTextColor.GREEN));
-            } else {
-                lore.add(Component.text("ЛКМ — выбрать", NamedTextColor.YELLOW));
+            lore.add(Component.text(
+                    isCurrent ? "✔ Сейчас просматривается" : "ЛКМ — просмотреть дерево",
+                    isCurrent ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+            if (!isMain && !secondaryUnlocked) {
+                lore.add(Component.text(
+                        "Прокачка откроется после полного изучения ульты основной специализации",
+                        NamedTextColor.RED));
+            } else if (!isMain) {
+                lore.add(Component.text("Прокачка разблокирована", NamedTextColor.GREEN));
             }
             meta.lore(lore);
             if (isCurrent) {
@@ -381,6 +453,38 @@ public final class TalentsTab implements BookTabView {
         UUID uuid = player.getUniqueId();
         Spec2Service svc = plugin.getSpec2Service();
         String main = svc.mainSpec(uuid);
+        if (main == null) {
+            return;
+        }
+        List<String> allSpecs = svc.classTreeIds(uuid);
+        if (allSpecs.isEmpty() || !allSpecs.contains(main)) {
+            return;
+        }
+
+        // Селектор меняет только просматриваемое дерево; mainSpec остаётся неизменным.
+        int specSlotIndex = BookSlots.indexOf(BookSlots.SPEC_SLOTS, slot);
+        if (left && specSlotIndex >= 0 && specSlotIndex < allSpecs.size()) {
+            VIEW_SPEC.put(uuid, allSpecs.get(specSlotIndex));
+            VIEW_ROW.put(uuid, 1);
+            NODE_RESET_ARM.remove(uuid);
+            RESET_ARM.remove(uuid);
+            RESET_ALL_ARM.remove(uuid);
+            ctx.refresh();
+            return;
+        }
+        // Любое другое действие снимает незавершённое подтверждение сброса.
+        if (slot != BookSlots.SLOT_TALENT_RESET) {
+            RESET_ARM.remove(uuid);
+        }
+        if (slot != BookSlots.SLOT_TALENT_RESET_ALL) {
+            RESET_ALL_ARM.remove(uuid);
+        }
+        String requestedSpec = VIEW_SPEC.get(uuid);
+        if (requestedSpec == null || !allSpecs.contains(requestedSpec)) {
+            requestedSpec = main;
+        }
+        final String currentSpec = requestedSpec;
+        VIEW_SPEC.put(uuid, currentSpec);
 
         // --- навигация рядов ---
         if (left && (slot == BookSlots.SLOT_ROW_PREV || slot == BookSlots.SLOT_ROW_NEXT)) {
@@ -392,7 +496,38 @@ public final class TalentsTab implements BookTabView {
             return;
         }
 
-        // --- сброс дерева (ПКМ ×2) ---
+        // --- полный сброс всех деревьев класса (ПКМ ×2) ---
+        if (slot == BookSlots.SLOT_TALENT_RESET_ALL && right) {
+            Long armed = RESET_ALL_ARM.get(uuid);
+            long now = System.currentTimeMillis();
+            if (armed == null || now - armed > BookSlots.RESET_ARM_MILLIS) {
+                RESET_ALL_ARM.put(uuid, now);
+                RESET_ARM.remove(uuid);
+                NODE_RESET_ARM.remove(uuid);
+                player.sendMessage(Component.text(
+                        "Полный сброс взведён: ПКМ по барьеру ещё раз в течение 30 с.", NamedTextColor.YELLOW));
+            } else {
+                RESET_ALL_ARM.remove(uuid);
+                int spentBefore = svc.spentGlobal(uuid);
+                boolean free = player.hasPermission("raskolclasses.admin");
+                Spec2Service.ResetAllResult result = svc.resetAllTrees(player, free);
+                player.sendMessage(Component.text(
+                        switch (result) {
+                            case OK -> "Все деревья сброшены. Возвращено очков: " + spentBefore + ".";
+                            case NO_MAIN -> "Основная специализация не выбрана.";
+                            case NO_CLASS -> "Текущий класс не определён.";
+                            case NO_RANKS -> "В деревьях нет вложенных очков.";
+                            case POOR -> "Не хватает монет на полный сброс.";
+                            case NO_ECONOMY -> "Экономика недоступна.";
+                            case RATE_LIMITED -> "Слишком часто.";
+                        },
+                        result == Spec2Service.ResetAllResult.OK ? NamedTextColor.GREEN : NamedTextColor.RED));
+            }
+            ctx.refresh();
+            return;
+        }
+
+        // --- сброс текущего дерева (ПКМ ×2) ---
         if (slot == BookSlots.SLOT_TALENT_RESET && right) {
             Long armed = RESET_ARM.get(uuid);
             long now = System.currentTimeMillis();
@@ -408,12 +543,12 @@ public final class TalentsTab implements BookTabView {
                             Component.text("Основная спека не выбрана — сбрасывать нечего.", NamedTextColor.GRAY));
                 } else {
                     boolean free = player.hasPermission("raskolclasses.admin");
-                    Spec2Service.ResetResult result = svc.resetTree(player, main, free);
+                    Spec2Service.ResetResult result = svc.resetTree(player, currentSpec, free);
                     player.sendMessage(Component.text(
                             switch (result) {
                                 case OK -> "Дерево сброшено: очки возвращены в общий пул.";
                                 case NO_MAIN -> "Основная спека не выбрана.";
-                                case WRONG_SPECIALIZATION -> "Можно сбрасывать только основную специализацию.";
+                                case WRONG_SPECIALIZATION -> "Это дерево не принадлежит текущему классу.";
                                 case TREE_NOT_FOUND -> "Дерево не найдено.";
                                 case NO_RANKS -> "В дереве нет рангов.";
                                 case POOR -> "Не хватает монет на сброс.";
@@ -426,12 +561,6 @@ public final class TalentsTab implements BookTabView {
             ctx.refresh();
             return;
         }
-
-        if (main == null) {
-            return;
-        }
-
-        String currentSpec = main;
 
         int lineIdx = BookSlots.indexOf(BookSlots.ROW_LINE_SLOTS, slot);
         if (lineIdx < 0) {
@@ -483,7 +612,7 @@ public final class TalentsTab implements BookTabView {
                             "«" + node.name() + "» — ранг " + newRank + "/" + node.maxRank()
                                     + ". Очко возвращено в пул.";
                         case NO_MAIN -> "Основная спека не выбрана.";
-                        case WRONG_SPECIALIZATION -> "Можно сбрасывать только основную специализацию.";
+                        case WRONG_SPECIALIZATION -> "Это дерево не принадлежит текущему классу.";
                         case TREE_NOT_FOUND, NODE_NOT_FOUND -> "Узел не найден.";
                         case NO_RANKS -> "Узел уже 0/× — снимать нечего.";
                         case POOR -> "Не хватает монет на респец.";
@@ -513,7 +642,9 @@ public final class TalentsTab implements BookTabView {
                     case DISABLED -> "Деревья путей отключены.";
                     case RATE_LIMITED -> "Слишком часто.";
                     case NO_MAIN -> "Основная спека не выбрана.";
-                    case WRONG_SPECIALIZATION -> "Можно прокачивать только выбранную основную специализацию.";
+                    case WRONG_SPECIALIZATION -> currentSpec.equals(main)
+                            ? "Дерево не принадлежит текущему классу."
+                            : "Вторичные ветки откроются после полного изучения ульты основной специализации.";
                     case WRONG_CLASS_TREE, TREE_NOT_FOUND -> "Дерево не найдено.";
                     case NODE_NOT_FOUND -> "Узел не найден.";
                     // 1.14.7 (P0-6B): узел в стоп-листе — очки не потрачены
@@ -544,7 +675,8 @@ public final class TalentsTab implements BookTabView {
             int inTree,
             boolean isArmed,
             UUID viewer,
-            Set<String> disabledIds) {
+            Set<String> disabledIds,
+            boolean secondaryLocked) {
         int rank = ranks.getOrDefault(node.id(), 0);
         boolean isOwned = rank > 0;
         boolean maxed = rank >= node.maxRank();
@@ -562,6 +694,8 @@ public final class TalentsTab implements BookTabView {
                 nameColor = NamedTextColor.DARK_GRAY;
             } else if (isArmed) {
                 nameColor = NamedTextColor.YELLOW;
+            } else if (secondaryLocked && !isOwned) {
+                nameColor = NamedTextColor.DARK_GRAY;
             } else if (maxed) {
                 nameColor = NamedTextColor.GREEN;
             } else if (isOwned) {
@@ -582,6 +716,11 @@ public final class TalentsTab implements BookTabView {
             lore.add(Component.text(node.lore(), NamedTextColor.GRAY));
             lore.add(Component.text(describeEffect(node), NamedTextColor.WHITE));
             lore.add(Component.text("столбец " + node.col() + " · " + node.type(), branchColor(treeId)));
+            if (secondaryLocked) {
+                lore.add(Component.text(
+                        "🔒 Покупка рангов закрыта до полного изучения ульты основной специализации",
+                        NamedTextColor.RED));
+            }
             for (Map.Entry<String, Integer> e : node.prereqs().entrySet()) {
                 Spec2Node prereqNode = tree.find(e.getKey());
                 String prereqName = prereqNode != null ? prereqNode.name() : e.getKey();
@@ -611,6 +750,13 @@ public final class TalentsTab implements BookTabView {
                 lore.add(Component.text(
                         "ПКМ ещё раз — снять ранг " + rank + "→" + (rank - 1) + " (" + cost + " монет)",
                         NamedTextColor.YELLOW));
+            } else if (secondaryLocked) {
+                lore.add(Component.text(
+                        "Прокачка вторичного дерева откроется после ульты основной специализации",
+                        NamedTextColor.RED));
+                if (isOwned) {
+                    lore.add(Component.text("ПКМ — снять 1 ранг (респец)", NamedTextColor.YELLOW));
+                }
             } else if (maxed) {
                 lore.add(Component.text("✔ МАКСИМУМ " + rank + "/" + node.maxRank(), NamedTextColor.GREEN));
                 lore.add(Component.text("ПКМ — снять 1 ранг (респец)", NamedTextColor.YELLOW));
