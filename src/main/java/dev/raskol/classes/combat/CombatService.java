@@ -480,13 +480,14 @@ public final class CombatService implements Listener {
         }
     }
 
-    private double applyOutgoingDamageModifiersBeforeCaps(Player attacker, LivingEntity target, double damage) {
+    private double applyOutgoingDamageModifiersBeforeCaps(
+            Player attacker, Entity source, LivingEntity target, double damage) {
         if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
             return damage;
         }
         try (OutgoingModifierScope ignored = beginOutgoingModifierScope()) {
             damage = plugin.getEffects().modifyOutgoingDamageBeforeCaps(
-                    attacker.getUniqueId(), target instanceof AbstractArrow, damage);
+                    attacker.getUniqueId(), source instanceof AbstractArrow, damage);
             if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
                 double bonus =
                         ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
@@ -823,7 +824,7 @@ public final class CombatService implements Listener {
                 double originalTotal = physPart + magicTruePart;
                 if (Double.isFinite(originalTotal) && originalTotal > 0.0) {
                     double modifiedTotal =
-                            applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, target, originalTotal);
+                            applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, source, target, originalTotal);
                     double ratio = outgoingModifierRatio(originalTotal, modifiedTotal);
                     physPart *= ratio;
                     magicTruePart *= ratio;
