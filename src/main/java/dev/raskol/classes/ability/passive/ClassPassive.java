@@ -30,6 +30,11 @@ public interface ClassPassive {
     /** Атакующий этого класса нанёс урон (событие не отменено). */
     default void onDamageOut(EntityDamageByEntityEvent event, Player attacker, LivingEntity target, double damage) {}
 
+    /** Применяет модификатор исходящего урона до single-hit и burst ограничителей. */
+    default double modifyOutgoingDamageBeforeCaps(Player attacker, LivingEntity target, double damage) {
+        return damage;
+    }
+
     /** Игрок этого класса получил урон от сущности. */
     default void onDamageIn(EntityDamageByEntityEvent event, Player victim, double damage) {}
 

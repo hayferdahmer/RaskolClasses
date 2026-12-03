@@ -8,6 +8,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.classsystem.PlayerClass;
+import dev.raskol.classes.combat.CombatService;
 
 /**
  * 1.11.4 (P1): Разбойник — «Отравленные клинки» + «Садизм».
@@ -33,7 +34,26 @@ public final class RoguePassives extends BaseClassPassive {
     }
 
     @Override
+    public double modifyOutgoingDamageBeforeCaps(Player attacker, LivingEntity target, double damage) {
+        // «Садизм»: +3 урона при атаке со спины (КД 2 с).
+        if (enabled("sadism") && isBehind(target, attacker)) {
+            double bonus =
+                    cfgD("sadism", "bonus", 3.0) + plugin.getSpec2Service().procBonus(attacker.getUniqueId(), "sadism");
+            int cd = cfgI("sadism", "cooldown-seconds", 2);
+            if (procCdOk(attacker.getUniqueId(), "sadism", cd)) {
+                plugin.getFx().procByKey(attacker, "🗡 В спину!", "sadism");
+                return damage + bonus;
+            }
+        }
+        return damage;
+    }
+
+    @Override
     public void onDamageOut(EntityDamageByEntityEvent event, Player attacker, LivingEntity target, double damage) {
+        // Physical and magical Path B carrier events represent one logical attack.
+        if (!CombatService.claimOutgoingDamageProc(event)) {
+            return;
+        }
         // «Отравленные клинки»: 30% шанс → DoT NATURE poison_passive (2 с, 1 стек)
         if (enabled("poisoned_blades")) {
             double chance = cfgD("poisoned_blades", "chance", 0.30)
@@ -43,16 +63,6 @@ public final class RoguePassives extends BaseClassPassive {
             if (roll(chance) && procCdOk(attacker.getUniqueId(), "poisoned_blades", cd)) {
                 plugin.getCombat().dots().applyById(attacker, target, dotId);
                 plugin.getFx().procByKey(attacker, "☠ Яд!", "poisoned_blades");
-            }
-        }
-        // «Садизм»: +3 урона при атаке со спины (КД 2 с)
-        if (enabled("sadism") && isBehind(target, attacker)) {
-            double bonus =
-                    cfgD("sadism", "bonus", 3.0) + plugin.getSpec2Service().procBonus(attacker.getUniqueId(), "sadism");
-            int cd = cfgI("sadism", "cooldown-seconds", 2);
-            if (procCdOk(attacker.getUniqueId(), "sadism", cd)) {
-                event.setDamage(damage + bonus);
-                plugin.getFx().procByKey(attacker, "🗡 В спину!", "sadism");
             }
         }
     }

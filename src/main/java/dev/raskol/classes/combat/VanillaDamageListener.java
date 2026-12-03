@@ -87,6 +87,10 @@ public final class VanillaDamageListener implements Listener {
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
         boolean suppressed = CombatService.isSuppressed();
+        if (event instanceof EntityDamageByEntityEvent by) {
+            // Регистрируем конкретное событие до HIGH-обработчиков, чтобы вложенный damage не унаследовал scope.
+            CombatService.isOutgoingDamagePreapplied(by);
+        }
         CombatProfile targetProfile = event.getEntity() instanceof LivingEntity living
                 ? plugin.getCombatProfiles().profileOf(living.getUniqueId())
                 : null;
@@ -277,6 +281,30 @@ public final class VanillaDamageListener implements Listener {
                 event.setDamage(event.getDamage() * expose);
             }
         }
+
+        // Ограничители и пост-уроновые хуки выполняются после HIGH-модификаторов.
+    }
+
+    /**
+     * Ограничители выполняются после всех штатных HIGH-модификаторов RaskolClasses.
+     * Это не позволяет FIGHTER и классовым пассивкам обходить single-hit/burst caps.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDamageAfterModifiers(EntityDamageEvent event) {
+        if (CombatService.isSuppressed() || !(event.getEntity() instanceof Player target)) {
+            return;
+        }
+        if (target.getGameMode() == GameMode.SPECTATOR || resists.disabledIn(target.getWorld())) {
+            return;
+        }
+        DamageType type = effectiveType(event);
+        if (type == DamageType.TRUE || event.getDamage() <= 0.0) {
+            return;
+        }
+
+        Player attacker = event instanceof EntityDamageByEntityEvent by ? resolveAttacker(by) : null;
+        CombatProfile targetProfile = plugin.getCombatProfiles().profileOf(target.getUniqueId());
+        UUID uuid = target.getUniqueId();
 
         caps.applySingleHitCapCarrier(event, target);
         double scale = caps.scaleOf(target);

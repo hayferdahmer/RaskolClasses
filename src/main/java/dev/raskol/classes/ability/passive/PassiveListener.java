@@ -16,6 +16,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.classsystem.PlayerClass;
+import dev.raskol.classes.combat.CombatService;
 import dev.raskol.classes.event.CustomHealEvent;
 
 /**
@@ -59,6 +60,19 @@ public final class PassiveListener implements Listener {
         passives.values().forEach(p -> p.clear(uuid));
     }
 
+    /** Применяет классовый модификатор к одному компоненту урона до ограничителей. */
+    public double modifyOutgoingDamageBeforeCaps(Player attacker, LivingEntity target, double damage) {
+        if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
+            return damage;
+        }
+        ClassPassive passive = passives.get(plugin.getClassProvider().getClassOf(attacker));
+        if (passive == null) {
+            return damage;
+        }
+        double modified = passive.modifyOutgoingDamageBeforeCaps(attacker, target, damage);
+        return Double.isFinite(modified) && modified >= 0.0 ? modified : damage;
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamageByEntity(EntityDamageByEntityEvent event) {
         Player attacker = BaseClassPassive.resolvePlayer(event.getDamager());
@@ -66,6 +80,12 @@ public final class PassiveListener implements Listener {
             ClassPassive p = passives.get(plugin.getClassProvider().getClassOf(attacker));
             if (p != null) {
                 p.onDamageOut(event, attacker, target, event.getDamage());
+                if (!CombatService.isOutgoingDamagePreapplied(event)) {
+                    double modified = p.modifyOutgoingDamageBeforeCaps(attacker, target, event.getDamage());
+                    if (Double.isFinite(modified) && modified >= 0.0 && modified != event.getDamage()) {
+                        event.setDamage(modified);
+                    }
+                }
             }
         }
         if (event.getEntity() instanceof Player victim) {
