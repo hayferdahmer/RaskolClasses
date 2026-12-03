@@ -582,6 +582,68 @@ public final class CombatService implements Listener {
         return safe.physical() + safe.magic() + truePart;
     }
 
+    /**
+     * Применяет один тик DoT через подавленный Paper carrier event и публикует
+     * индикатор только по собственному фактически снятому defensive pool.
+     * Вложенный урон отделяется существующим DamageAttribution LIFO-контрактом.
+     *
+     * @return фактически применённый урон в формульных единицах цели
+     */
+    public double applyDotDamage(LivingEntity target, Entity source, double carrierDamage, School school) {
+        if (target == null
+                || target.isDead()
+                || !Double.isFinite(carrierDamage)
+                || carrierDamage <= 0.0
+                || school == null) {
+            return 0.0;
+        }
+        double scale = scaleOf(target);
+        if (!Double.isFinite(scale) || scale <= 0.0) {
+            scale = 1.0;
+        }
+
+        DamageAttribution.Scope attribution =
+                DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
+        try {
+            target.setNoDamageTicks(0);
+            beginSuppress();
+            beginReflect();
+            try {
+                if (school.channel() == DamageType.PHYSICAL) {
+                    if (source != null) {
+                        target.damage(carrierDamage, source);
+                    } else {
+                        target.damage(carrierDamage);
+                    }
+                } else {
+                    org.bukkit.damage.DamageType magic = magicType();
+                    if (magic != null) {
+                        DamageSource.Builder builder = DamageSource.builder(magic);
+                        if (source != null) {
+                            builder = builder.withDirectEntity(source).withCausingEntity(source);
+                        }
+                        target.damage(carrierDamage, builder.build());
+                    } else if (source != null) {
+                        target.damage(carrierDamage, source);
+                    } else {
+                        target.damage(carrierDamage);
+                    }
+                }
+            } finally {
+                endReflect();
+                endSuppress();
+            }
+        } finally {
+            // DamageAttribution исключает вложенные CombatService.damage-вызовы.
+            double actualFormulaDamage =
+                    attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
+            if (actualFormulaDamage > 0.0) {
+                damageIndicators.show(target, source, actualFormulaDamage, school, false);
+            }
+        }
+        return 0.0;
+    }
+
     /* ------------------------- путь B (наши способности) ------------------------- */
 
     public double dealDamage(LivingEntity target, Entity source, DamageProfile profile) {
