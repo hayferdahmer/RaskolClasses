@@ -95,6 +95,7 @@ public final class CombatService implements Listener {
     private final PenTraitsService penTraits;
     private final DotService dots;
     private final ProcService procs;
+    private final DamageIndicatorService damageIndicators;
 
     public CombatService(RaskolClasses plugin, ResistService resists) {
         this.plugin = plugin;
@@ -103,6 +104,7 @@ public final class CombatService implements Listener {
         this.powers = new PowerService(plugin);
         this.caps = new DamageCaps(plugin);
         this.procs = new ProcService(plugin);
+        this.damageIndicators = new DamageIndicatorService(plugin);
         this.vanillaListener = new VanillaDamageListener(plugin, this, resists, avoidance, powers, caps);
         this.schoolConfig = new SchoolConfig(plugin);
         this.schoolImmunity = new SchoolImmunity(plugin);
@@ -418,6 +420,10 @@ public final class CombatService implements Listener {
 
     public PenTraitsService penTraits() {
         return penTraits;
+    }
+
+    public DamageIndicatorService damageIndicators() {
+        return damageIndicators;
     }
 
     public SchoolConfig schoolConfig() {
@@ -943,6 +949,8 @@ public final class CombatService implements Listener {
             if (actualFormulaTaken <= 0.0 || actualTaken <= 0.0) {
                 return 0.0;
             }
+            damageIndicators.show(
+                    target, source, actualFormulaTaken, damageIndicatorSchool(safe, castSchool), physCrit || magicCrit);
 
             if (target instanceof Player victim && source instanceof LivingEntity) {
                 plugin.getPassives().onAbilityDamageTaken(victim, source, actualFormulaTaken);
@@ -1007,6 +1015,19 @@ public final class CombatService implements Listener {
      * 1.15.6 (Волна 7, аудит 2.6-33): channel+school резист профиля моба с pen/
      * schoolPen атакующего — зеркало моб-ветви пути A (VanillaDamageListener).
      */
+    private static School damageIndicatorSchool(DamageProfile profile, School castSchool) {
+        if (profile.trueDamage() > 0.0 && profile.physical() <= 0.0 && profile.magic() <= 0.0) {
+            return School.TRUE;
+        }
+        if (castSchool != null) {
+            return castSchool;
+        }
+        if (profile.magic() > profile.physical()) {
+            return School.ARCANE;
+        }
+        return profile.physical() > 0.0 ? School.PHYSICAL : School.TRUE;
+    }
+
     private double profileChannelResist(CombatProfile prof, boolean physical, Entity source, School school) {
         double channel = physical ? prof.physResist() : prof.magicResist();
         double schoolR = prof.schoolResists().getOrDefault(school, 0.0);
