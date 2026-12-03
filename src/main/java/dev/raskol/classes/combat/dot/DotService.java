@@ -423,15 +423,21 @@ public final class DotService implements Listener {
                 if (owner == null) {
                     continue;
                 }
-                double amount = outcome.damage() * factor * (TICK_MILLIS / 1000.0) * scale;
-                if (amount <= 0.0) {
+                School school = outcome.inst().def().school();
+                // Единая точка передачи тика в атрибутированный путь CombatService.
+                // Она сохраняет cap factor, длительность тика и entity scale.
+                if (!DotTickDamage.dispatch(
+                        target,
+                        owner,
+                        outcome.damage(),
+                        factor,
+                        TICK_MILLIS / 1000.0,
+                        scale,
+                        school,
+                        combat::applyDotDamage)) {
                     continue;
                 }
-                // DoT carrier event остаётся подавленным для combat modifiers, но
-                // CombatService отдельно измеряет его собственный defensive-pool delta
-                // и публикует один индикатор фактически применённого тика.
-                combat.applyDotDamage(target, owner, amount, outcome.inst().def().school());
-                tickVfx(target, outcome.inst().def().school());
+                tickVfx(target, school);
             }
             if (list.isEmpty()) {
                 dots.remove(targetUuid);
