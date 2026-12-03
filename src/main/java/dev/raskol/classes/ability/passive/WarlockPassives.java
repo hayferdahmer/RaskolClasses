@@ -101,8 +101,10 @@ public final class WarlockPassives extends BaseClassPassive {
     }
 
     static double blackMassReflectAmount(double formulaDamage, double reflectFraction) {
-        if (!Double.isFinite(formulaDamage) || formulaDamage <= 0.0
-                || !Double.isFinite(reflectFraction) || reflectFraction <= 0.0) {
+        if (!Double.isFinite(formulaDamage)
+                || formulaDamage <= 0.0
+                || !Double.isFinite(reflectFraction)
+                || reflectFraction <= 0.0) {
             return 0.0;
         }
         double amount = formulaDamage * reflectFraction;

@@ -1050,6 +1050,11 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 cleanup();
                 return;
             }
+            runBlackMassReflectMultiComponentProbe();
+            if (failed) {
+                cleanup();
+                return;
+            }
             runActiveEffectSameInstanceOrderProbe();
             if (failed) {
                 cleanup();
@@ -1465,6 +1470,62 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 + " actualHeal=" + actualHeal
                 + " customHealAmount=" + blackMassCustomHealAmount
                 + " healerNull=" + blackMassCustomHealHealerNull);
+    }
+
+    /** Проверяет, что Reflect Black Mass рассчитывается по суммарному фактически применённому гибридному урону. */
+    private void runBlackMassReflectMultiComponentProbe() {
+        LivingEntity reflectionProbe = null;
+        try {
+            raskolPlugin.getPassives().clear(targetId);
+            target.setAbsorptionAmount(0.0);
+            target.setHealth(target.getMaxHealth());
+            target.setNoDamageTicks(0);
+
+            Location origin = target.getLocation().clone();
+            blackMassTarget.teleport(origin.clone().add(3.0, 0.0, 0.0));
+            blackMassTarget.setHealth(blackMassTarget.getMaxHealth());
+            blackMassTarget.setNoDamageTicks(0);
+            reflectionProbe = (LivingEntity) origin.getWorld().spawnEntity(
+                    origin.clone().add(-3.0, 0.0, 0.0), EntityType.ZOMBIE);
+            if (reflectionProbe instanceof Mob mob) {
+                mob.setAI(false);
+                mob.setAware(false);
+            }
+            reflectionProbe.setRemoveWhenFarAway(false);
+
+            double victimPoolBefore = target.getHealth() + target.getAbsorptionAmount();
+            double reflectedPoolBefore = reflectionProbe.getHealth() + reflectionProbe.getAbsorptionAmount();
+            double scale = raskolPlugin.getHpBarService().scale(target);
+            double reflectFraction = raskolPlugin.getRaskolConfig()
+                    .passiveDouble(PlayerClass.WARLOCK, "black_mass", "reflect", 0.0666);
+            double reported = combat.dealDamage(target, blackMassTarget, DamageProfile.hybrid(2.0, 2.0));
+
+            double victimPoolAfter = target.getHealth() + target.getAbsorptionAmount();
+            double reflectedPoolAfter = reflectionProbe.getHealth() + reflectionProbe.getAbsorptionAmount();
+            double actualFormulaDamage = scale > 0.0 ? (victimPoolBefore - victimPoolAfter) / scale : 0.0;
+            double expectedReflect = actualFormulaDamage * reflectFraction;
+            double actualReflect = reflectedPoolBefore - reflectedPoolAfter;
+            if (reported <= 0.0 || actualFormulaDamage <= 0.0 || expectedReflect <= 0.0
+                    || Math.abs(actualReflect - expectedReflect) > 0.05) {
+                failBlackMass("Hybrid reflect must use both applied channels: reported=" + reported
+                        + " formulaDamage=" + actualFormulaDamage
+                        + " expectedReflect=" + expectedReflect
+                        + " actualReflect=" + actualReflect
+                        + " scale=" + scale);
+                return;
+            }
+            getLogger().info("[RASKOL-COMBAT-QA] BLACK_MASS_REFLECT_MULTI_COMPONENT_PASS"
+                    + " formulaDamage=" + actualFormulaDamage
+                    + " reflectFraction=" + reflectFraction
+                    + " expectedReflect=" + expectedReflect
+                    + " actualReflect=" + actualReflect);
+        } catch (RuntimeException exception) {
+            failBlackMass("Hybrid reflect runtime probe failed: " + exception);
+        } finally {
+            if (reflectionProbe != null && reflectionProbe.isValid()) {
+                reflectionProbe.remove();
+            }
+        }
     }
 
     private void prepareWarlockClassCache(Player player) throws ReflectiveOperationException {
