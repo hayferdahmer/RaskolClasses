@@ -78,7 +78,7 @@ class ReleaseWorkflowGatePolicyTest(unittest.TestCase):
             r"signing-verification:\s+(?:name: [^\n]+\s+)?needs: \[build, code-quality, paper-runtime-qa\]",
         )
         self.assertIn(
-            "if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
+            "if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.16.0')",
             workflow,
         )
         self.assertIn('ET.parse("pom.xml")', workflow)
