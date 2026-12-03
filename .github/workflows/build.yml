@@ -56,6 +56,38 @@ jobs:
           java-version: '25'
           cache: maven
 
+      - name: Set Maven version from release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag version: ${VERSION}"
+            exit 1
+          fi
+          python3 - "${VERSION}" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          version = sys.argv[1]
+          pom = Path("pom.xml")
+          content = pom.read_text(encoding="utf-8")
+          updated, count = re.subn(
+              r"(<artifactId>raskol-classes</artifactId>\s*<version>)[^<]+(</version>)",
+              lambda match: match.group(1) + version + match.group(2),
+              content,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not resolve the root RaskolClasses Maven version")
+          pom.write_text(updated, encoding="utf-8")
+          if f"<version>{version}</version>" not in updated:
+              raise SystemExit("Resolved Maven version does not match the release tag")
+          print(f"Release build version: {version}")
+          PY
+
       - name: Build and test (mvn verify)
         shell: bash
         run: |
