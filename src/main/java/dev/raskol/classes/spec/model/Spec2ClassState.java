@@ -30,6 +30,11 @@ public final class Spec2ClassState {
         return java.util.Arrays.stream(Spec.forClass(playerClass)).map(Spec::id).toList();
     }
 
+    /** Проверяет, что изменяемое дерево совпадает с выбранной основной специализацией. */
+    public static boolean isSelectedMainSpec(String mainSpec, String treeId) {
+        return mainSpec != null && mainSpec.equals(treeId);
+    }
+
     public static boolean isMainSpecCompatible(PlayerClass currentClass, String mainSpec) {
         if (currentClass == null) {
             return false;

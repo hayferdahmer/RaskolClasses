@@ -53,6 +53,14 @@ class Spec2ClassStateTest {
     }
 
     @Test
+    void onlySelectedMainSpecCanBeChanged() {
+        assertTrue(Spec2ClassState.isSelectedMainSpec("frost", "frost"));
+        assertFalse(Spec2ClassState.isSelectedMainSpec("frost", "arcane"));
+        assertFalse(Spec2ClassState.isSelectedMainSpec(null, "frost"));
+        assertFalse(Spec2ClassState.isSelectedMainSpec("frost", null));
+    }
+
+    @Test
     void roleCompatibilityRequiresKnownSpecAndMatchingClass() {
         assertTrue(Spec2ClassState.isMainSpecCompatible(PlayerClass.MAGE, "frost"));
         assertFalse(Spec2ClassState.isMainSpecCompatible(PlayerClass.WARLOCK, "frost"));
