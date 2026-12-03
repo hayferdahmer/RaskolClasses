@@ -442,10 +442,10 @@ Amplifier следующего удара ставится на защищавш
 | Предметы | `item/*`: определения, шаблоны, PDC v1, снапшоты, аффиксы, сеты; `api/items` и `api/combat` |
 | Спек 2.0: модель | `spec/*`: `Spec` (18), `SpecRole`, `SpecRoles`; `spec/model/*` |
 | Спек 2.0: реестр | `spec/registry/trees/*Trees` (18 деревьев) |
-| Спек 2.0: хранилище | `spec/storage/Spec2Storage` (`spec2-storage.yml`, миграция из `spec2.yml`) |
+| Спек 2.0: хранилище | `spec/storage/Spec2Storage` — совместимый фасад над `CharacterProfileStorage`; миграция старых файлов в `characters.yml` |
 | Спек 2.0: сервис | `spec/service/Spec2Service` + `Spec2EffectsApplier`; `spec/listen/Spec2RoleListener` |
 | Прогрессия персонажа | `character/progression/*`: кривая 1–60, начисление PvE XP, cap, квестовые награды и административное управление |
-| Профили персонажей | `characters.yml`: versioned profile + ledger квестовых наград; Spec 2.0 пока отдельно в `spec2-storage.yml` |
+| Профили персонажей | `characters.yml`: единый versioned profile, XP, specialization state и ledger квестовых наград; storage schema v3 |
 | Атрибуты | `AttributeService` (фасад) + `HpPool` (план B) + `AttributeModifiers` |
 | HUD | `HpBarService` (HP и ресурс, отложенная запись `health.yml`) + `HudService` (DoT-строка, dirty-rendering) |
 | Книга | `ClassBook` (фасад) + `gui/book/*Tab` (5 вкладок, включая «Снаряжение») |
