@@ -3,6 +3,7 @@
 package dev.raskol.classes.ability.passive;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -22,6 +23,7 @@ public abstract class BaseClassPassive implements ClassPassive {
 
     protected final RaskolClasses plugin;
     private final Map<UUID, Map<String, Long>> lastProc = new ConcurrentHashMap<>();
+    private final Set<ProcKey> pendingProc = ConcurrentHashMap.newKeySet();
 
     protected BaseClassPassive(RaskolClasses plugin) {
         this.plugin = plugin;
@@ -40,20 +42,60 @@ public abstract class BaseClassPassive implements ClassPassive {
     }
 
     protected boolean procCdOk(UUID uuid, String id, int cdSeconds) {
-        long now = System.currentTimeMillis();
-        Map<String, Long> map = lastProc.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
-        Long prev = map.get(id);
-        if (prev != null && now - prev < cdSeconds * 1000L) {
+        if (!procCdAvailable(uuid, id, cdSeconds)) {
             return false;
         }
-        map.put(id, now);
+        long now = System.currentTimeMillis();
+        lastProc.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>()).put(id, now);
         return true;
+    }
+
+    /**
+     * Резервирует proc cooldown для Path B, но фиксирует его только после того,
+     * как carrier event прошёл HIGH listener. При отмене до HIGH reservation откатывается.
+     */
+    protected boolean procCdOkAfterApplied(UUID uuid, String id, int cdSeconds, Runnable onProc) {
+        if (onProc == null || !procCdAvailable(uuid, id, cdSeconds)) {
+            return false;
+        }
+        ProcKey key = new ProcKey(uuid, id);
+        if (!pendingProc.add(key)) {
+            return false;
+        }
+        boolean deferred = CombatService.deferOutgoingProcEffect(
+                () -> {
+                    pendingProc.remove(key);
+                    lastProc.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>())
+                            .put(id, System.currentTimeMillis());
+                    onProc.run();
+                },
+                () -> pendingProc.remove(key));
+        if (!deferred) {
+            pendingProc.remove(key);
+            if (!procCdOk(uuid, id, cdSeconds)) {
+                return false;
+            }
+            onProc.run();
+        }
+        return true;
+    }
+
+    private boolean procCdAvailable(UUID uuid, String id, int cdSeconds) {
+        if (pendingProc.contains(new ProcKey(uuid, id))) {
+            return false;
+        }
+        Map<String, Long> map = lastProc.get(uuid);
+        Long previous = map == null ? null : map.get(id);
+        return previous == null || System.currentTimeMillis() - previous >= cdSeconds * 1000L;
     }
 
     @Override
     public void clear(UUID uuid) {
         lastProc.remove(uuid);
+        pendingProc.removeIf(key -> key.playerId().equals(uuid));
     }
+
+    private record ProcKey(UUID playerId, String procId) {}
 
     protected boolean roll(double chance) {
         return Math.random() < chance;
