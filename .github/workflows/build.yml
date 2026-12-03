@@ -26,7 +26,6 @@ on:
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
-  workflow_dispatch:
 
 # Cancel obsolete runs for the same PR/ref; tags remain isolated by their ref.
 concurrency:
