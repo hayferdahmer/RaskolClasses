@@ -5,7 +5,7 @@
 **Релизная ветка:** `release/1.16.0` · HEAD `988ec408203336cece7a67bbb1b886942c5820f0`.  
 **PR #111:** слит в release branch; merge commit `ae52c59297f755d045c6e3b768c65857b8d01153`.  
 **PR #110:** Draft, open, не слит; base `main`, head — release SHA.  
-**Feature branch:** `fix/1.16.0-live-smoke-regressions`, создана от release HEAD.  
+**Feature PR:** [#112](https://github.com/hayferdahmer/RaskolClasses/pull/112), Draft; branch `fix/1.16.0-live-smoke-regressions`, создана от release HEAD.  
 **Платформа:** Paper 26.2 + Java 25.
 
 ## 1. Кодовая база и CI-доказательства
@@ -44,7 +44,7 @@ Forge, Watchtower и Arena подтверждены на кодовом SHA PR #
 
 ## 4. Исправления в работе
 
-Feature branch создана от `988ec408203336cece7a67bbb1b886942c5820f0`. Код и документация собраны в одной review-ветке; точный SHA фиксируется в PR и последующих CI runs.
+Feature branch создана от `988ec408203336cece7a67bbb1b886942c5820f0`. Кодовый коммит до этого документационного обновления — `dcccf65926b3223731e9ba829c63926985a8c9e9`; текущий SHA фиксируется в PR и последующих CI runs.
 
 - [x] Все три дерева видимы; просмотр вторичного дерева отделён от `mainSpec`.
 - [x] Покупка/применение билдов во вторичных деревьях требуют покупки доступной ульты в основном дереве.
