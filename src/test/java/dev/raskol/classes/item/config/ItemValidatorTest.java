@@ -10,12 +10,16 @@ import org.junit.jupiter.api.Test;
 class ItemValidatorTest {
 
     @Test
-    void acceptsValidVanillaGoldenChestplateMaterial() {
+    void acceptsValidVanillaGoldenArmorMaterials() {
         assertDoesNotThrow(() -> ItemValidator.validateMaterial("GOLDEN_CHESTPLATE"));
+        assertDoesNotThrow(() -> ItemValidator.validateMaterial("GOLDEN_LEGGINGS"));
+        assertDoesNotThrow(() -> ItemValidator.validateMaterial("GOLDEN_BOOTS"));
     }
 
     @Test
-    void rejectsLegacyUnknownGoldChestplateAlias() {
+    void rejectsLegacyUnknownGoldArmorAliases() {
         assertThrows(IllegalArgumentException.class, () -> ItemValidator.validateMaterial("GOLD_CHESTPLATE"));
+        assertThrows(IllegalArgumentException.class, () -> ItemValidator.validateMaterial("GOLD_LEGGINGS"));
+        assertThrows(IllegalArgumentException.class, () -> ItemValidator.validateMaterial("GOLD_BOOTS"));
     }
 }
