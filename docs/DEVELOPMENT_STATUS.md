@@ -50,9 +50,9 @@ GitHub Release не создавался, tag-triggered publication был пр�
 
 ## Feature branch — исправления live smoke test
 
-**Ветка:** `fix/1.16.0-live-smoke-regressions`  
+**PR #112:** [Draft](https://github.com/hayferdahmer/RaskolClasses/pull/112), base `release/1.16.0`; branch `fix/1.16.0-live-smoke-regressions`  
 **База:** release HEAD `988ec408203336cece7a67bbb1b886942c5820f0`.  
-**Состояние:** код и документация собраны в одной review-ветке; точный SHA фиксируется в PR и последующих CI runs.  
+**Состояние:** кодовый коммит до этого документационного обновления — `dcccf65926b3223731e9ba829c63926985a8c9e9`; текущий SHA фиксируется в PR и последующих CI runs.  
 **CI на feature branch:** ещё не запускался; PASS не заявляется.
 
 Реализовано в ветке:
