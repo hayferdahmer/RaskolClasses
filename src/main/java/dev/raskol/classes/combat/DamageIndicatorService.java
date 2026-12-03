@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.combat;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -208,7 +209,8 @@ public final class DamageIndicatorService {
     }
 
     static String formatDamage(double damage) {
-        return String.format(Locale.ROOT, "%.1f", damage);
+        BigDecimal rounded = BigDecimal.valueOf(damage).setScale(1, RoundingMode.HALF_UP);
+        return damage > 0.0 && rounded.signum() == 0 ? "<0.1" : rounded.toPlainString();
     }
 
     private record ActiveDisplay(long id, UUID targetId, long expiresAtMillis) {}
