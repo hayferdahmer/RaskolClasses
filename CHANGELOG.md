@@ -25,7 +25,7 @@
 - Числа плавно перемещаются вверх через Paper Display teleport interpolation. Жизненным циклом управляет одна общая задача, работающая только пока есть активные отображения; отдельная scheduler task на каждый hit не создаётся. Лимиты остаются 256 глобально и 6 на цель.
 - Paper 26.2 Watchtower получает отдельный lethal-ability probe: проверяет появление независимого числового TextDisplay после убийства цели способностью.
 - Standard HUD: пользователь подтвердил PASS на live smoke test; keepalive-исправление не менять без отдельного дефекта.
-- Live smoke test 2026-12-03 выявил три несоответствия в специализациях и Damage Indicators. Их исправление ведётся отдельной веткой; CI и повторный live smoke test ещё не пройдены. PR #110 остаётся Draft, тег и публикация не создаются.
+- Live smoke test 2026-12-03 выявил три несоответствия в специализациях и Damage Indicators. Их исправление ведётся в [Draft PR #112](https://github.com/hayferdahmer/RaskolClasses/pull/112); CI и повторный live smoke test ещё не пройдены. PR #110 остаётся Draft, тег и публикация не создаются.
 
 ### Class Lock — базовая реализация LuckPerms primary group
 
