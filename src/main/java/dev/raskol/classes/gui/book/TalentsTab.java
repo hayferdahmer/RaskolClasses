@@ -412,7 +412,8 @@ public final class TalentsTab implements BookTabView {
                     player.sendMessage(Component.text(
                             switch (result) {
                                 case OK -> "Дерево сброшено: очки возвращены в общий пул.";
-                                case NO_MAIN -> "Основная спека не выбрана.";\n                        case WRONG_SPECIALIZATION -> "Можно сбрасывать только основную специализацию.";\n                                case WRONG_SPECIALIZATION -> "Можно сбрасывать только основную специализацию.";
+                                case NO_MAIN -> "Основная спека не выбрана.";
+                                case WRONG_SPECIALIZATION -> "Можно сбрасывать только основную специализацию.";
                                 case TREE_NOT_FOUND -> "Дерево не найдено.";
                                 case NO_RANKS -> "В дереве нет рангов.";
                                 case POOR -> "Не хватает монет на сброс.";
@@ -482,6 +483,7 @@ public final class TalentsTab implements BookTabView {
                             "«" + node.name() + "» — ранг " + newRank + "/" + node.maxRank()
                                     + ". Очко возвращено в пул.";
                         case NO_MAIN -> "Основная спека не выбрана.";
+                        case WRONG_SPECIALIZATION -> "Можно сбрасывать только основную специализацию.";
                         case TREE_NOT_FOUND, NODE_NOT_FOUND -> "Узел не найден.";
                         case NO_RANKS -> "Узел уже 0/× — снимать нечего.";
                         case POOR -> "Не хватает монет на респец.";
