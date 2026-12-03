@@ -54,6 +54,31 @@ class PlaceholderSnapshotTest {
         assertNull(snapshot.crownValue("unknown"));
     }
 
+    @Test
+    @DisplayName("снимок прогрессии публикует уровень, текущий XP и остаток до следующего уровня")
+    void progressionSnapshotPublishesXpValues() {
+        var progression = new dev.raskol.classes.character.progression.CharacterExperienceService.ProgressSnapshot(
+                12, 345L, java.util.OptionalLong.of(67L));
+
+        Map<String, String> values = PlaceholderSnapshotService.progressionValues(progression);
+
+        assertEquals("12", values.get("level"));
+        assertEquals("345", values.get("xp"));
+        assertEquals("67", values.get("xp_to_next"));
+    }
+
+    @Test
+    @DisplayName("на максимальном уровне XP до следующего уровня равен нулю")
+    void progressionSnapshotPublishesZeroXpToNextAtLevelCap() {
+        var progression = new dev.raskol.classes.character.progression.CharacterExperienceService.ProgressSnapshot(
+                60, 0L, java.util.OptionalLong.empty());
+
+        Map<String, String> values = PlaceholderSnapshotService.progressionValues(progression);
+
+        assertEquals("60", values.get("level"));
+        assertEquals("0", values.get("xp_to_next"));
+    }
+
     private static void assertUnmodifiable(Map<String, String> values) {
         assertThrows(UnsupportedOperationException.class, values::clear);
     }
