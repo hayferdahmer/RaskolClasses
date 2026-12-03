@@ -350,15 +350,15 @@ public final class VanillaDamageListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDamageMonitor(EntityDamageEvent event) {
         boolean critical = criticalEvents.remove(event);
-        if (!event.isCancelled()
-                && !CombatService.isSuppressed()
-                && event.getEntity() instanceof LivingEntity target) {
+        if (event.getEntity() instanceof LivingEntity target) {
             double finalDamage = event.getFinalDamage();
             double scale = caps.scaleOf(target);
             double formulaDamage = scale > 0.0 ? finalDamage / scale : finalDamage;
-            School school = indicatorSchool(event);
-            Entity source = event instanceof EntityDamageByEntityEvent by ? sourceEntity(by) : null;
-            combat.damageIndicators().show(target, source, formulaDamage, school, critical);
+            if (DamageIndicatorService.isEligible(formulaDamage, event.isCancelled(), CombatService.isSuppressed())) {
+                School school = indicatorSchool(event);
+                Entity source = event instanceof EntityDamageByEntityEvent by ? sourceEntity(by) : null;
+                combat.damageIndicators().show(target, source, formulaDamage, school, critical);
+            }
         }
 
         BurstRollbackTracker.Handle handle = burstRollbacks.take(event);
