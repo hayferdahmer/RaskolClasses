@@ -6,22 +6,25 @@
 
 ## 1.16.0. Текущий статус разработки и релизные ограничения
 
-**Статус main:** `1.16.0-SNAPSHOT`. Для подготовки кандидата создана отдельная ветка `release/1.16.0`, где Maven-версия равна `1.16.0`. Это ещё не опубликованный релиз и не официальный production-артефакт. Последний официальный GitHub Release — [v1.15.8](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.15.8). Тег `v1.16.0` и GitHub Release не создаются до закрытия всех release gates и отдельного подтверждения.
+**Статус main:** `1.16.0-SNAPSHOT`. Отдельная ветка `release/1.16.0` содержит кандидат `1.16.0`; PR #110 остаётся Draft и не слит. Последний официальный GitHub Release — [v1.15.8](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.15.8). Кандидат не является опубликованным релизом: тег `v1.16.0`, GitHub Release и публикация production-артефакта не выполнялись.
 
-**Целевая платформа:** Paper 26.2, Java 25; Maven compiler release 25, Paper API `26.2.build.135-stable`, `api-version: '26.2'`. CI PR #44 для Class Lock + Spec 2.0 lifecycle подтвердил Build и Analyze: 769 unit-тестов, SpotBugs 0, Spotless — 528 файлов чисты, license headers и 13 RIPS policy tests прошли. Это CI-проверка, а не live smoke test на сервере.
+**Проверенный кандидат:** HEAD `b1141411a8ab0bf0511f1cdc12844a06dfd62650`. Целевая платформа — Paper 26.2, Java 25; Maven compiler release 25, Paper API `26.2.build.135-stable`, `api-version: '26.2'`.
 
-**Что уже входит в main:** собственная прогрессия персонажа 1–60, `characters.yml` storage schema v3, PvE XP, квестовый reward ledger, административные команды `/rc xp`, XP placeholders и единое хранилище профиля + Spec 2.0. AuraSkills больше не является источником уровня и удалён из интеграций.
+**Что уже подтверждено для кандидата:** Maven-версия и packaged `plugin.yml` равны `1.16.0`; Maven verify и все применимые release-branch CI контуры прошли; RIPS Official Signing Check завершился PASS и сформировал подписанный OFFICIAL verification JAR. Forge run `47060595081`, signing job `144101040884`; verification artifact ID `15698525535`. SHA-256 JAR: `376bf659401c7bfc3c7a6da884f7fd4b3806a9ddb5bbd5e569c9643a3e253d95`. Эти сведения относятся только к указанному HEAD и артефакту.
 
-**Что блокирует официальный 1.16.0 (RPG Foundation):** подтвердить storage/migration tests и сценарии сохранности на актуальном post-merge SHA, завершить интеграционную проверку прогрессии и XP placeholders, синхронизировать документацию, пройти все post-merge CI gates на одном SHA и проверить RIPS signing policy/официальный артефакт. Единое `yaml-single` уже реализовано: `characters.yml` schema v3 содержит прогрессию, Spec 2.0 и квестовый ledger; старые `spec2-storage.yml` и `spec2.yml` мигрируются с backup и fail-closed поведением. Class Lock live-validation относится к 1.16.1, Soul Tome & Equipment — к 1.16.4. `-SNAPSHOT` снимается только в отдельной релизной ветке после успешных mainline gates; `main` остаётся на `1.16.0-SNAPSHOT`. Снятие суффикса в кандидате не означает готовность или публикацию. Тег `v1.16.0` и GitHub Release запрещены до закрытия release branch CI, RIPS signing, live smoke test и проверки итогового артефакта, а также отдельного подтверждения владельца.
+**Состояние RPG Foundation:** собственная прогрессия персонажа 1–60, `characters.yml` storage schema v3, PvE XP, квестовый reward ledger, административные команды `/rc xp`, XP placeholders и единое хранилище профиля + Spec 2.0 уже входят в кандидат. AuraSkills больше не является источником уровня и удалён из интеграций. Старые `spec2-storage.yml` и `spec2.yml` мигрируются с backup и fail-closed поведением.
 
-**Нумерация:** `1.16.0`–`1.16.8` — последовательные SemVer-релизы одной серии, каждый со своим законченным объёмом работ и отдельным CI/release gate. `1.16.1` и последующие версии — плановые функциональные патчи, а не только хотфиксы. Внутренние идентификаторы разработки (например, `v160.x`) не являются публичными версиями, Git-тегами или релизами.
+**Оставшийся технический gate 1.16.0:** live smoke test подписанного OFFICIAL verification JAR на реальном Paper 26.2 + Java 25 сервере владельца. Необходимо подтвердить стартовый RIPS `VERIFIED` и runtime-переход `RUNNING → VERIFIED`. Изолированный CI Watchtower и signing-verification не заменяют этот тест. После него всё ещё требуется отдельное разрешение владельца на дальнейшую публикацию.
+
+**Границы следующих версий:** live-валидация Class Lock на фактической конфигурации LuckPerms относится к 1.16.1; Soul Tome `replace` и Equipment — к 1.16.4. Эти задачи не следует включать в объём 1.16.0.
+
+**Нумерация:** `1.16.0`–`1.16.8` — последовательные SemVer-релизы одной серии, каждый со своим законченным объёмом работ и отдельным CI/release gate. Внутренние идентификаторы разработки (например, `v160.x`) не являются публичными версиями, Git-тегами или релизами.
 
 **Class Lock / LuckPerms:** у каждого игрока должна быть ровно одна эффективная группа `class_<NAME>`, и она должна быть primary group. При нескольких class-группах, неизвестной `class_*` или class-группе не в primary плагин не выбирает класс произвольно; нужно исправить членство/веса групп через LuckPerms. Фолиант выполняет смену группы только через API с проверкой итоговой primary-группы и откатом при неуспехе. Для `parents-by-weight` вес class-группы должен позволять ей стать primary; `User#setPrimaryGroup` само по себе не гарантирует итоговую primary-группу при любой настройке расчёта.
 
 **Spec 2.0 при конфликте класса:** сохранённая основная специализация и ранги не удаляются, пока LuckPerms не вернёт однозначный класс. В этот период ролевые пассивки не применяются. Когда класс подтверждён, несовместимая основная спека сбрасывается, а ранги деревьев чужих классов очищаются.
 
-**Live smoke test:** проверка на реальном Paper 26.2 + Java 25 сервере ещё не подтверждена этим CI. Она остаётся отдельной проверкой владельца сервера после получения подготовленного OFFICIAL verification artifact.
-
+---
 ---
 
 ## Историческая запись 1.15.8. Production-конфигурация и проверка RIPS
@@ -58,13 +61,13 @@
 
 ### Release workflow
 
-Для 1.16.0 сначала должны быть закрыты релизные ограничения из вводного раздела. Наличие успешного CI и ручного signing-verification не означает публикацию: только tag-triggered workflow создаёт официальный JAR и GitHub Release.
+Для кандидата 1.16.0 отдельная ветка `release/1.16.0` уже создана, SNAPSHOT снят, release-branch CI пройден и ручной RIPS signing-verification завершён. Эти действия не создают тег и не публикуют GitHub Release.
 
-1. Убедитесь, что mainline CI завершился на одном SHA; создайте отдельную `release/1.16.0` ветку от этого commit и снимите SNAPSHOT только в ней.
-2. После PASS всех PR checks откройте Actions → RASKOL Forge | Build & Release, выберите ветку `release/1.16.0` и вручную запустите `Run workflow`. Signing-verification на этой ветке собирает временный OFFICIAL JAR для smoke test; workflow сам по себе не создаёт тег и не публикует GitHub Release.
-3. Передайте временный OFFICIAL JAR владельцу сервера для отдельного smoke test на Paper 26.2 + Java 25: проверьте стартовый `VERIFIED`, затем дождитесь runtime-перехода в `VERIFIED`.
-4. Только после подтверждения готовности и отдельного разрешения создайте тег `vX.Y.Z` на проверенном commit. Tag-triggered workflow повторно соберёт и подпишет официальный JAR, выполнит release signing policy и опубликует GitHub Release.
-5. После завершения workflow проверьте опубликованный JAR, подпись и release assets. Не подменяйте опубликованный файл временным артефактом из ручного workflow.
+1. Передайте владельцу сервера подписанный OFFICIAL verification JAR из Forge run `47060595081` (artifact ID `15698525535`) для live smoke test на Paper 26.2 + Java 25.
+2. Проверьте стартовый RIPS `VERIFIED`, затем дождитесь runtime-перехода `RUNNING → VERIFIED`. Зафиксируйте серверный лог, точный SHA кандидата и SHA-256 установленного JAR.
+3. После успешного smoke test выполните финальную сверку release checklist и получите отдельное разрешение владельца на перевод PR в Ready, merge, создание тега и публикацию. Эти разрешения не подразумевают друг друга.
+4. Только после соответствующего разрешения создайте тег `v1.16.0` на согласованном commit. Tag-triggered workflow повторно соберёт и подпишет официальный JAR, выполнит release signing policy и опубликует GitHub Release.
+5. После завершения workflow проверьте опубликованный JAR, подпись, SHA-256 и release assets. Не подменяйте опубликованный файл временным verification artifact из ручного workflow.
 
 ### При RIPS-ошибке
 
