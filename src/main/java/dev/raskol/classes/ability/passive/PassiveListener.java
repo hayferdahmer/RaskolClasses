@@ -102,6 +102,7 @@ public final class PassiveListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamageByEntity(EntityDamageByEntityEvent event) {
+        CombatService.markOutgoingProcEligible(event);
         Player attacker = BaseClassPassive.resolvePlayer(event.getDamager());
         if (attacker != null && event.getEntity() instanceof LivingEntity target) {
             ClassPassive p = passives.get(plugin.getClassProvider().getClassOf(attacker));
