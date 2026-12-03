@@ -1,38 +1,38 @@
+
 # Текущий статус разработки
 
-**Срез:** 2026-11-26  
-**Ветка:** `main` · **HEAD:** `0d9b17ac6b42ceb11ac7c17430f6b6eb9dcae2b3`  
-**Версия:** `1.16.0-SNAPSHOT` · **Последний официальный релиз:** `v1.15.8`
+**Срез:** 2026-12-03  
+**Ветка:** main · **HEAD:** 85685f27f134a1b5d39ab683f7491bf1cd52236b  
+**Версия:** 1.16.0-SNAPSHOT · **Последний официальный релиз:** v1.15.8
 
 ## Mainline
 
-- PR #76, #77, #79 и #80 интегрированы по согласованной последовательности.
-- PR #80 merge commit: `0d9b17ac6b42ceb11ac7c17430f6b6eb9dcae2b3`.
-- Post-merge Build & Release run `45712784817`: success на этом SHA.
-- Live Badges run `45712784819`: success.
-- Paper 26.2 Watchtower для #80 прошёл на PR HEAD до merge; это изолированный CI runtime, не production-сервер.
+- PR #97 — интегрирован; merge commit bd6ea3ef1f7373a77298591a7c0a15df7137e5a4.
+- PR #105 — интегрирован; текущий HEAD 85685f27f134a1b5d39ab683f7491bf1cd52236b.
+- Post-merge workflows на HEAD 85685f27: Forge Build & Release — success; Arena Combat CI Guard — success; Chronicle Live Badges — success.
+- Forge проверил Maven verify на Java 25, Spotless/SpotBugs и изолированный Paper 26.2 runtime QA.
+- Обычный push build — DEVELOPMENT artifact. Он не является подписанным OFFICIAL JAR и не является GitHub Release.
+- Archivist Storage Integrity и Sentinel RIPS Security прошли на PR HEAD до merge; их post-merge доказательства должны быть зафиксированы для единого SHA перед release tag.
 
-## Открытые потоки
+## Фактическое состояние RPG Foundation
 
-| Направление | Статус | Следующий контроль |
+| Направление | Состояние в main | Следующий контроль |
 |---|---|---|
-| Combat / burst settlement | PR #81 Draft; head `a61ccb383d19634f09e2ccb6b79c969ee3df8ca0` | Проверить ancestry/diff относительно merge #80; не синхронизировать ветку автоматически |
-| Arena architecture | PR #72 Draft, не в main | Сверить спецификацию с актуальным main |
-| Arena-01 CI | PR #73 Draft, не в main; CI на последнем HEAD не подтверждён | Повторный CI на актуальном HEAD после согласованной синхронизации |
-| Combat Lab chain | PR #53–#58 | Не менять ветки, базы и содержимое без отдельного разрешения |
-| Lifecycle ownership | Специализированные аудиты в docs/architecture | Закрывать конкретные ownership пробелы |
-| Storage 1.16.x (target 1.16.0) | characters.yml и spec2-storage.yml пока раздельны | Спроектировать и проверить миграцию к yaml-single |
-| Class Lock | Код в main | Live-проверка на конфигурации LuckPerms |
-| Soul Tome | Цель replace | Проверить замену группы и rollback |
-| RPG Core | Уровень 1–60 и PvE XP в main | Storage, specialization integration, release gates |
+| Character progression | Уровни 1–60, PvE XP, квестовый reward ledger, admin-команды | Интеграционные сценарии и эксплуатационная проверка |
+| Unified storage | characters.yml schema v3 объединяет прогрессию, Spec 2.0 и reward ledger | Проверить migration test evidence на актуальном SHA и сценарии восстановления |
+| Spec 2.0 storage | Spec2Storage — совместимый фасад над CharacterProfileStorage; legacy migration включена при старте | Проверить сохранность данных и fail-closed при ошибке |
+| XP placeholders | %raskolclasses_xp%, %raskolclasses_xp_to_next% интегрированы PR #105 | Подтвердить post-merge regression CI |
+| Class Lock | Реализован; единственная подтверждённая LuckPerms primary group | Live-validation относится к 1.16.1 |
+| Soul Tome | Проверяемая замена группы реализована; расширение/окончательная релизная валидация | Release train относит Soul Tome & Equipment к 1.16.4 |
 
-## Release gates серии 1.16.x
+## Release gates 1.16.x
 
-- **1.16.0 RPG Foundation:** миграция к `yaml-single`, сохранность данных, интеграционные проверки основы прогрессии и подтверждение официального артефакта.
-- **1.16.1 Class System:** live-проверка и окончательная валидация Class Lock на реальной конфигурации LuckPerms.
-- **1.16.4 Soul Tome & Equipment:** завершение и проверка механики Soul Tome `replace` и интеграции экипировки.
+- **1.16.0 RPG Foundation:** прогрессия 1–60, unified storage migration, сохранность данных, XP placeholders, интеграционные/storage tests, эксплуатационная документация, post-merge CI на одном SHA и официальный RIPS-подписанный JAR.
+- **1.16.1 Class System:** live-проверка и hardening Class Lock на фактической конфигурации LuckPerms.
+- **1.16.2 Specialization:** завершение Spec 2.0 lifecycle.
+- **1.16.4 Soul Tome & Equipment:** отдельный завершённый scope Soul Tome replace и интеграции экипировки.
 
-Каждый патч проходит собственные CI и применимые runtime-проверки. См. [ROADMAP](ROADMAP.md) и [Runbook](RUNBOOK.md).
+Class Lock live-validation и Soul Tome не должны ошибочно оставаться блокерами 1.16.0: это противоречит принятому release train в docs/ROADMAP.md.
 
 ## Правило обновления
 
