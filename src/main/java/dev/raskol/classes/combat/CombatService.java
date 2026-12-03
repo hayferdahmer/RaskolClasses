@@ -173,7 +173,10 @@ public final class CombatService implements Listener {
         }
         for (OutgoingDamageFrame frame : frames) {
             if (frame.target == event.getEntity() && frame.source == event.getDamager()) {
-                return true;
+                if (frame.claimedEvent == null) {
+                    frame.claimedEvent = event;
+                }
+                return frame.claimedEvent == event;
             }
         }
         return false;
@@ -185,8 +188,13 @@ public final class CombatService implements Listener {
      * Outside a pre-applied scope (Path A), each event remains independent.
      */
     public static boolean claimOutgoingDamageProc(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        // Claim the current carrier event first. Nested damage inside its listeners is
+        // deliberately not pre-applied and therefore remains an independent proc event.
+        if (!isOutgoingDamagePreapplied(event)) {
+            return true;
+        }
         Deque<OutgoingDamageFrame> frames = PREAPPLIED_OUTGOING_DAMAGE.get();
-        if (frames == null || event == null) {
+        if (frames == null) {
             return true;
         }
         for (OutgoingDamageFrame frame : frames) {
@@ -199,6 +207,20 @@ public final class CombatService implements Listener {
             }
         }
         return true;
+    }
+
+    /** Starts the next carrier event inside the same logical Path B hit. */
+    private static void resetOutgoingDamageEventClaim(Entity target, Entity source) {
+        Deque<OutgoingDamageFrame> frames = PREAPPLIED_OUTGOING_DAMAGE.get();
+        if (frames == null) {
+            return;
+        }
+        for (OutgoingDamageFrame frame : frames) {
+            if (frame.target == target && frame.source == source) {
+                frame.claimedEvent = null;
+                return;
+            }
+        }
     }
 
     private static OutgoingDamageScope beginOutgoingDamagePreapplication(Entity target, Entity source) {
@@ -215,6 +237,7 @@ public final class CombatService implements Listener {
     private static final class OutgoingDamageFrame {
         private final Entity target;
         private final Entity source;
+        private org.bukkit.event.entity.EntityDamageByEntityEvent claimedEvent;
         private boolean outgoingProcClaimed;
 
         private OutgoingDamageFrame(Entity target, Entity source) {
@@ -707,6 +730,7 @@ public final class CombatService implements Listener {
                         }
                     }
                     if (applyMagic > 0.0) {
+                        resetOutgoingDamageEventClaim(target, source);
                         DamageAttribution.Scope attribution =
                                 DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
                         try {
