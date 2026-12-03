@@ -84,3 +84,13 @@
 - `DamageIndicatorService`: общий cleanup task, общий/per-target лимиты, ограничение времени жизни.
 - `VanillaDamageListener` + `DamageIndicatorServiceTest`: общий eligibility gate для отменённого, suppressed, нулевого и нечислового урона.
 - `config.yml`: явные параметры `damage-indicators.max-active-displays` и `damage-indicators.max-per-target`.
+
+
+## Исправление ошибок CI запуска PR #111
+
+Первый ручной прогон на `9deb22f58009ae2c36f202060e7150987da454a3` выявил две независимые причины:
+
+1. Forge/Sentinel/Archivist: компиляция останавливалась на неверном импорте `org.bukkit.Display`. Импорт заменён на `org.bukkit.entity.Display`.
+2. Arena workflow_dispatch: событие не предоставляет `pull_request.base.sha` или `before`, поэтому diff-аудитор получал пустую/неподходящую базу. Workflow теперь требует базовую ветку (по умолчанию `release/1.16.0`), получает её и вычисляет merge-base с HEAD. Для PR и push остаются event-specific SHA.
+
+Добавлены unit-тесты разрешения базы diff-аудитора. Эти изменения внесены в PR #111; их корректность ещё должна быть подтверждена повторным CI. Нельзя считать ни компиляцию, ни Arena исправленными до PASS повторных запусков на одном SHA.
