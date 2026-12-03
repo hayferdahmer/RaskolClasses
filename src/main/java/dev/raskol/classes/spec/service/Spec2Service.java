@@ -200,6 +200,10 @@ public final class Spec2Service {
         this.economy = new EconomyHook(plugin);
     }
 
+    static boolean mutationAllowed(PlayerClass currentClass, String mainSpec, String treeId) {
+        return Spec2ClassState.isSelectedMainSpec(currentClass, mainSpec, treeId);
+    }
+
     public Spec2Storage storage() {
         return storage;
     }
@@ -336,7 +340,7 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return PurchaseResult.WRONG_CLASS_TREE;
         }
-        if (!Spec2ClassState.isSelectedMainSpec(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
             return PurchaseResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
@@ -389,7 +393,7 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return ResetResult.TREE_NOT_FOUND;
         }
-        if (!Spec2ClassState.isSelectedMainSpec(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
             return ResetResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
@@ -445,7 +449,7 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return NodeResetResult.TREE_NOT_FOUND;
         }
-        if (!Spec2ClassState.isSelectedMainSpec(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
             return NodeResetResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
@@ -578,7 +582,7 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return new BuildApplyOutcome(BuildApplyResult.WRONG_CLASS_TREE, 0, 0, 0);
         }
-        if (!Spec2ClassState.isSelectedMainSpec(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
             return new BuildApplyOutcome(BuildApplyResult.WRONG_SPECIALIZATION, 0, 0, 0);
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
