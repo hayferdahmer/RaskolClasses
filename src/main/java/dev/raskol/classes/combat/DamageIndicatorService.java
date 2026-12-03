@@ -165,35 +165,6 @@ public final class DamageIndicatorService {
         }
     }
 
-    private int evictExpiredAndCountTarget(UUID targetId) {
-        expireDisplays();
-        int count = 0;
-        for (ActiveDisplay active : activeDisplays.values()) {
-            if (active.targetId().equals(targetId)) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private boolean evictOldestForTarget(UUID targetId) {
-        for (Map.Entry<TextDisplay, ActiveDisplay> entry : activeDisplays.entrySet()) {
-            if (entry.getValue().targetId().equals(targetId)) {
-                remove(entry.getKey());
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean evictOldest() {
-        if (activeDisplays.isEmpty()) {
-            return false;
-        }
-        remove(activeDisplays.keySet().iterator().next());
-        return true;
-    }
-
     private void remove(TextDisplay display) {
         ActiveDisplay active = activeDisplays.remove(display);
         if (active != null) {
