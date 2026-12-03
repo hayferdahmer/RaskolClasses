@@ -485,7 +485,8 @@ public final class CombatService implements Listener {
         }
         try (OutgoingModifierScope ignored = beginOutgoingModifierScope()) {
             if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
-                double bonus = ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
+                double bonus =
+                        ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
                 damage *= 1.0 + bonus;
             }
             return plugin.getPassives().modifyOutgoingDamageBeforeCaps(attacker, target, damage);
@@ -818,7 +819,8 @@ public final class CombatService implements Listener {
             if (outgoingAttacker != null) {
                 double originalTotal = physPart + magicTruePart;
                 if (Double.isFinite(originalTotal) && originalTotal > 0.0) {
-                    double modifiedTotal = applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, target, originalTotal);
+                    double modifiedTotal =
+                            applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, target, originalTotal);
                     double ratio = outgoingModifierRatio(originalTotal, modifiedTotal);
                     physPart *= ratio;
                     magicTruePart *= ratio;
@@ -879,7 +881,8 @@ public final class CombatService implements Listener {
                                     endSuppress();
                                 }
                             } finally {
-                                actualPhys = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
+                                actualPhys =
+                                        attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
                             }
                         }
                         if (applyMagic > 0.0) {
@@ -894,8 +897,8 @@ public final class CombatService implements Listener {
                                     if (magic != null) {
                                         DamageSource.Builder builder = DamageSource.builder(magic);
                                         if (source != null) {
-                                            builder =
-                                                    builder.withDirectEntity(source).withCausingEntity(source);
+                                            builder = builder.withDirectEntity(source)
+                                                    .withCausingEntity(source);
                                         }
                                         target.damage(applyMagic, builder.build());
                                     } else {
@@ -905,7 +908,8 @@ public final class CombatService implements Listener {
                                     endSuppress();
                                 }
                             } finally {
-                                actualMagic = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
+                                actualMagic =
+                                        attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
                             }
                         }
                     }
