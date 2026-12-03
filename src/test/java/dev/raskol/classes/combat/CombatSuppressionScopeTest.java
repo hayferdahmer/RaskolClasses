@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.combat;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -142,9 +142,11 @@ class CombatSuppressionScopeTest {
         AtomicBoolean rolledBack = new AtomicBoolean();
 
         try (CombatService.OutgoingProcScope ignored = CombatService.beginOutgoingProcScope()) {
-            assertTrue(CombatService.deferOutgoingProcEffect(
-                    () -> committed.set(true),
-                    () -> rolledBack.set(true)));
+            try (CombatService.OutgoingModifierScope modifiers = CombatService.beginOutgoingModifierScope()) {
+                assertTrue(CombatService.deferOutgoingProcEffect(
+                        () -> committed.set(true),
+                        () -> rolledBack.set(true)));
+            }
             CombatService.markOutgoingProcEligibleForCurrentScope();
         }
 
@@ -158,9 +160,11 @@ class CombatSuppressionScopeTest {
         AtomicBoolean rolledBack = new AtomicBoolean();
 
         try (CombatService.OutgoingProcScope ignored = CombatService.beginOutgoingProcScope()) {
-            assertTrue(CombatService.deferOutgoingProcEffect(
-                    () -> committed.set(true),
-                    () -> rolledBack.set(true)));
+            try (CombatService.OutgoingModifierScope modifiers = CombatService.beginOutgoingModifierScope()) {
+                assertTrue(CombatService.deferOutgoingProcEffect(
+                        () -> committed.set(true),
+                        () -> rolledBack.set(true)));
+            }
         }
 
         assertFalse(committed.get());
@@ -174,13 +178,17 @@ class CombatSuppressionScopeTest {
         AtomicBoolean innerCommitted = new AtomicBoolean();
 
         try (CombatService.OutgoingProcScope outer = CombatService.beginOutgoingProcScope()) {
-            assertTrue(CombatService.deferOutgoingProcEffect(
-                    () -> outerCommitted.set(true),
-                    () -> outerRolledBack.set(true)));
-            try (CombatService.OutgoingProcScope inner = CombatService.beginOutgoingProcScope()) {
+            try (CombatService.OutgoingModifierScope modifiers = CombatService.beginOutgoingModifierScope()) {
                 assertTrue(CombatService.deferOutgoingProcEffect(
-                        () -> innerCommitted.set(true),
-                        () -> {}));
+                        () -> outerCommitted.set(true),
+                        () -> outerRolledBack.set(true)));
+            }
+            try (CombatService.OutgoingProcScope inner = CombatService.beginOutgoingProcScope()) {
+                try (CombatService.OutgoingModifierScope modifiers = CombatService.beginOutgoingModifierScope()) {
+                    assertTrue(CombatService.deferOutgoingProcEffect(
+                            () -> innerCommitted.set(true),
+                            () -> {}));
+                }
                 CombatService.markOutgoingProcEligibleForCurrentScope();
             }
         }
