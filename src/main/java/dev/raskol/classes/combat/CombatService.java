@@ -173,13 +173,32 @@ public final class CombatService implements Listener {
         }
         for (OutgoingDamageFrame frame : frames) {
             if (frame.target == event.getEntity() && frame.source == event.getDamager()) {
-                if (frame.claimedEvent == null) {
-                    frame.claimedEvent = event;
-                }
-                return frame.claimedEvent == event;
+                return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Physical and magical Paper events can represent one logical Path B hit.
+     * Proc passives claim at most one callback across both carrier events.
+     * Outside a pre-applied scope (Path A), each event remains independent.
+     */
+    public static boolean claimOutgoingDamageProc(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        Deque<OutgoingDamageFrame> frames = PREAPPLIED_OUTGOING_DAMAGE.get();
+        if (frames == null || event == null) {
+            return true;
+        }
+        for (OutgoingDamageFrame frame : frames) {
+            if (frame.target == event.getEntity() && frame.source == event.getDamager()) {
+                if (frame.outgoingProcClaimed) {
+                    return false;
+                }
+                frame.outgoingProcClaimed = true;
+                return true;
+            }
+        }
+        return true;
     }
 
     private static OutgoingDamageScope beginOutgoingDamagePreapplication(Entity target, Entity source) {
@@ -196,7 +215,7 @@ public final class CombatService implements Listener {
     private static final class OutgoingDamageFrame {
         private final Entity target;
         private final Entity source;
-        private org.bukkit.event.entity.EntityDamageByEntityEvent claimedEvent;
+        private boolean outgoingProcClaimed;
 
         private OutgoingDamageFrame(Entity target, Entity source) {
             this.target = target;
@@ -297,6 +316,15 @@ public final class CombatService implements Listener {
     }
 
     /** Применяет FIGHTER и классовую пассивку в прежнем порядке, но до Path B caps. */
+    static double outgoingModifierRatio(double originalTotal, double modifiedTotal) {
+        if (!Double.isFinite(originalTotal) || originalTotal <= 0.0
+                || !Double.isFinite(modifiedTotal) || modifiedTotal < 0.0) {
+            return 1.0;
+        }
+        double ratio = modifiedTotal / originalTotal;
+        return Double.isFinite(ratio) && ratio >= 0.0 ? ratio : 1.0;
+    }
+
     private double applyOutgoingDamageModifiersBeforeCaps(Player attacker, LivingEntity target, double damage) {
         if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
             return damage;
@@ -606,11 +634,17 @@ public final class CombatService implements Listener {
             magicTruePart *= (1.0 + amp);
         }
 
-        // Path B: оба компонента проходят те же FIGHTER/class modifiers до single-hit и burst caps.
+        // Path B: evaluate FIGHTER/class passives once per logical hit, not once per
+        // physical/magic carrier channel. Preserve the channel ratio after modifying total.
         Player outgoingAttacker = BaseClassPassive.resolvePlayer(source);
         if (outgoingAttacker != null) {
-            physPart = applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, target, physPart);
-            magicTruePart = applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, target, magicTruePart);
+            double originalTotal = physPart + magicTruePart;
+            if (Double.isFinite(originalTotal) && originalTotal > 0.0) {
+                double modifiedTotal = applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, target, originalTotal);
+                double ratio = outgoingModifierRatio(originalTotal, modifiedTotal);
+                physPart *= ratio;
+                magicTruePart *= ratio;
+            }
         }
 
         double taken = physPart + magicTruePart;
@@ -648,47 +682,51 @@ public final class CombatService implements Listener {
         try (AbilitySourceContext.Scope ignored =
                 AbilitySourceContext.open(source instanceof Player s2 ? s2.getUniqueId() : null)) {
             try {
-                if (applyPhys > 0.0) {
-                    DamageAttribution.Scope attribution =
-                            DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
-                    try {
-                        target.setNoDamageTicks(0);
-                        beginSuppress();
-                        try (OutgoingDamageScope preappliedScope = beginOutgoingDamagePreapplication(target, source)) {
-                            if (source != null) {
-                                target.damage(applyPhys, source);
-                            } else {
-                                target.damage(applyPhys);
-                            }
-                        } finally {
-                            endSuppress();
-                        }
-                    } finally {
-                        actualPhys = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
-                    }
-                }
-                if (applyMagic > 0.0) {
-                    DamageAttribution.Scope attribution =
-                            DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
-                    try {
-                        target.setNoDamageTicks(0);
-                        beginSuppress();
-                        try (OutgoingDamageScope preappliedScope = beginOutgoingDamagePreapplication(target, source)) {
-                            org.bukkit.damage.DamageType magic = magicType();
-                            if (magic != null) {
-                                DamageSource.Builder builder = DamageSource.builder(magic);
+                // One pre-applied scope spans both Paper carrier events so passive proc
+                // callbacks can recognize them as one logical Path B hit.
+                try (OutgoingDamageScope preappliedScope = beginOutgoingDamagePreapplication(target, source)) {
+                    if (applyPhys > 0.0) {
+                        DamageAttribution.Scope attribution =
+                                DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
+                        try {
+                            target.setNoDamageTicks(0);
+                            beginSuppress();
+                            try {
                                 if (source != null) {
-                                    builder = builder.withDirectEntity(source).withCausingEntity(source);
+                                    target.damage(applyPhys, source);
+                                } else {
+                                    target.damage(applyPhys);
                                 }
-                                target.damage(applyMagic, builder.build());
-                            } else {
-                                target.damage(applyMagic);
+                            } finally {
+                                endSuppress();
                             }
                         } finally {
-                            endSuppress();
+                            actualPhys = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
                         }
-                    } finally {
-                        actualMagic = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
+                    }
+                    if (applyMagic > 0.0) {
+                        DamageAttribution.Scope attribution =
+                                DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
+                        try {
+                            target.setNoDamageTicks(0);
+                            beginSuppress();
+                            try {
+                                org.bukkit.damage.DamageType magic = magicType();
+                                if (magic != null) {
+                                    DamageSource.Builder builder = DamageSource.builder(magic);
+                                    if (source != null) {
+                                        builder = builder.withDirectEntity(source).withCausingEntity(source);
+                                    }
+                                    target.damage(applyMagic, builder.build());
+                                } else {
+                                    target.damage(applyMagic);
+                                }
+                            } finally {
+                                endSuppress();
+                            }
+                        } finally {
+                            actualMagic = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
+                        }
                     }
                 }
             } finally {
