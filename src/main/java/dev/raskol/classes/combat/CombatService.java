@@ -18,6 +18,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 
 import dev.raskol.classes.RaskolClasses;
@@ -73,9 +74,11 @@ public final class CombatService implements Listener {
     /** Контекст одного синхронного Path B damage-вызова с уже применёнными модификаторами. */
     private static final ThreadLocal<Deque<OutgoingDamageFrame>> PREAPPLIED_OUTGOING_DAMAGE = new ThreadLocal<>();
     /** Отложенные побочные эффекты исходящих пассивок до прохождения HIGH Paper listener. */
-    private static final ThreadLocal<Deque<OutgoingProcFrame>> OUTGOING_PROC_SCOPES = new ThreadLocal<>();
+    private static final ThreadLocal<Deque<OutgoingProcFrame>> OUTGOING_PROC_SCOPES =
+            new ThreadLocal<>();
 
-    private static final ThreadLocal<Integer> OUTGOING_MODIFIER_DEPTH = ThreadLocal.withInitial(() -> 0);
+    private static final ThreadLocal<Integer> OUTGOING_MODIFIER_DEPTH =
+            ThreadLocal.withInitial(() -> 0);
     /** 1.12.3: школа текущего каста (set перед вызовом кастера, clear после). */
     private static final ThreadLocal<School> CURRENT_CAST_SCHOOL = new ThreadLocal<>();
 
@@ -238,7 +241,7 @@ public final class CombatService implements Listener {
     }
 
     /** Вызывается из HIGH listener только для неотменённых carrier events. */
-    public static void markOutgoingProcEligible(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+    public static void markOutgoingProcEligible(EntityDamageByEntityEvent event) {
         if (isOutgoingDamagePreapplied(event)) {
             markOutgoingProcEligibleForCurrentScope();
         }
@@ -478,7 +481,8 @@ public final class CombatService implements Listener {
         }
     }
 
-    private double applyOutgoingDamageModifiersBeforeCaps(Player attacker, LivingEntity target, double damage) {
+    private double applyOutgoingDamageModifiersBeforeCaps(
+            Player attacker, LivingEntity target, double damage) {
         if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
             return damage;
         }
