@@ -22,8 +22,7 @@ public final class HunterPassives extends BaseClassPassive {
     }
 
     @Override
-    public double modifyOutgoingDamageBeforeCaps(
-            Player attacker, LivingEntity target, double damage) {
+    public double modifyOutgoingDamageBeforeCaps(Player attacker, LivingEntity target, double damage) {
         if (!enabled("predator")) {
             return damage;
         }
