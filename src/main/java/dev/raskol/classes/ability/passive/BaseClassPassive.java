@@ -85,8 +85,7 @@ public abstract class BaseClassPassive implements ClassPassive {
         try {
             onProc.run();
         } catch (RuntimeException exception) {
-            plugin.getLogger()
-                    .warning("Не удалось выполнить эффект пассивки: " + exception.getMessage());
+            plugin.getLogger().warning("Не удалось выполнить эффект пассивки: " + exception.getMessage());
         }
     }
 
