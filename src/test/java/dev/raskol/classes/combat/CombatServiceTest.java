@@ -10,9 +10,9 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 
 import org.bukkit.entity.Entity;
+import org.junit.jupiter.api.Test;
 
 import dev.raskol.classes.combat.school.School;
-import org.junit.jupiter.api.Test;
 
 final class CombatServiceTest {
 
@@ -45,18 +45,10 @@ final class CombatServiceTest {
 
     @Test
     void damageIndicatorSchoolPrefersExplicitCastSchoolAndMapsLegacyChannels() {
-        assertEquals(
-                School.FIRE,
-                CombatService.damageIndicatorSchool(new DamageProfile(8.0, 20.0, 0.0), School.FIRE));
-        assertEquals(
-                School.PHYSICAL,
-                CombatService.damageIndicatorSchool(new DamageProfile(20.0, 0.0, 0.0), null));
-        assertEquals(
-                School.ARCANE,
-                CombatService.damageIndicatorSchool(new DamageProfile(0.0, 20.0, 0.0), null));
-        assertEquals(
-                School.TRUE,
-                CombatService.damageIndicatorSchool(new DamageProfile(0.0, 0.0, 20.0), null));
+        assertEquals(School.FIRE, CombatService.damageIndicatorSchool(new DamageProfile(8.0, 20.0, 0.0), School.FIRE));
+        assertEquals(School.PHYSICAL, CombatService.damageIndicatorSchool(new DamageProfile(20.0, 0.0, 0.0), null));
+        assertEquals(School.ARCANE, CombatService.damageIndicatorSchool(new DamageProfile(0.0, 20.0, 0.0), null));
+        assertEquals(School.TRUE, CombatService.damageIndicatorSchool(new DamageProfile(0.0, 0.0, 20.0), null));
     }
 
     @Test

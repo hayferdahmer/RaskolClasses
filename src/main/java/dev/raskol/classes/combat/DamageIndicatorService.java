@@ -72,21 +72,21 @@ public final class DamageIndicatorService {
             return;
         }
 
-        int duration = Math.max(5, Math.min(60,
-                plugin.getConfig().getInt("damage-indicators.duration-ticks", DEFAULT_DURATION_TICKS)));
-        int maxActive = Math.max(16, Math.min(1024,
-                plugin.getConfig().getInt("damage-indicators.max-active-displays", DEFAULT_MAX_ACTIVE)));
-        int maxPerTarget = Math.max(1, Math.min(16,
-                plugin.getConfig().getInt("damage-indicators.max-per-target", DEFAULT_MAX_PER_TARGET)));
+        int duration = Math.max(
+                5, Math.min(60, plugin.getConfig().getInt("damage-indicators.duration-ticks", DEFAULT_DURATION_TICKS)));
+        int maxActive = Math.max(
+                16,
+                Math.min(1024, plugin.getConfig().getInt("damage-indicators.max-active-displays", DEFAULT_MAX_ACTIVE)));
+        int maxPerTarget = Math.max(
+                1, Math.min(16, plugin.getConfig().getInt("damage-indicators.max-per-target", DEFAULT_MAX_PER_TARGET)));
         UUID targetId = target.getUniqueId();
         expireDisplays();
         int targetCount = budget.countFor(targetId);
         ensureCleanupTask();
 
         double configuredHeight = plugin.getConfig().getDouble("damage-indicators.height-offset", DEFAULT_HEIGHT);
-        double height = Double.isFinite(configuredHeight)
-                ? Math.max(0.8, Math.min(3.5, configuredHeight))
-                : DEFAULT_HEIGHT;
+        double height =
+                Double.isFinite(configuredHeight) ? Math.max(0.8, Math.min(3.5, configuredHeight)) : DEFAULT_HEIGHT;
         double slotOffset = Math.min(targetCount, maxPerTarget - 1) * 0.18;
         Location location = target.getLocation().clone().add(0.0, height + slotOffset, 0.0);
         NamedTextColor color = colorFor(school);
@@ -112,8 +112,8 @@ public final class DamageIndicatorService {
             for (long evictedId : budget.register(displayId, targetId, maxActive, maxPerTarget)) {
                 removeById(evictedId);
             }
-            activeDisplays.put(display,
-                    new ActiveDisplay(displayId, targetId, System.currentTimeMillis() + duration * 50L));
+            activeDisplays.put(
+                    display, new ActiveDisplay(displayId, targetId, System.currentTimeMillis() + duration * 50L));
         } catch (RuntimeException failure) {
             if (display != null && display.isValid()) {
                 display.remove();
@@ -144,14 +144,15 @@ public final class DamageIndicatorService {
 
     private void ensureCleanupTask() {
         if (cleanupTask == null || cleanupTask.isCancelled()) {
-            cleanupTask = Bukkit.getScheduler().runTaskTimer(plugin, this::expireDisplays,
-                    CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);
+            cleanupTask = Bukkit.getScheduler()
+                    .runTaskTimer(plugin, this::expireDisplays, CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);
         }
     }
 
     private void expireDisplays() {
         long now = System.currentTimeMillis();
-        Iterator<Map.Entry<TextDisplay, ActiveDisplay>> iterator = activeDisplays.entrySet().iterator();
+        Iterator<Map.Entry<TextDisplay, ActiveDisplay>> iterator =
+                activeDisplays.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<TextDisplay, ActiveDisplay> entry = iterator.next();
             TextDisplay display = entry.getKey();

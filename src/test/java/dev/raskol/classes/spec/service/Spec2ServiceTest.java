@@ -54,8 +54,7 @@ final class Spec2ServiceTest {
                 "storage.setRanks(");
     }
 
-    private static void assertGuardBeforeMutation(
-            String source, String signature, String rejection, String mutation) {
+    private static void assertGuardBeforeMutation(String source, String signature, String rejection, String mutation) {
         String body = methodBody(source, signature);
         int guard = body.indexOf("if (!mutationAllowed(");
         int rejectionResult = body.indexOf(rejection);

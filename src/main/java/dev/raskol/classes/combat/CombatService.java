@@ -636,8 +636,7 @@ public final class CombatService implements Listener {
             }
         } finally {
             // DamageAttribution исключает вложенные CombatService.damage-вызовы.
-            actualFormulaDamage =
-                    attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
+            actualFormulaDamage = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
         }
         if (actualFormulaDamage > 0.0) {
             damageIndicators.show(target, source, actualFormulaDamage, school, false);

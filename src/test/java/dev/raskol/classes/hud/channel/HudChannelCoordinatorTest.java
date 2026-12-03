@@ -296,8 +296,7 @@ class HudChannelCoordinatorTest {
     void unchangedPersistentActionBarIsRefreshedDuringLongIdle() {
         Harness harness = new Harness();
         UUID playerId = UUID.randomUUID();
-        List<WidgetFrame> frames =
-                List.of(frame("resource", "ACTION_BAR", 10, "unchanged", OptionalLong.empty()));
+        List<WidgetFrame> frames = List.of(frame("resource", "ACTION_BAR", 10, "unchanged", OptionalLong.empty()));
         harness.coordinator.upsertPersistentFrame(playerId, frames.get(0));
         assertEquals(1, harness.output.actionBarWrites);
 

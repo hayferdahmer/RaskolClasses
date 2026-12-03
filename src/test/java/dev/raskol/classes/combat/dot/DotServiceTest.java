@@ -52,10 +52,12 @@ class DotServiceTest {
         assertEquals(1, calls.get(), "один рассчитанный тик должен передаваться ровно один раз");
         assertSame(target, actualTarget.get());
         assertSame(owner, actualOwner.get());
-        assertEquals(4.0, actualDamage.get(), 1.0e-12,
+        assertEquals(
+                4.0,
+                actualDamage.get(),
+                1.0e-12,
                 "carrier damage = formula damage × cap factor × tick seconds × entity scale");
-        assertEquals(School.FIRE, actualSchool.get(),
-                "школа исходного DoT должна дойти до CombatService без подмены");
+        assertEquals(School.FIRE, actualSchool.get(), "школа исходного DoT должна дойти до CombatService без подмены");
     }
 
     @Test
@@ -63,16 +65,16 @@ class DotServiceTest {
         LivingEntity target = proxy(LivingEntity.class);
         Player owner = proxy(Player.class);
         AtomicInteger calls = new AtomicInteger();
-        DotTickDamage.AttributedDamage applier =
-                (ignoredTarget, ignoredOwner, ignoredDamage, ignoredSchool) -> {
-                    calls.incrementAndGet();
-                    return 1.0;
-                };
+        DotTickDamage.AttributedDamage applier = (ignoredTarget, ignoredOwner, ignoredDamage, ignoredSchool) -> {
+            calls.incrementAndGet();
+            return 1.0;
+        };
 
         assertFalse(DotTickDamage.dispatch(target, owner, 0.0, 1.0, 1.0, 1.0, School.FIRE, applier));
         assertFalse(DotTickDamage.dispatch(target, owner, Double.NaN, 1.0, 1.0, 1.0, School.FIRE, applier));
         assertFalse(DotTickDamage.dispatch(target, owner, 5.0, 1.0, 1.0, 0.0, School.FIRE, applier));
-        assertFalse(DotTickDamage.dispatch(target, owner, 5.0, 1.0, 1.0, Double.POSITIVE_INFINITY, School.FIRE, applier));
+        assertFalse(
+                DotTickDamage.dispatch(target, owner, 5.0, 1.0, 1.0, Double.POSITIVE_INFINITY, School.FIRE, applier));
         assertFalse(DotTickDamage.dispatch(target, owner, 5.0, 1.0, 1.0, 1.0, null, applier));
         assertEquals(0, calls.get(), "невалидный тик не должен вызывать CombatService");
     }
@@ -109,9 +111,7 @@ class DotServiceTest {
 
     private static <T> T proxy(Class<T> type) {
         return type.cast(Proxy.newProxyInstance(
-                type.getClassLoader(),
-                new Class<?>[] {type},
-                (instance, method, args) -> {
+                type.getClassLoader(), new Class<?>[] {type}, (instance, method, args) -> {
                     if (method.getName().equals("toString")) {
                         return type.getSimpleName() + " test proxy";
                     }

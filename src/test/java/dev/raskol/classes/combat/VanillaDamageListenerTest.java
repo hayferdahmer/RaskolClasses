@@ -19,7 +19,8 @@ final class VanillaDamageListenerTest {
 
     @Test
     void damageIndicatorSchoolUsesCastSchoolThenCauseMapping() {
-        assertEquals(School.FROST, VanillaDamageListener.indicatorSchool(DamageType.MAGIC, School.FROST, School.ARCANE));
+        assertEquals(
+                School.FROST, VanillaDamageListener.indicatorSchool(DamageType.MAGIC, School.FROST, School.ARCANE));
         assertEquals(School.PHYSICAL, VanillaDamageListener.indicatorSchool(DamageType.PHYSICAL, null, School.FIRE));
         assertEquals(School.TRUE, VanillaDamageListener.indicatorSchool(DamageType.TRUE, null, School.FIRE));
         assertEquals(School.FIRE, VanillaDamageListener.indicatorSchool(DamageType.MAGIC, null, School.FIRE));

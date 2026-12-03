@@ -56,7 +56,6 @@ public final class DotService implements Listener {
 
     private static final long TICK_MILLIS = 1000L;
 
-
     private final RaskolClasses plugin;
     private final CombatService combat;
     private final NamespacedKey dotKey;
