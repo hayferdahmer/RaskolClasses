@@ -61,6 +61,8 @@ public final class RaskolPlaceholder extends PlaceholderExpansion {
         return switch (normalized) {
             case "class",
                     "level",
+                    "xp",
+                    "xp_to_next",
                     "hp",
                     "hp_max",
                     "resource",
