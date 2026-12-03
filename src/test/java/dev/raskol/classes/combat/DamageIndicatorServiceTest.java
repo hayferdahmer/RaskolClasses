@@ -3,6 +3,8 @@
 package dev.raskol.classes.combat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -22,6 +24,17 @@ class DamageIndicatorServiceTest {
         assertEquals(NamedTextColor.YELLOW, DamageIndicatorService.colorFor(School.HOLY));
         assertEquals(NamedTextColor.LIGHT_PURPLE, DamageIndicatorService.colorFor(School.ARCANE));
         assertEquals(NamedTextColor.GOLD, DamageIndicatorService.colorFor(School.TRUE));
+    }
+
+    @Test
+    void cancelledSuppressedZeroAndNonFiniteDamageNeverProduceIndicators() {
+        assertFalse(DamageIndicatorService.isEligible(12.0, true, false));
+        assertFalse(DamageIndicatorService.isEligible(12.0, false, true));
+        assertFalse(DamageIndicatorService.isEligible(0.0, false, false));
+        assertFalse(DamageIndicatorService.isEligible(-1.0, false, false));
+        assertFalse(DamageIndicatorService.isEligible(Double.NaN, false, false));
+        assertFalse(DamageIndicatorService.isEligible(Double.POSITIVE_INFINITY, false, false));
+        assertTrue(DamageIndicatorService.isEligible(0.1, false, false));
     }
 
     @Test
