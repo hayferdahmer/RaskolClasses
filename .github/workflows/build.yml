@@ -351,10 +351,11 @@ jobs:
               break
             fi
             if grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_FAIL" server.log \
-              || grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_FAIL" server.log; then
+              || grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_FAIL" server.log \
+              || grep -Eq 'ERROR|SEVERE' server.log; then
               cat server.log
               cat bot.log
-              echo "::error::Paper burst cancellation runtime matrix failed."
+              echo "::error::Paper burst cancellation runtime matrix or server log validation failed."
               exit 1
             fi
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then
