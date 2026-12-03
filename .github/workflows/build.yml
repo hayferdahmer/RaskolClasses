@@ -483,21 +483,21 @@ jobs:
   # -----------------------------------------------------------
   # Manual OFFICIAL signing verification.
   #
-  # This job is intentionally limited to workflow_dispatch on main.
+  # Manual signing is allowed only on main or the explicitly named release branch.
   # The version is read from pom.xml. It creates a signed JAR artifact
   # for server validation, but NEVER creates a tag or publishes a Release.
   # -----------------------------------------------------------
   signing-verification:
     name: RIPS Official Signing Check
     needs: [build, code-quality, paper-runtime-qa]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.16.0')
     runs-on: ubuntu-24.04
     environment:
       name: rips-release
     permissions:
       contents: read
     steps:
-      - name: Checkout main source
+      - name: Checkout selected release source
         uses: actions/checkout@v5
 
       - name: Enforce RIPS release signing policy
@@ -590,7 +590,7 @@ jobs:
           VERSION: ${{ steps.release_metadata.outputs.version }}
         run: |
           echo "### RIPS OFFICIAL signing verification: PASS" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Branch: main" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Branch: ${GITHUB_REF_NAME}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Version: $VERSION" >> "$GITHUB_STEP_SUMMARY"
           echo "- Signed artifact uploaded separately; no GitHub Release was published." >> "$GITHUB_STEP_SUMMARY"
 
