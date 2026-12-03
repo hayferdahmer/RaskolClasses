@@ -61,9 +61,9 @@
 Для 1.16.0 сначала должны быть закрыты релизные ограничения из вводного раздела. Наличие успешного CI и ручного signing-verification не означает публикацию: только tag-triggered workflow создаёт официальный JAR и GitHub Release.
 
 1. Убедитесь, что mainline CI завершился на одном SHA; создайте отдельную `release/1.16.0` ветку от этого commit и снимите SNAPSHOT только в ней.
-2. При необходимости запустите ручной `signing-verification`, чтобы получить временный OFFICIAL JAR для production smoke test. Этот workflow сам по себе не создаёт тег и не публикует GitHub Release.
-3. Установите временный OFFICIAL JAR на тестовый/production сервер и проверьте стартовый `VERIFIED`, затем дождитесь runtime-перехода в `VERIFIED`.
-4. После подтверждения готовности создайте тег `vX.Y.Z` на проверенном commit. Tag-triggered workflow должен повторно собрать и подписать официальный JAR, выполнить release signing policy и опубликовать GitHub Release.
+2. После PASS всех PR checks откройте Actions → RASKOL Forge | Build & Release, выберите ветку `release/1.16.0` и вручную запустите `Run workflow`. Signing-verification на этой ветке собирает временный OFFICIAL JAR для smoke test; workflow сам по себе не создаёт тег и не публикует GitHub Release.
+3. Передайте временный OFFICIAL JAR владельцу сервера для отдельного smoke test на Paper 26.2 + Java 25: проверьте стартовый `VERIFIED`, затем дождитесь runtime-перехода в `VERIFIED`.
+4. Только после подтверждения готовности и отдельного разрешения создайте тег `vX.Y.Z` на проверенном commit. Tag-triggered workflow повторно соберёт и подпишет официальный JAR, выполнит release signing policy и опубликует GitHub Release.
 5. После завершения workflow проверьте опубликованный JAR, подпись и release assets. Не подменяйте опубликованный файл временным артефактом из ручного workflow.
 
 ### При RIPS-ошибке
