@@ -143,9 +143,8 @@ class CombatSuppressionScopeTest {
 
         try (CombatService.OutgoingProcScope ignored = CombatService.beginOutgoingProcScope()) {
             try (CombatService.OutgoingModifierScope modifiers = CombatService.beginOutgoingModifierScope()) {
-                assertTrue(CombatService.deferOutgoingProcEffect(
-                        () -> committed.set(true),
-                        () -> rolledBack.set(true)));
+                assertTrue(
+                        CombatService.deferOutgoingProcEffect(() -> committed.set(true), () -> rolledBack.set(true)));
             }
             CombatService.markOutgoingProcEligibleForCurrentScope();
         }
@@ -185,9 +184,7 @@ class CombatSuppressionScopeTest {
             }
             try (CombatService.OutgoingProcScope inner = CombatService.beginOutgoingProcScope()) {
                 try (CombatService.OutgoingModifierScope modifiers = CombatService.beginOutgoingModifierScope()) {
-                    assertTrue(CombatService.deferOutgoingProcEffect(
-                            () -> innerCommitted.set(true),
-                            () -> {}));
+                    assertTrue(CombatService.deferOutgoingProcEffect(() -> innerCommitted.set(true), () -> {}));
                 }
                 CombatService.markOutgoingProcEligibleForCurrentScope();
             }
