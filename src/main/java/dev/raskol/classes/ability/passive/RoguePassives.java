@@ -40,8 +40,11 @@ public final class RoguePassives extends BaseClassPassive {
             double bonus =
                     cfgD("sadism", "bonus", 3.0) + plugin.getSpec2Service().procBonus(attacker.getUniqueId(), "sadism");
             int cd = cfgI("sadism", "cooldown-seconds", 2);
-            if (procCdOk(attacker.getUniqueId(), "sadism", cd)) {
-                plugin.getFx().procByKey(attacker, "🗡 В спину!", "sadism");
+            if (procCdOkAfterApplied(
+                    attacker.getUniqueId(),
+                    "sadism",
+                    cd,
+                    () -> plugin.getFx().procByKey(attacker, "🗡 В спину!", "sadism"))) {
                 return damage + bonus;
             }
         }
