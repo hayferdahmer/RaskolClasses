@@ -538,25 +538,20 @@ public final class TalentsTab implements BookTabView {
                         "Сброс дерева взведён: ПКМ по кристаллу ещё раз в течение 30 с.", NamedTextColor.YELLOW));
             } else {
                 RESET_ARM.remove(uuid);
-                if (main == null) {
-                    player.sendMessage(
-                            Component.text("Основная спека не выбрана — сбрасывать нечего.", NamedTextColor.GRAY));
-                } else {
-                    boolean free = player.hasPermission("raskolclasses.admin");
-                    Spec2Service.ResetResult result = svc.resetTree(player, currentSpec, free);
-                    player.sendMessage(Component.text(
-                            switch (result) {
-                                case OK -> "Дерево сброшено: очки возвращены в общий пул.";
-                                case NO_MAIN -> "Основная спека не выбрана.";
-                                case WRONG_SPECIALIZATION -> "Это дерево не принадлежит текущему классу.";
-                                case TREE_NOT_FOUND -> "Дерево не найдено.";
-                                case NO_RANKS -> "В дереве нет рангов.";
-                                case POOR -> "Не хватает монет на сброс.";
-                                case NO_ECONOMY -> "Экономика недоступна.";
-                                case RATE_LIMITED -> "Слишком часто.";
-                            },
-                            result == Spec2Service.ResetResult.OK ? NamedTextColor.GREEN : NamedTextColor.RED));
-                }
+                boolean free = player.hasPermission("raskolclasses.admin");
+                Spec2Service.ResetResult result = svc.resetTree(player, currentSpec, free);
+                player.sendMessage(Component.text(
+                        switch (result) {
+                            case OK -> "Дерево сброшено: очки возвращены в общий пул.";
+                            case NO_MAIN -> "Основная спека не выбрана.";
+                            case WRONG_SPECIALIZATION -> "Это дерево не принадлежит текущему классу.";
+                            case TREE_NOT_FOUND -> "Дерево не найдено.";
+                            case NO_RANKS -> "В дереве нет рангов.";
+                            case POOR -> "Не хватает монет на сброс.";
+                            case NO_ECONOMY -> "Экономика недоступна.";
+                            case RATE_LIMITED -> "Слишком часто.";
+                        },
+                        result == Spec2Service.ResetResult.OK ? NamedTextColor.GREEN : NamedTextColor.RED));
             }
             ctx.refresh();
             return;
