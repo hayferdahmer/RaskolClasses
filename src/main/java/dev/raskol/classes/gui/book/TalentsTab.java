@@ -38,7 +38,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
  * 1.14.1 (Волна 1): добавлен переключатель спек (main + 2 secondary), ROW_LINE_SLOTS
  *   расширен до 9 слотов для покрытия всех узлов ряда.
  * 1.14.4 (Волна 4, П7): респец узла через ПКМ (взвод 30 с → подтверждение).
- * 1.14.7 (Спринт 2, P1-3): purgeOfflineSessions() чистит VIEW_ROW/VIEW_SPEC/
+ * 1.14.7 (Спринт 2, P1-3): purgeOfflineSessions() чистит сессионные данные рядов/узлов.
  *   NODE_RESET_ARM/RESET_ARM для оффлайн-игроков на каждом render.
  * 1.14.7 (Спринт 2, P0-6B): узлы из spec2.disabled-nodes рендерятся серыми с lore
  *   «в разработке», клик возвращает NODE_DISABLED без траты очков.
@@ -513,7 +513,8 @@ public final class TalentsTab implements BookTabView {
                     case DISABLED -> "Деревья путей отключены.";
                     case RATE_LIMITED -> "Слишком часто.";
                     case NO_MAIN -> "Основная спека не выбрана.";
-                    case WRONG_SPECIALIZATION -> "Можно прокачивать только выбранную основную специализацию.";\n                    case WRONG_CLASS_TREE, TREE_NOT_FOUND -> "Дерево не найдено.";
+                    case WRONG_SPECIALIZATION -> "Можно прокачивать только выбранную основную специализацию.";
+                    case WRONG_CLASS_TREE, TREE_NOT_FOUND -> "Дерево не найдено.";
                     case NODE_NOT_FOUND -> "Узел не найден.";
                     // 1.14.7 (P0-6B): узел в стоп-листе — очки не потрачены
                     case NODE_DISABLED -> "«" + node.name() + "» в разработке: очки не потрачены.";
