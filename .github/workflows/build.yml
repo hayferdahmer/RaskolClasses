@@ -112,7 +112,7 @@ jobs:
           done
 
       - name: Verify release candidate artifact version
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release/1.16.0'
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release/1.16.0' || (github.event_name == 'pull_request' && github.head_ref == 'release/1.16.0')
         shell: bash
         run: |
           set -euo pipefail
