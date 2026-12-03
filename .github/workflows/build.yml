@@ -126,7 +126,7 @@ jobs:
           root = ET.parse("pom.xml").getroot()
           namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
           version = root.findtext("m:version", namespaces=namespace)
-          if version is None or not re.fullmatch(r"\\d+\\.\\d+\\.\\d+", version):
+          if version is None or not re.fullmatch(r"\d+\.\d+\.\d+", version):
               raise SystemExit("Release branch pom.xml must declare a stable SemVer version")
           print(version)
           PY
