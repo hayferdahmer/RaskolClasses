@@ -1,0 +1,114 @@
+# Временный workflow: одноразовое применение штатного Spotless к разрешённым файлам PR #111.
+# Удалить после выполнения. Не запускает Forge, публикацию или подписание.
+name: RASKOL Temporary | Spotless Apply (PR 111)
+
+on:
+  push:
+    branches:
+      - fix/1.16.0-release-candidate-live-defects
+
+permissions:
+  contents: write
+
+concurrency:
+  group: raskol-temporary-spotless-pr111
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/fix/1.16.0-release-candidate-live-defects' && !startsWith(github.event.head_commit.message, 'style: apply Spotless')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v5
+        with:
+          ref: fix/1.16.0-release-candidate-live-defects
+          persist-credentials: true
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Apply the repository's configured Spotless formatter
+        shell: bash
+        run: |
+          set -euo pipefail
+          mvn -B spotless:apply
+
+      - name: Keep only the ten explicitly authorized Java files
+        shell: bash
+        run: |
+          set -euo pipefail
+          allowed=(
+            "src/main/java/dev/raskol/classes/gui/PlusGui.java"
+            "src/main/java/dev/raskol/classes/combat/dot/DotService.java"
+            "src/main/java/dev/raskol/classes/combat/CombatService.java"
+            "src/main/java/dev/raskol/classes/combat/DamageIndicatorService.java"
+            "src/test/java/dev/raskol/classes/combat/CombatServiceTest.java"
+            "src/test/java/dev/raskol/classes/combat/dot/DotServiceTest.java"
+            "src/test/java/dev/raskol/classes/combat/dot/DotTickDamageTest.java"
+            "src/test/java/dev/raskol/classes/combat/VanillaDamageListenerTest.java"
+            "src/test/java/dev/raskol/classes/spec/service/Spec2ServiceTest.java"
+            "src/test/java/dev/raskol/classes/hud/channel/HudChannelCoordinatorTest.java"
+          )
+
+          while IFS= read -r changed; do
+            [ -n "$changed" ] || continue
+            keep=false
+            for target in "${allowed[@]}"; do
+              if [ "$changed" = "$target" ]; then keep=true; break; fi
+            done
+            if [ "$keep" = false ]; then
+              git restore --source=HEAD --worktree -- "$changed"
+            fi
+          done < <(git diff --name-only)
+
+          git diff --check
+          mapfile -t remaining < <(git diff --name-only)
+          for changed in "${remaining[@]}"; do
+            keep=false
+            for target in "${allowed[@]}"; do
+              if [ "$changed" = "$target" ]; then keep=true; break; fi
+            done
+            if [ "$keep" = false ]; then
+              echo "::error::Unexpected changed file after formatter: $changed"
+              exit 1
+            fi
+          done
+          if [ "${#remaining[@]}" -eq 0 ]; then
+            echo "::error::Spotless produced no changes; expected files must be investigated."
+            exit 1
+          fi
+          printf 'Files retained for review:\n%s\n' "${remaining[@]}"
+
+      - name: Verify Spotless check after formatting
+        run: mvn -B spotless:check
+
+      - name: Commit only the authorized formatter changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- \
+            src/main/java/dev/raskol/classes/gui/PlusGui.java \
+            src/main/java/dev/raskol/classes/combat/dot/DotService.java \
+            src/main/java/dev/raskol/classes/combat/CombatService.java \
+            src/main/java/dev/raskol/classes/combat/DamageIndicatorService.java \
+            src/test/java/dev/raskol/classes/combat/CombatServiceTest.java \
+            src/test/java/dev/raskol/classes/combat/dot/DotServiceTest.java \
+            src/test/java/dev/raskol/classes/combat/dot/DotTickDamageTest.java \
+            src/test/java/dev/raskol/classes/combat/VanillaDamageListenerTest.java \
+            src/test/java/dev/raskol/classes/spec/service/Spec2ServiceTest.java \
+            src/test/java/dev/raskol/classes/hud/channel/HudChannelCoordinatorTest.java
+          git diff --cached --check
+          if git diff --cached --quiet; then
+            echo "::error::No formatter changes to commit."
+            exit 1
+          fi
+          git commit -m "style: apply Spotless to approved PR 111 files"
+          git push origin HEAD:fix/1.16.0-release-candidate-live-defects
