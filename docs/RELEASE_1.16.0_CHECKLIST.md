@@ -70,7 +70,8 @@ PR [#111](https://github.com/hayferdahmer/RaskolClasses/pull/111) направл
 - [ ] Spec2: все mutation entry points проверяют текущий класс и выбранную main specialization; GUI и прямые service вызовы покрыты регрессиями.
 - [ ] HUD: idle keepalive, transient notification restore, mode transition, reload и quit/disable lifecycle проверены.
 - [ ] Forge Build & Test + Quality Gate, Arena, Sentinel, Archivist и Paper 26.2 Watchtower — PASS на одном SHA PR #111.
-- [ ] Подготовлен новый подписанный verification candidate после прохождения CI.
-- [ ] Владелец сервера провёл повторный smoke test нового кандидата на Paper 26.2 + Java 25.
+- [ ] После PASS CI и отдельного разрешения владельца PR #111 интегрирован в `release/1.16.0`.
+- [ ] На обновлённой `release/1.16.0` вручную запущен Forge `workflow_dispatch`; RIPS Official Signing Check сформировал новый подписанный verification candidate. На feature branch PR #111 этот job намеренно пропускается политикой подписи.
+- [ ] Владелец сервера провёл повторный smoke test нового подписанного кандидата на Paper 26.2 + Java 25.
 
 До закрытия этих пунктов PR #110 не переводить в Ready, PR #111 не переводить в Ready и не сливать. Тег, GitHub Release и production JAR не создавать.
