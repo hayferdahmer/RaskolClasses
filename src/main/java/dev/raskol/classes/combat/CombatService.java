@@ -449,25 +449,45 @@ public final class CombatService implements Listener {
         return Double.isFinite(ratio) && ratio >= 0.0 ? ratio : 1.0;
     }
 
+    static OutgoingModifierScope beginOutgoingModifierScope() {
+        int previousDepth = OUTGOING_MODIFIER_DEPTH.get();
+        OUTGOING_MODIFIER_DEPTH.set(previousDepth + 1);
+        return new OutgoingModifierScope(previousDepth);
+    }
+
+    static final class OutgoingModifierScope implements AutoCloseable {
+        private final int previousDepth;
+        private boolean closed;
+
+        private OutgoingModifierScope(int previousDepth) {
+            this.previousDepth = previousDepth;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            if (previousDepth == 0) {
+                OUTGOING_MODIFIER_DEPTH.remove();
+            } else {
+                OUTGOING_MODIFIER_DEPTH.set(previousDepth);
+            }
+        }
+    }
+
     private double applyOutgoingDamageModifiersBeforeCaps(Player attacker, LivingEntity target, double damage) {
         if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
             return damage;
         }
-        int previousDepth = OUTGOING_MODIFIER_DEPTH.get();
-        OUTGOING_MODIFIER_DEPTH.set(previousDepth + 1);
-        try {
+        try (OutgoingModifierScope ignored = beginOutgoingModifierScope()) {
             if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
                 double bonus = ConfigReads.finiteDouble(
                         plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
                 damage *= 1.0 + bonus;
             }
             return plugin.getPassives().modifyOutgoingDamageBeforeCaps(attacker, target, damage);
-        } finally {
-            if (previousDepth == 0) {
-                OUTGOING_MODIFIER_DEPTH.remove();
-            } else {
-                OUTGOING_MODIFIER_DEPTH.set(previousDepth);
-            }
         }
     }
 
