@@ -81,6 +81,11 @@ class ReleaseWorkflowGatePolicyTest(unittest.TestCase):
             "if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.16.0')",
             workflow,
         )
+        self.assertIn(
+            "if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release/1.16.0'",
+            workflow,
+        )
+        self.assertIn('plugin.yml still contains SNAPSHOT metadata', workflow)
         self.assertIn('ET.parse("pom.xml")', workflow)
         self.assertIn('f"plugin.version={expected_version}"', workflow)
         self.assertRegex(
