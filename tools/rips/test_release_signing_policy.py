@@ -82,7 +82,7 @@ class ReleaseWorkflowGatePolicyTest(unittest.TestCase):
             workflow,
         )
         self.assertIn(
-            "if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release/1.16.0'",
+            "if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release/1.16.0' || (github.event_name == 'pull_request' && github.head_ref == 'release/1.16.0')",
             workflow,
         )
         self.assertIn('plugin.yml still contains SNAPSHOT metadata', workflow)
