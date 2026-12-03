@@ -68,3 +68,27 @@ RIPS signing-verification сформировал подписанный OFFICIAL
 ## Правило обновления
 
 После каждого значимого изменения фиксировать точный HEAD SHA, PR state, run ID и conclusion каждого CI-контура. Не смешивать доказательства разных SHA; не объявлять DEVELOPMENT artifact официальным.
+
+## PR #111 — исправления live smoke test (Draft)
+
+**База:** `release/1.16.0`. **Main не менялся.** PR #111 остаётся Draft; CI на текущем HEAD ещё не запускался.
+
+### Уже внесено в ветку
+
+- Damage Indicators: Path A и Path B используют общий eligibility gate; внутренние suppressed carrier events не дублируются.
+- DoT ранее не отображался, потому что его Paper carrier event подавлялся. Добавлен отдельный атрибутированный путь `CombatService.applyDotDamage`, который публикует только фактически снятый defensive pool с учётом absorption и вложенного урона.
+- Pet hit остаётся обычным Paper damage event и проходит Path A; owner attribution не подменяется.
+- Отражение и самостоятельные proc/повторные удары получают отдельные индикаторы только как отдельные реально применённые hit.
+- Damage Indicator lifecycle ограничен budget: 256 глобально / 6 на цель, одна общая cleanup-задача каждые 5 тиков, без отдельной отложенной задачи на каждый hit.
+- Spec2 mutation policy теперь сверяет дерево не только с сохранённой основной специализацией, но и с текущим классом; проверяются покупка, build, сброс дерева и сброс узла.
+- Найдена причина пропажи ActionBar в простое: одинаковый persistent payload не переотправлялся, и клиентский ActionBar истекал. Добавлен keepalive раз в 1000 мс.
+
+### Тесты и оставшиеся доказательства
+
+- Добавлены тесты для idle ActionBar keepalive и восстановления после transient notification.
+- Добавлены тесты eligibility gate и ограниченного budget (per-target eviction, global burst cap, removal, invalid limits).
+- Существующие тесты `DamageAttribution` покрывают nested scopes и absorption; полный integration/runtime путь DoT ещё требует CI и Paper QA.
+- Forge, Quality Gate, Arena, Sentinel, Archivist и Paper 26.2 Watchtower ещё не подтверждены на одном SHA PR #111.
+- Нагрузка реального сервера и повторный live smoke test не выполнены; это отдельный обязательный gate.
+
+**Статус:** реализация продолжается; не считать три live-дефекта закрытыми до PASS CI и повторного серверного smoke test. Не менять main, не переводить PR #110/#111 в Ready, не выполнять merge/tag/release/publication.
