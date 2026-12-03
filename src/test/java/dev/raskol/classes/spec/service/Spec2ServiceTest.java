@@ -7,15 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import dev.raskol.classes.spec.model.Spec2ClassState;
+import dev.raskol.classes.classsystem.PlayerClass;
 
 final class Spec2ServiceTest {
 
     @Test
-    void mutationPolicyAcceptsOnlyThePersistedMainSpecialization() {
-        assertTrue(Spec2ClassState.isSelectedMainSpec("frost", "frost"));
-        assertFalse(Spec2ClassState.isSelectedMainSpec("frost", "arcane"));
-        assertFalse(Spec2ClassState.isSelectedMainSpec(null, "frost"));
-        assertFalse(Spec2ClassState.isSelectedMainSpec("frost", null));
+    void allMutationEntryPointsShareCurrentClassAndMainSpecPolicy() {
+        assertTrue(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", "frost"));
+        assertFalse(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", "arcane"));
+        assertFalse(Spec2Service.mutationAllowed(PlayerClass.WARRIOR, "frost", "frost"));
+        assertFalse(Spec2Service.mutationAllowed(null, "frost", "frost"));
+        assertFalse(Spec2Service.mutationAllowed(PlayerClass.MAGE, null, "frost"));
+        assertFalse(Spec2Service.mutationAllowed(PlayerClass.MAGE, "frost", null));
     }
 }
