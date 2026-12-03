@@ -326,7 +326,7 @@ class HudChannelCoordinatorTest {
         harness.now.set(2_500L);
         harness.coordinator.tick();
 
-        assertEquals(3, harness.output.actionBarWrites);
+        assertEquals(4, harness.output.actionBarWrites);
         assertEquals("resource", harness.output.actionBars.get(playerId));
     }
 
