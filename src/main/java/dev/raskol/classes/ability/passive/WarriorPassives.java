@@ -36,8 +36,12 @@ public final class WarriorPassives extends BaseClassPassive {
         double chance = cfgD("execute_passive", "chance", 0.20)
                 + plugin.getSpec2Service().procBonus(attacker.getUniqueId(), "execute_passive");
         int cd = cfgI("execute_passive", "cooldown-seconds", 6);
-        if (roll(chance) && procCdOk(attacker.getUniqueId(), "execute_passive", cd)) {
-            plugin.getFx().procByKey(attacker, "⚡ Казнь ×3!", "execute_passive");
+        if (roll(chance)
+                && procCdOkAfterApplied(
+                        attacker.getUniqueId(),
+                        "execute_passive",
+                        cd,
+                        () -> plugin.getFx().procByKey(attacker, "⚡ Казнь ×3!", "execute_passive"))) {
             return damage * cfgD("execute_passive", "multiplier", 3.0);
         }
         return damage;

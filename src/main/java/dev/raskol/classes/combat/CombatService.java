@@ -3,19 +3,23 @@
 package dev.raskol.classes.combat;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
 import org.bukkit.damage.DamageSource;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 
 import dev.raskol.classes.RaskolClasses;
@@ -67,9 +71,13 @@ public final class CombatService implements Listener {
 
     private static final ThreadLocal<Integer> SUPPRESS_DEPTH = ThreadLocal.withInitial(() -> 0);
     private static final ThreadLocal<Boolean> LEGACY_SUPPRESS = ThreadLocal.withInitial(() -> Boolean.FALSE);
-    private static final ThreadLocal<Boolean> REFLECT_SUPPRESS = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    private static final ThreadLocal<Integer> REFLECT_SUPPRESS_DEPTH = ThreadLocal.withInitial(() -> 0);
     /** Контекст одного синхронного Path B damage-вызова с уже применёнными модификаторами. */
     private static final ThreadLocal<Deque<OutgoingDamageFrame>> PREAPPLIED_OUTGOING_DAMAGE = new ThreadLocal<>();
+    /** Отложенные побочные эффекты исходящих пассивок до прохождения HIGH Paper listener. */
+    private static final ThreadLocal<Deque<OutgoingProcFrame>> OUTGOING_PROC_SCOPES = new ThreadLocal<>();
+
+    private static final ThreadLocal<Integer> OUTGOING_MODIFIER_DEPTH = ThreadLocal.withInitial(() -> 0);
     /** 1.12.3: школа текущего каста (set перед вызовом кастера, clear после). */
     private static final ThreadLocal<School> CURRENT_CAST_SCHOOL = new ThreadLocal<>();
 
@@ -154,15 +162,20 @@ public final class CombatService implements Listener {
     }
 
     public static boolean reflectSuppressed() {
-        return Boolean.TRUE.equals(REFLECT_SUPPRESS.get());
+        return REFLECT_SUPPRESS_DEPTH.get() > 0;
     }
 
     public static void beginReflect() {
-        REFLECT_SUPPRESS.set(Boolean.TRUE);
+        REFLECT_SUPPRESS_DEPTH.set(REFLECT_SUPPRESS_DEPTH.get() + 1);
     }
 
     public static void endReflect() {
-        REFLECT_SUPPRESS.set(Boolean.FALSE);
+        int depth = REFLECT_SUPPRESS_DEPTH.get();
+        if (depth <= 1) {
+            REFLECT_SUPPRESS_DEPTH.remove();
+        } else {
+            REFLECT_SUPPRESS_DEPTH.set(depth - 1);
+        }
     }
 
     /** Проверяет, что текущий Paper event уже получил исходящие модификаторы в Path B. */
@@ -210,6 +223,95 @@ public final class CombatService implements Listener {
     }
 
     /** Starts the next carrier event inside the same logical Path B hit. */
+    /**
+     * Регистрирует побочный эффект модификатора. В Path B он выполняется только если
+     * хотя бы один carrier event дошёл до HIGH (ignoreCancelled); в Path A — сразу.
+     */
+    public static boolean deferOutgoingProcEffect(Runnable commit, Runnable rollback) {
+        if (commit == null || rollback == null) {
+            throw new IllegalArgumentException("Outgoing proc callbacks are required");
+        }
+        Deque<OutgoingProcFrame> frames = OUTGOING_PROC_SCOPES.get();
+        if (OUTGOING_MODIFIER_DEPTH.get() <= 0 || frames == null || frames.isEmpty()) {
+            return false;
+        }
+        frames.peek().effects.add(new DeferredOutgoingProc(commit, rollback));
+        return true;
+    }
+
+    /** Вызывается из HIGH listener только для неотменённых carrier events. */
+    public static void markOutgoingProcEligible(EntityDamageByEntityEvent event) {
+        if (isOutgoingDamagePreapplied(event)) {
+            markOutgoingProcEligibleForCurrentScope();
+        }
+    }
+
+    static void markOutgoingProcEligibleForCurrentScope() {
+        Deque<OutgoingProcFrame> frames = OUTGOING_PROC_SCOPES.get();
+        if (frames != null && !frames.isEmpty()) {
+            frames.peek().eligible = true;
+        }
+    }
+
+    static OutgoingProcScope beginOutgoingProcScope() {
+        Deque<OutgoingProcFrame> frames = OUTGOING_PROC_SCOPES.get();
+        if (frames == null) {
+            frames = new ArrayDeque<>();
+            OUTGOING_PROC_SCOPES.set(frames);
+        }
+        OutgoingProcFrame frame = new OutgoingProcFrame();
+        frames.push(frame);
+        return new OutgoingProcScope(frame, frames);
+    }
+
+    private static final class OutgoingProcFrame {
+        private final List<DeferredOutgoingProc> effects = new ArrayList<>();
+        private boolean eligible;
+    }
+
+    private record DeferredOutgoingProc(Runnable commit, Runnable rollback) {}
+
+    static final class OutgoingProcScope implements AutoCloseable {
+        private final OutgoingProcFrame frame;
+        private final Deque<OutgoingProcFrame> frames;
+        private boolean closed;
+
+        private OutgoingProcScope(OutgoingProcFrame frame, Deque<OutgoingProcFrame> frames) {
+            this.frame = frame;
+            this.frames = frames;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            if (frames.peek() != frame) {
+                throw new IllegalStateException("Outgoing proc scopes must close in LIFO order");
+            }
+            closed = true;
+            frames.pop();
+            if (frames.isEmpty()) {
+                OUTGOING_PROC_SCOPES.remove();
+            }
+            RuntimeException failure = null;
+            for (DeferredOutgoingProc effect : frame.effects) {
+                try {
+                    (frame.eligible ? effect.commit() : effect.rollback()).run();
+                } catch (RuntimeException exception) {
+                    if (failure == null) {
+                        failure = exception;
+                    } else {
+                        failure.addSuppressed(exception);
+                    }
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
+        }
+    }
+
     private static void resetOutgoingDamageEventClaim(Entity target, Entity source) {
         Deque<OutgoingDamageFrame> frames = PREAPPLIED_OUTGOING_DAMAGE.get();
         if (frames == null) {
@@ -350,16 +452,49 @@ public final class CombatService implements Listener {
         return Double.isFinite(ratio) && ratio >= 0.0 ? ratio : 1.0;
     }
 
-    private double applyOutgoingDamageModifiersBeforeCaps(Player attacker, LivingEntity target, double damage) {
+    static OutgoingModifierScope beginOutgoingModifierScope() {
+        int previousDepth = OUTGOING_MODIFIER_DEPTH.get();
+        OUTGOING_MODIFIER_DEPTH.set(previousDepth + 1);
+        return new OutgoingModifierScope(previousDepth);
+    }
+
+    static final class OutgoingModifierScope implements AutoCloseable {
+        private final int previousDepth;
+        private boolean closed;
+
+        private OutgoingModifierScope(int previousDepth) {
+            this.previousDepth = previousDepth;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            if (previousDepth == 0) {
+                OUTGOING_MODIFIER_DEPTH.remove();
+            } else {
+                OUTGOING_MODIFIER_DEPTH.set(previousDepth);
+            }
+        }
+    }
+
+    private double applyOutgoingDamageModifiersBeforeCaps(
+            Player attacker, Entity source, LivingEntity target, double damage) {
         if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
             return damage;
         }
-        if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
-            double bonus =
-                    ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
-            damage *= 1.0 + bonus;
+        try (OutgoingModifierScope ignored = beginOutgoingModifierScope()) {
+            damage = plugin.getEffects()
+                    .modifyOutgoingDamageBeforeCaps(attacker.getUniqueId(), source instanceof AbstractArrow, damage);
+            if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
+                double bonus =
+                        ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
+                damage *= 1.0 + bonus;
+            }
+            return plugin.getPassives().modifyOutgoingDamageBeforeCaps(attacker, target, damage);
         }
-        return plugin.getPassives().modifyOutgoingDamageBeforeCaps(attacker, target, damage);
     }
 
     public void purgeBurstLog() {
@@ -445,6 +580,28 @@ public final class CombatService implements Listener {
 
     public double dealDamage(LivingEntity target, Entity source, DamageProfile profile) {
         return dealDamage(target, source, profile, false, false);
+    }
+
+    /** Наносит урон и возвращает фактически применённый урон в формульных единицах цели. */
+    public double dealDamageFormula(LivingEntity target, Entity source, DamageProfile profile) {
+        return toFormulaDamage(target, dealDamage(target, source, profile));
+    }
+
+    /** Вариант формульного контракта для способностей, обходящих single-hit/burst cap. */
+    public double dealDamageFormula(LivingEntity target, Entity source, DamageProfile profile, boolean allowOverCap) {
+        return toFormulaDamage(target, dealDamage(target, source, profile, allowOverCap));
+    }
+
+    private double toFormulaDamage(LivingEntity target, double carrierDamage) {
+        if (target instanceof Player player) {
+            double scale = caps.scaleOf(player);
+            return carrierToFormulaDamage(carrierDamage, scale);
+        }
+        return carrierDamage;
+    }
+
+    static double carrierToFormulaDamage(double carrierDamage, double scale) {
+        return scale > 0.0 && Double.isFinite(scale) ? carrierDamage / scale : carrierDamage;
     }
 
     public double dealDamage(LivingEntity target, Entity source, DamageProfile profile, boolean allowOverCap) {
@@ -659,177 +816,191 @@ public final class CombatService implements Listener {
             magicTruePart *= (1.0 + amp);
         }
 
-        // Path B: evaluate FIGHTER/class passives once per logical hit, not once per
-        // physical/magic carrier channel. Preserve the channel ratio after modifying total.
-        Player outgoingAttacker = BaseClassPassive.resolvePlayer(source);
-        if (outgoingAttacker != null) {
-            double originalTotal = physPart + magicTruePart;
-            if (Double.isFinite(originalTotal) && originalTotal > 0.0) {
-                double modifiedTotal = applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, target, originalTotal);
-                double ratio = outgoingModifierRatio(originalTotal, modifiedTotal);
-                physPart *= ratio;
-                magicTruePart *= ratio;
+        try (OutgoingProcScope outgoingProcScope = beginOutgoingProcScope()) {
+            // Path B: evaluate FIGHTER/class passives once per logical hit, not once per
+            // physical/magic carrier channel. Preserve the channel ratio after modifying total.
+            Player outgoingAttacker = BaseClassPassive.resolvePlayer(source);
+            if (outgoingAttacker != null) {
+                double originalTotal = physPart + magicTruePart;
+                if (Double.isFinite(originalTotal) && originalTotal > 0.0) {
+                    double modifiedTotal =
+                            applyOutgoingDamageModifiersBeforeCaps(outgoingAttacker, source, target, originalTotal);
+                    double ratio = outgoingModifierRatio(originalTotal, modifiedTotal);
+                    physPart *= ratio;
+                    magicTruePart *= ratio;
+                }
             }
-        }
 
-        double taken = physPart + magicTruePart;
-        Player burstTarget = null;
-        BurstReservationLedger.Token burstToken = null;
-        if (!allowOverCap && target instanceof Player tp2) {
-            burstTarget = tp2;
-            double pct = cfgD("combat.max-single-hit-pct", 35.0);
-            if (pct > 0.0 && taken > 0.0) {
-                double limit = caps.formulaMaxOf(tp2) * pct / 100.0;
-                if (taken > limit) {
-                    double f = limit / taken;
+            double taken = physPart + magicTruePart;
+            Player burstTarget = null;
+            BurstReservationLedger.Token burstToken = null;
+            if (!allowOverCap && target instanceof Player tp2) {
+                burstTarget = tp2;
+                double pct = cfgD("combat.max-single-hit-pct", 35.0);
+                if (pct > 0.0 && taken > 0.0) {
+                    double limit = caps.formulaMaxOf(tp2) * pct / 100.0;
+                    if (taken > limit) {
+                        double f = limit / taken;
+                        physPart *= f;
+                        magicTruePart *= f;
+                        taken = limit;
+                    }
+                }
+                BurstReservationLedger.Allocation burst = caps.reserveBurstCap(tp2, taken, caps.formulaMaxOf(tp2));
+                burstToken = burst.token();
+                double burstAllowed = burst.allowed();
+                if (burstAllowed < taken && taken > 0.0) {
+                    double f = burstAllowed / taken;
                     physPart *= f;
                     magicTruePart *= f;
-                    taken = limit;
+                    taken = burstAllowed;
                 }
             }
-            BurstReservationLedger.Allocation burst = caps.reserveBurstCap(tp2, taken, caps.formulaMaxOf(tp2));
-            burstToken = burst.token();
-            double burstAllowed = burst.allowed();
-            if (burstAllowed < taken && taken > 0.0) {
-                double f = burstAllowed / taken;
-                physPart *= f;
-                magicTruePart *= f;
-                taken = burstAllowed;
-            }
-        }
-        debugLog(target, source, safe, taken, castSchool);
-        double scale = caps.scaleOf(target);
-        double applyPhys = physPart * scale;
-        double applyMagic = magicTruePart * scale;
+            debugLog(target, source, safe, taken, castSchool);
+            double scale = caps.scaleOf(target);
+            double applyPhys = physPart * scale;
+            double applyMagic = magicTruePart * scale;
 
-        double actualPhys = 0.0;
-        double actualMagic = 0.0;
-        try (AbilitySourceContext.Scope ignored =
-                AbilitySourceContext.open(source instanceof Player s2 ? s2.getUniqueId() : null)) {
-            try {
-                // One pre-applied scope spans both Paper carrier events so passive proc
-                // callbacks can recognize them as one logical Path B hit.
-                try (OutgoingDamageScope preappliedScope = beginOutgoingDamagePreapplication(target, source)) {
-                    if (applyPhys > 0.0) {
-                        DamageAttribution.Scope attribution =
-                                DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
-                        try {
-                            target.setNoDamageTicks(0);
-                            beginSuppress();
+            double actualPhys = 0.0;
+            double actualMagic = 0.0;
+            try (AbilitySourceContext.Scope ignored =
+                    AbilitySourceContext.open(source instanceof Player s2 ? s2.getUniqueId() : null)) {
+                try {
+                    // One pre-applied scope spans both Paper carrier events so passive proc
+                    // callbacks can recognize them as one logical Path B hit.
+                    try (OutgoingDamageScope preappliedScope = beginOutgoingDamagePreapplication(target, source)) {
+                        if (applyPhys > 0.0) {
+                            DamageAttribution.Scope attribution =
+                                    DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
                             try {
-                                if (source != null) {
-                                    target.damage(applyPhys, source);
-                                } else {
-                                    target.damage(applyPhys);
-                                }
-                            } finally {
-                                endSuppress();
-                            }
-                        } finally {
-                            actualPhys = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
-                        }
-                    }
-                    if (applyMagic > 0.0) {
-                        resetOutgoingDamageEventClaim(target, source);
-                        DamageAttribution.Scope attribution =
-                                DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
-                        try {
-                            target.setNoDamageTicks(0);
-                            beginSuppress();
-                            try {
-                                org.bukkit.damage.DamageType magic = magicType();
-                                if (magic != null) {
-                                    DamageSource.Builder builder = DamageSource.builder(magic);
+                                target.setNoDamageTicks(0);
+                                beginSuppress();
+                                try {
                                     if (source != null) {
-                                        builder =
-                                                builder.withDirectEntity(source).withCausingEntity(source);
+                                        target.damage(applyPhys, source);
+                                    } else {
+                                        target.damage(applyPhys);
                                     }
-                                    target.damage(applyMagic, builder.build());
-                                } else {
-                                    target.damage(applyMagic);
+                                } finally {
+                                    endSuppress();
                                 }
                             } finally {
-                                endSuppress();
+                                actualPhys =
+                                        attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
                             }
-                        } finally {
-                            actualMagic = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
+                        }
+                        if (applyMagic > 0.0) {
+                            resetOutgoingDamageEventClaim(target, source);
+                            DamageAttribution.Scope attribution =
+                                    DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
+                            try {
+                                target.setNoDamageTicks(0);
+                                beginSuppress();
+                                try {
+                                    org.bukkit.damage.DamageType magic = magicType();
+                                    if (magic != null) {
+                                        DamageSource.Builder builder = DamageSource.builder(magic);
+                                        if (source != null) {
+                                            builder = builder.withDirectEntity(source)
+                                                    .withCausingEntity(source);
+                                        }
+                                        target.damage(applyMagic, builder.build());
+                                    } else {
+                                        target.damage(applyMagic);
+                                    }
+                                } finally {
+                                    endSuppress();
+                                }
+                            } finally {
+                                actualMagic =
+                                        attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
+                            }
+                        }
+                    }
+                } finally {
+                    if (burstToken != null) {
+                        BurstReservationLedger.Settlement settlement =
+                                caps.settleBurst(burstTarget, burstToken, actualPhys + actualMagic);
+                        if (settlement.overage() > 1.0e-9) {
+                            plugin.getLogger()
+                                    .warning(String.format(
+                                            Locale.ROOT,
+                                            "[BurstReservation] Path B фактический урон превысил резерв: player=%s reserved=%.6f final=%.6f overage=%.6f",
+                                            burstTarget.getUniqueId(),
+                                            settlement.previousAmount(),
+                                            settlement.finalAmount(),
+                                            settlement.overage()));
                         }
                     }
                 }
-            } finally {
-                if (burstToken != null) {
-                    BurstReservationLedger.Settlement settlement =
-                            caps.settleBurst(burstTarget, burstToken, actualPhys + actualMagic);
-                    if (settlement.overage() > 1.0e-9) {
-                        plugin.getLogger()
-                                .warning(String.format(
-                                        Locale.ROOT,
-                                        "[BurstReservation] Path B фактический урон превысил резерв: player=%s reserved=%.6f final=%.6f overage=%.6f",
-                                        burstTarget.getUniqueId(),
-                                        settlement.previousAmount(),
-                                        settlement.finalAmount(),
-                                        settlement.overage()));
-                    }
+                double appliedFormulaDamage = actualPhys + actualMagic;
+                if (appliedFormulaDamage > 0.0 && !fromProc && source instanceof Player abilitySource) {
+                    plugin.getPassives().onAbilityDamageApplied(abilitySource, appliedFormulaDamage);
                 }
             }
-        }
-        double actualTaken = (actualPhys + actualMagic) * scale;
-        if (actualTaken <= 0.0) {
-            return 0.0;
-        }
-
-        plugin.getCC().breakOnDamage(target, actualTaken, caps.formulaMaxOf(target));
-        procs.onDefenderDamaged(target, actualTaken);
-
-        if (actualMagic > 0.0 && source instanceof Player srcP) {
-            procs.onDefenderDamagedByMagic(target, srcP, actualMagic * scale);
-        }
-
-        if (!fromProc && source instanceof Player srcP) {
-            if (actualPhys > 0.0) {
-                procs.onMeleeHitLand(srcP, target);
+            double actualFormulaTaken = actualPhys + actualMagic;
+            double actualTaken = actualFormulaTaken * scale;
+            if (actualFormulaTaken <= 0.0 || actualTaken <= 0.0) {
+                return 0.0;
             }
-            procs.rollCritProcs(srcP, target, physCrit || magicCrit, physCrit);
-            if (physCrit) {
-                procs.setUndodgeable(srcP);
-            }
-            procs.applyExpose(srcP, target);
-            if (physPart > 0.0) {
-                final double recurPhys = physPart * scale;
-                // 1.15.6 (Волна 7, аудит 2.6-39): второй удар double_strike = повтор
-                // ПЕРВОГО (уже смягчённого) физ-удара, поданный как true-урон:
-                // резисты/множители/криты не применяются повторно.
-                procs.rollDoubleStrike(
-                        srcP, target, () -> dealDamage(target, srcP, DamageProfile.trueDmg(recurPhys), true, true));
-            }
-        }
 
-        // откат чернокнижника 6.66% (глушится для рефлект-урона)
-        if (source instanceof Player attacker
-                && actualTaken > 0.0
-                && !reflectSuppressed()
-                && plugin.getClassProvider().getClassOf(attacker) == PlayerClass.WARLOCK) {
-            RaskolConfig cfg = plugin.getRaskolConfig();
-            double recoil = actualTaken * cfg.warlockRecoilPercent() / 100.0;
-            double maxRecoil = caps.formulaMaxOf(attacker) * cfg.warlockRecoilCapPct() / 100.0;
-            recoil = Math.min(recoil, maxRecoil);
-            double scaleA = caps.scaleOf(attacker);
-            double carrierNow = attacker.getHealth();
-            double minHp = cfg.warlockRecoilMinHp();
-            // 1.15.6 (Волна 7, аудит 2.6-5): отдача ТОЛЬКО уменьшает.
-            // Раньше setHealth(max(minHp, now - recoil)) ЛЕЧИЛА при HP < minHp
-            // и не имела верхнего зажима. Теперь: пропуск мёртвых, пропуск при
-            // HP ≤ minHp, верхний зажим = текущее HP и carrierMax, нижний = minHp.
-            if (!attacker.isDead() && carrierNow > minHp && recoil > 0.0) {
-                double newCarrier = carrierNow - recoil * scaleA;
-                newCarrier = Math.max(minHp, newCarrier);
-                newCarrier = Math.min(newCarrier, carrierNow);
-                newCarrier = Math.min(newCarrier, caps.carrierMaxOf(attacker));
-                attacker.setHealth(newCarrier);
+            if (target instanceof Player victim && source instanceof LivingEntity) {
+                plugin.getPassives().onAbilityDamageTaken(victim, source, actualFormulaTaken);
             }
-        }
 
-        return actualTaken;
+            plugin.getCC().breakOnDamage(target, actualFormulaTaken, caps.formulaMaxOf(target));
+            procs.onDefenderDamaged(target, actualFormulaTaken);
+
+            if (actualMagic > 0.0 && source instanceof Player srcP) {
+                procs.onDefenderDamagedByMagic(target, srcP, actualMagic);
+            }
+
+            if (!fromProc && source instanceof Player srcP) {
+                if (actualPhys > 0.0) {
+                    procs.onMeleeHitLand(srcP, target);
+                }
+                procs.rollCritProcs(srcP, target, physCrit || magicCrit, physCrit);
+                if (physCrit) {
+                    procs.setUndodgeable(srcP);
+                }
+                procs.applyExpose(srcP, target);
+                if (physPart > 0.0) {
+                    final double recurPhys = actualPhys;
+                    // 1.15.6 (Волна 7, аудит 2.6-39): второй удар double_strike = повтор
+                    // ПЕРВОГО (уже смягчённого) физ-удара, поданный как true-урон:
+                    // резисты/множители/криты не применяются повторно.
+                    procs.rollDoubleStrike(
+                            srcP, target, () -> dealDamage(target, srcP, DamageProfile.trueDmg(recurPhys), true, true));
+                }
+            }
+
+            // откат чернокнижника 6.66% (глушится для рефлект-урона)
+            if (source instanceof Player attacker
+                    && actualTaken > 0.0
+                    && !reflectSuppressed()
+                    && plugin.getClassProvider().getClassOf(attacker) == PlayerClass.WARLOCK) {
+                RaskolConfig cfg = plugin.getRaskolConfig();
+                double recoil = actualFormulaTaken * cfg.warlockRecoilPercent() / 100.0;
+                double maxRecoil = caps.formulaMaxOf(attacker) * cfg.warlockRecoilCapPct() / 100.0;
+                recoil = Math.min(recoil, maxRecoil);
+                double scaleA = caps.scaleOf(attacker);
+                double carrierNow = attacker.getHealth();
+                double minHp = cfg.warlockRecoilMinHp();
+                // 1.15.6 (Волна 7, аудит 2.6-5): отдача ТОЛЬКО уменьшает.
+                // Раньше setHealth(max(minHp, now - recoil)) ЛЕЧИЛА при HP < minHp
+                // и не имела верхнего зажима. Теперь: пропуск мёртвых, пропуск при
+                // HP ≤ minHp, верхний зажим = текущее HP и carrierMax, нижний = minHp.
+                if (!attacker.isDead() && carrierNow > minHp && recoil > 0.0) {
+                    double newCarrier = carrierNow - recoil * scaleA;
+                    newCarrier = Math.max(minHp, newCarrier);
+                    newCarrier = Math.min(newCarrier, carrierNow);
+                    newCarrier = Math.min(newCarrier, caps.carrierMaxOf(attacker));
+                    attacker.setHealth(newCarrier);
+                }
+            }
+
+            return actualTaken;
+        }
     }
 
     /**

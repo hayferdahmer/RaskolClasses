@@ -309,7 +309,6 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
         blackMassEvents++;
         if (target.getUniqueId().equals(CombatService.abilitySourceMark())) {
             blackMassAttributedEvents++;
-            blackMassExpectedHeal += event.getDamage() * blackMassLifestealFraction;
         }
     }
 
@@ -590,6 +589,34 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
         }
     }
 
+    private void prepareClassCache(Player player, PlayerClass playerClass) throws ReflectiveOperationException {
+        Field cacheField = raskolPlugin.getClassProvider().getClass().getDeclaredField("cache");
+        cacheField.setAccessible(true);
+        Object cache = cacheField.get(raskolPlugin.getClassProvider());
+        Field entriesField = cache.getClass().getDeclaredField("entries");
+        entriesField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<UUID, Object> entries = (Map<UUID, Object>) entriesField.get(cache);
+
+        if (!classCachePrepared) {
+            classCacheEntries = entries;
+            previousClassCacheEntry = entries.get(player.getUniqueId());
+            classCachePrepared = true;
+        } else if (classCacheEntries != entries) {
+            throw new IllegalStateException("Test class cache changed during runtime QA");
+        }
+
+        Class<?> entryType = Class.forName("dev.raskol.classes.classsystem.ClassCache$Entry");
+        Constructor<?> constructor = entryType.getDeclaredConstructor(PlayerClass.class, long.class);
+        constructor.setAccessible(true);
+        Object classEntry = constructor.newInstance(playerClass, System.currentTimeMillis() + 60_000L);
+        entries.put(player.getUniqueId(), classEntry);
+
+        if (raskolPlugin.getClassProvider().getClassOf(player) != playerClass) {
+            throw new IllegalStateException("Test class cache did not resolve the player as " + playerClass);
+        }
+    }
+
     private void runScenario(Scenario scenario, int index) {
         if (failed) {
             cleanup();
@@ -841,6 +868,13 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             cleanup();
             return;
         }
+        try {
+            // Каждый Path A сценарий должен начинаться с пустого burst ledger.
+            clearReservations(pathATargetId);
+        } catch (ReflectiveOperationException exception) {
+            failPathA("Could not isolate Path A scenario ledger: " + exception);
+            return;
+        }
 
         pathAScenario = scenario;
         outerEvent = null;
@@ -1004,12 +1038,26 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             target.setGameMode(GameMode.SURVIVAL);
             target.setHealth(Math.max(1.0, target.getMaxHealth() - 5.0));
             blackMassHealthBefore = target.getHealth();
+            double targetPoolBefore = blackMassTarget.getHealth() + blackMassTarget.getAbsorptionAmount();
             blackMassNestedTriggered = false;
             blackMassEvents = 0;
             blackMassAttributedEvents = 0;
             blackMassExpectedHeal = 0.0;
+            blackMassCustomHealEvents = 0;
+            blackMassCustomHealAmount = 0.0;
+            blackMassHealCounting = true;
 
-            double reported = combat.dealDamage(blackMassTarget, target, new DamageProfile(2.0, 0.0, 0.0));
+            double reported;
+            try {
+                reported = combat.dealDamage(blackMassTarget, target, new DamageProfile(2.0, 0.0, 0.0));
+            } finally {
+                blackMassHealCounting = false;
+            }
+            double targetPoolAfter = blackMassTarget.getHealth() + blackMassTarget.getAbsorptionAmount();
+            double actualDamage = targetPoolBefore - targetPoolAfter;
+            double expectedFormulaHeal = actualDamage * blackMassLifestealFraction;
+            double expectedCarrierHeal = expectedFormulaHeal * raskolPlugin.getHpBarService().scale(target);
+            blackMassExpectedHeal = expectedFormulaHeal;
             double actualHeal = target.getHealth() - blackMassHealthBefore;
 
             requireBlackMass(blackMassNestedTriggered, "nested damage callback was not triggered");
@@ -1018,13 +1066,19 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             requireBlackMass(blackMassAttributedEvents == 2,
                     "both nested and outer events must retain the Warlock source UUID; attributed="
                             + blackMassAttributedEvents);
-            requireBlackMass(blackMassExpectedHeal > 0.001,
-                    "expected lifesteal calculated from MONITOR event damage was not positive");
+            requireBlackMass(expectedFormulaHeal > 0.001,
+                    "expected lifesteal calculated from actual defensive-pool delta was not positive");
+            requireBlackMass(blackMassCustomHealEvents == 2,
+                    "nested and outer Path B invocations must each emit one CustomHealEvent; events="
+                            + blackMassCustomHealEvents);
+            requireBlackMass(closeBlackMassHeal(blackMassCustomHealAmount, expectedFormulaHeal),
+                    "CustomHealEvent formula amount does not match applied formula damage: actual="
+                            + blackMassCustomHealAmount + " expected=" + expectedFormulaHeal);
             requireBlackMass(actualHeal > 0.001,
                     "WarlockPassives did not heal the player; actualHeal=" + actualHeal);
-            requireBlackMass(closeBlackMassHeal(actualHeal, blackMassExpectedHeal),
-                    "actual lifesteal does not match the two event contributions: actual="
-                            + actualHeal + " expected=" + blackMassExpectedHeal);
+            requireBlackMass(closeBlackMassHeal(actualHeal, expectedCarrierHeal),
+                    "actual carrier heal does not match formula heal scaled for the Warlock: actual="
+                            + actualHeal + " expected=" + expectedCarrierHeal);
             requireBlackMass(reported > 0.001, "CombatService reported no applied damage");
 
             if (failed) {
@@ -1035,8 +1089,11 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             getLogger().info("[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_PASS"
                     + " events=" + blackMassEvents
                     + " attributedEvents=" + blackMassAttributedEvents
-                    + " expectedHeal=" + blackMassExpectedHeal
+                    + " expectedFormulaHeal=" + expectedFormulaHeal
+                    + " expectedCarrierHeal=" + expectedCarrierHeal
                     + " actualHeal=" + actualHeal
+                    + " customHealEvents=" + blackMassCustomHealEvents
+                    + " customHealAmount=" + blackMassCustomHealAmount
                     + " damageReported=" + reported);
             runBlackMassDirectNestedProbe();
             if (failed) {
@@ -1049,6 +1106,11 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 return;
             }
             runBlackMassMultiComponentProbe();
+            if (failed) {
+                cleanup();
+                return;
+            }
+            runBlackMassReflectMultiComponentProbe();
             if (failed) {
                 cleanup();
                 return;
@@ -1104,25 +1166,28 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
 
         double targetPoolAfter = blackMassTarget.getHealth() + blackMassTarget.getAbsorptionAmount();
         double actualDamage = targetPoolBefore - targetPoolAfter;
+        double expectedFormulaHeal = reported * blackMassLifestealFraction;
+        double expectedCarrierHeal = expectedFormulaHeal * raskolPlugin.getHpBarService().scale(target);
+        blackMassExpectedHeal = expectedFormulaHeal;
         double actualHeal = target.getHealth() - playerHealthBefore;
         if (!blackMassNestedTriggered) {
             failBlackMass("direct nested Entity.damage callback was not triggered");
             return;
         }
-        if (blackMassEvents != 2 || blackMassAttributedEvents != 2 || blackMassCustomHealEvents != 2) {
+        if (blackMassEvents != 2 || blackMassAttributedEvents != 2 || blackMassCustomHealEvents != 1) {
             failBlackMass("direct nested event attribution mismatch: damageEvents=" + blackMassEvents
                     + " attributedEvents=" + blackMassAttributedEvents
                     + " customHealEvents=" + blackMassCustomHealEvents);
             return;
         }
-        if (!closeReservation(reported, actualDamage)) {
-            failBlackMass("parent DamageAttribution did not report the full unscoped nested pool delta: reported="
-                    + reported + " actualDamage=" + actualDamage);
+        if (!closeBlackMassHeal(blackMassCustomHealAmount, expectedFormulaHeal)) {
+            failBlackMass("direct nested CustomHealEvent formula amount mismatch: actual="
+                    + blackMassCustomHealAmount + " expected=" + expectedFormulaHeal);
             return;
         }
-        if (!closeBlackMassHeal(actualHeal, blackMassExpectedHeal)) {
-            failBlackMass("direct nested event-time lifesteal mismatch: actual=" + actualHeal
-                    + " expected=" + blackMassExpectedHeal);
+        if (!closeBlackMassHeal(actualHeal, expectedCarrierHeal)) {
+            failBlackMass("direct nested carrier lifesteal mismatch: actual=" + actualHeal
+                    + " expected=" + expectedCarrierHeal);
             return;
         }
 
@@ -1185,18 +1250,16 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
 
         double ratio = activeEffectNestedAfter / activeEffectNestedBefore;
         String state = activeEffectStealthAtNestedLowest
-                ? "OUTGOING_HIGH_BEFORE_INCOMING_HIGH"
-                : "INCOMING_HIGH_BEFORE_OUTGOING_HIGH";
-        boolean ratioMatches = activeEffectStealthAtNestedLowest
-                ? Math.abs(ratio - 1.5) <= 0.05
-                : Math.abs(ratio - 1.0) <= 0.05;
+                ? "BLOOD_FURY_PROC_SKIPS_STEALTH_MODIFIER"
+                : "NO_STEALTH_AT_NESTED_LOW";
+        boolean ratioMatches = Math.abs(ratio - 1.0) <= 0.05;
         if (!ratioMatches) {
             failBlackMass("ActiveEffectManager same-instance order signal disagrees with nested LOW multiplier: state="
                     + state + " ratio=" + ratio);
             return;
         }
 
-        getLogger().warning("[RASKOL-COMBAT-QA] ACTIVE_EFFECT_SAME_INSTANCE_ORDER_CHARACTERIZED"
+        getLogger().info("[RASKOL-COMBAT-QA] ACTIVE_EFFECT_BLOOD_FURY_SUPPRESSION_PASS"
                 + " state=" + state
                 + " stealthAtNestedLowest=" + activeEffectStealthAtNestedLowest
                 + " nestedDamageBeforeLow=" + activeEffectNestedBefore
@@ -1388,9 +1451,12 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             return;
         }
 
-        String state = blackMassCustomHealEvents == 0
-                ? "NO_CUSTOM_HEAL_EVENT"
-                : actualHeal > 0.001 ? "HEAL_EVENT_ON_CANCELLED_HIT" : "HEAL_EVENT_NOT_APPLIED";
+        if (blackMassCustomHealEvents != 0 || Math.abs(actualHeal) > 0.05) {
+            failBlackMass("Cancelled Path B hit produced lifesteal: events=" + blackMassCustomHealEvents
+                    + " actualHeal=" + actualHeal);
+            return;
+        }
+        String state = "NO_LIFESTEAL_ON_CANCELLED_HIT";
         getLogger().warning("[RASKOL-COMBAT-QA] BLACK_MASS_CANCELLED_HIT_CHARACTERIZED"
                 + " state=" + state
                 + " damageEvents=" + blackMassEvents
@@ -1439,9 +1505,21 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             return;
         }
 
-        String state = blackMassCustomHealEvents > 1
-                ? "MULTIPLE_HEAL_EVENTS_PER_INVOCATION"
-                : blackMassCustomHealEvents == 1 ? "ONE_HEAL_EVENT_PER_INVOCATION" : "NO_CUSTOM_HEAL_EVENT";
+        double expectedFormulaHeal = reported * blackMassLifestealFraction;
+        double expectedCarrierHeal = expectedFormulaHeal * raskolPlugin.getHpBarService().scale(target);
+        blackMassExpectedHeal = expectedFormulaHeal;
+        if (blackMassCustomHealEvents != 1 || !closeBlackMassHeal(actualHeal, expectedCarrierHeal)
+                || !closeBlackMassHeal(blackMassCustomHealAmount, expectedFormulaHeal)) {
+            failBlackMass("Hybrid invocation lifesteal mismatch: events=" + blackMassCustomHealEvents
+                    + " actualDamage=" + actualDamage
+                    + " reported=" + reported
+                    + " actualHeal=" + actualHeal
+                    + " customHealAmount=" + blackMassCustomHealAmount
+                    + " expectedFormulaHeal=" + expectedFormulaHeal
+                    + " expectedCarrierHeal=" + expectedCarrierHeal);
+            return;
+        }
+        String state = "ONE_HEAL_EVENT_PER_INVOCATION";
         getLogger().warning("[RASKOL-COMBAT-QA] BLACK_MASS_MULTI_COMPONENT_CHARACTERIZED"
                 + " state=" + state
                 + " damageEvents=" + blackMassEvents
@@ -1454,11 +1532,63 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 + " healerNull=" + blackMassCustomHealHealerNull);
     }
 
-    private void prepareWarlockClassCache(Player player) throws ReflectiveOperationException {
-        prepareClassCache(player, PlayerClass.WARLOCK);
+    /** Проверяет, что Reflect Black Mass рассчитывается по суммарному фактически применённому гибридному урону. */
+    private void runBlackMassReflectMultiComponentProbe() {
+        LivingEntity reflectionProbe = null;
+        try {
+            raskolPlugin.getPassives().clear(targetId);
+            target.setAbsorptionAmount(0.0);
+            target.setHealth(target.getMaxHealth());
+            target.setNoDamageTicks(0);
+
+            Location origin = target.getLocation().clone();
+            blackMassTarget.teleport(origin.clone().add(3.0, 0.0, 0.0));
+            blackMassTarget.setHealth(blackMassTarget.getMaxHealth());
+            blackMassTarget.setNoDamageTicks(0);
+            reflectionProbe = (LivingEntity) origin.getWorld().spawnEntity(
+                    origin.clone().add(-3.0, 0.0, 0.0), EntityType.ZOMBIE);
+            if (reflectionProbe instanceof Mob mob) {
+                mob.setAI(false);
+                mob.setAware(false);
+            }
+            reflectionProbe.setRemoveWhenFarAway(false);
+
+            double victimPoolBefore = target.getHealth() + target.getAbsorptionAmount();
+            double reflectedPoolBefore = reflectionProbe.getHealth() + reflectionProbe.getAbsorptionAmount();
+            double scale = raskolPlugin.getHpBarService().scale(target);
+            double reflectFraction = raskolPlugin.getRaskolConfig()
+                    .passiveDouble(PlayerClass.WARLOCK, "black_mass", "reflect", 0.0666);
+            double reported = combat.dealDamage(target, blackMassTarget, DamageProfile.hybrid(2.0, 2.0));
+
+            double victimPoolAfter = target.getHealth() + target.getAbsorptionAmount();
+            double reflectedPoolAfter = reflectionProbe.getHealth() + reflectionProbe.getAbsorptionAmount();
+            double actualFormulaDamage = scale > 0.0 ? (victimPoolBefore - victimPoolAfter) / scale : 0.0;
+            double expectedReflect = actualFormulaDamage * reflectFraction;
+            double actualReflect = reflectedPoolBefore - reflectedPoolAfter;
+            if (reported <= 0.0 || actualFormulaDamage <= 0.0 || expectedReflect <= 0.0
+                    || Math.abs(actualReflect - expectedReflect) > 0.05) {
+                failBlackMass("Hybrid reflect must use both applied channels: reported=" + reported
+                        + " formulaDamage=" + actualFormulaDamage
+                        + " expectedReflect=" + expectedReflect
+                        + " actualReflect=" + actualReflect
+                        + " scale=" + scale);
+                return;
+            }
+            getLogger().info("[RASKOL-COMBAT-QA] BLACK_MASS_REFLECT_MULTI_COMPONENT_PASS"
+                    + " formulaDamage=" + actualFormulaDamage
+                    + " reflectFraction=" + reflectFraction
+                    + " expectedReflect=" + expectedReflect
+                    + " actualReflect=" + actualReflect);
+        } catch (RuntimeException exception) {
+            failBlackMass("Hybrid reflect runtime probe failed: " + exception);
+        } finally {
+            if (reflectionProbe != null && reflectionProbe.isValid()) {
+                reflectionProbe.remove();
+            }
+        }
     }
 
-    private void prepareClassCache(Player player, PlayerClass playerClass) throws ReflectiveOperationException {
+    private void prepareWarlockClassCache(Player player) throws ReflectiveOperationException {
         Field cacheField = raskolPlugin.getClassProvider().getClass().getDeclaredField("cache");
         cacheField.setAccessible(true);
         Object cache = cacheField.get(raskolPlugin.getClassProvider());
@@ -1466,23 +1596,18 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
         entriesField.setAccessible(true);
         @SuppressWarnings("unchecked")
         Map<UUID, Object> entries = (Map<UUID, Object>) entriesField.get(cache);
-
-        if (!classCachePrepared) {
-            classCacheEntries = entries;
-            previousClassCacheEntry = entries.get(player.getUniqueId());
-            classCachePrepared = true;
-        } else if (classCacheEntries != entries) {
-            throw new IllegalStateException("Test class cache changed during runtime QA");
-        }
+        classCacheEntries = entries;
+        previousClassCacheEntry = entries.get(player.getUniqueId());
 
         Class<?> entryType = Class.forName("dev.raskol.classes.classsystem.ClassCache$Entry");
         Constructor<?> constructor = entryType.getDeclaredConstructor(PlayerClass.class, long.class);
         constructor.setAccessible(true);
-        Object classEntry = constructor.newInstance(playerClass, System.currentTimeMillis() + 60_000L);
-        entries.put(player.getUniqueId(), classEntry);
+        Object warlockEntry = constructor.newInstance(PlayerClass.WARLOCK, System.currentTimeMillis() + 60_000L);
+        entries.put(player.getUniqueId(), warlockEntry);
+        classCachePrepared = true;
 
-        if (raskolPlugin.getClassProvider().getClassOf(player) != playerClass) {
-            throw new IllegalStateException("Test class cache did not resolve the player as " + playerClass);
+        if (raskolPlugin.getClassProvider().getClassOf(player) != PlayerClass.WARLOCK) {
+            throw new IllegalStateException("Test class cache did not resolve the player as WARLOCK");
         }
     }
 

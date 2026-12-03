@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -60,6 +61,32 @@ public final class PassiveListener implements Listener {
         passives.values().forEach(p -> p.clear(uuid));
     }
 
+    /** Диспетчеризация постфактум после измерения реально применённого Path B урона. */
+    public void onAbilityDamageApplied(Player attacker, double formulaDamage) {
+        if (!isValidAppliedDamage(attacker, formulaDamage)) {
+            return;
+        }
+        ClassPassive passive = passives.get(plugin.getClassProvider().getClassOf(attacker));
+        if (passive != null) {
+            passive.onAbilityDamageApplied(attacker, formulaDamage);
+        }
+    }
+
+    /** Диспетчеризация входящего Path B урона после измерения фактического пула цели. */
+    public void onAbilityDamageTaken(Player victim, Entity source, double formulaDamage) {
+        if (!isValidAppliedDamage(victim, formulaDamage) || !(source instanceof LivingEntity)) {
+            return;
+        }
+        ClassPassive passive = passives.get(plugin.getClassProvider().getClassOf(victim));
+        if (passive != null) {
+            passive.onAbilityDamageTaken(victim, source, formulaDamage);
+        }
+    }
+
+    static boolean isValidAppliedDamage(Player player, double formulaDamage) {
+        return player != null && Double.isFinite(formulaDamage) && formulaDamage > 0.0;
+    }
+
     /** Применяет классовый модификатор к одному компоненту урона до ограничителей. */
     public double modifyOutgoingDamageBeforeCaps(Player attacker, LivingEntity target, double damage) {
         if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
@@ -75,6 +102,7 @@ public final class PassiveListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamageByEntity(EntityDamageByEntityEvent event) {
+        CombatService.markOutgoingProcEligible(event);
         Player attacker = BaseClassPassive.resolvePlayer(event.getDamager());
         if (attacker != null && event.getEntity() instanceof LivingEntity target) {
             ClassPassive p = passives.get(plugin.getClassProvider().getClassOf(attacker));

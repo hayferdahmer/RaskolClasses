@@ -56,14 +56,48 @@ jobs:
           java-version: '25'
           cache: maven
 
+      - name: Set Maven version from release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag version: ${VERSION}"
+            exit 1
+          fi
+          python3 - "${VERSION}" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          version = sys.argv[1]
+          pom = Path("pom.xml")
+          content = pom.read_text(encoding="utf-8")
+          updated, count = re.subn(
+              r"(<artifactId>raskol-classes</artifactId>\s*<version>)[^<]+(</version>)",
+              lambda match: match.group(1) + version + match.group(2),
+              content,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not resolve the root RaskolClasses Maven version")
+          pom.write_text(updated, encoding="utf-8")
+          if f"<version>{version}</version>" not in updated:
+              raise SystemExit("Resolved Maven version does not match the release tag")
+          print(f"Release build version: {version}")
+          PY
+
       - name: Build and test (mvn verify)
         shell: bash
         run: |
           set -uo pipefail
           for attempt in 1 2 3; do
             echo "Maven build attempt ${attempt}/3"
+            set +e
             mvn -B verify 2>&1 | tee /tmp/maven-build.log
             status=${PIPESTATUS[0]}
+            set -e
             if [ "${status}" -eq 0 ]; then
               exit 0
             fi
@@ -76,6 +110,17 @@ jobs:
             fi
             sleep $((attempt * 20))
           done
+
+      - name: Verify tag artifact version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          JAR="target/raskol-classes-${VERSION}.jar"
+          test -f "${JAR}"
+          unzip -p "${JAR}" plugin.yml | grep -Fq "version: ${VERSION}"
+          echo "Verified release JAR and plugin.yml version: ${VERSION}"
 
       - name: Upload artifact
         if: success()
@@ -120,12 +165,14 @@ jobs:
           set -uo pipefail
           for attempt in 1 2 3; do
             echo "Maven quality gate attempt ${attempt}/3"
+            set +e
             mvn -Pdev -B -DskipTests verify 2>&1 | tee /tmp/maven-quality.log
             status=${PIPESTATUS[0]}
+            set -e
             if [ "${status}" -eq 0 ]; then
               exit 0
             fi
-            if ! grep -Eqi 'HTTP Status: 429|status 429|Too Many Requests' /tmp/maven-quality.log; then
+            if ! grep -Eqi '429|Too Many Requests' /tmp/maven-quality.log; then
               exit "${status}"
             fi
             if [ "${attempt}" -eq 3 ]; then
@@ -335,7 +382,7 @@ jobs:
           BOT_PID=$!
           trap 'kill -TERM "$SERVER_PID" "$BOT_PID" 2>/dev/null || true' EXIT
           MATRIX_READY=0
-          for attempt in $(seq 1 300); do
+          for attempt in $(seq 1 120); do
             if grep -Fq "[RASKOL-HP-QA] PLAN_B_HIGH_HP_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] PATH_B_SETTLEMENT_MATRIX_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_PASS" server.log \
@@ -343,17 +390,19 @@ jobs:
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_DIRECT_NESTED_CHARACTERIZED" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_CANCELLED_HIT_CHARACTERIZED" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_MULTI_COMPONENT_CHARACTERIZED" server.log \
-              && grep -Fq "[RASKOL-COMBAT-QA] ACTIVE_EFFECT_SAME_INSTANCE_ORDER_CHARACTERIZED" server.log \
+              && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_REFLECT_MULTI_COMPONENT_PASS" server.log \
+              && grep -Fq "[RASKOL-COMBAT-QA] ACTIVE_EFFECT_BLOOD_FURY_SUPPRESSION_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] DOT_SUPPRESSION_CHARACTERIZED" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] PATH_A_MONITOR_PREAPPLICATION_CHARACTERIZED" server.log; then
               MATRIX_READY=1
               break
             fi
             if grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_FAIL" server.log \
-              || grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_FAIL" server.log; then
+              || grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_FAIL" server.log \
+              || grep -Eq 'ERROR|SEVERE' server.log; then
               cat server.log
               cat bot.log
-              echo "::error::Paper burst cancellation runtime matrix failed."
+              echo "::error::Paper burst cancellation runtime matrix or server log validation failed."
               exit 1
             fi
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then
@@ -377,10 +426,10 @@ jobs:
             echo "::error::Path B did not report all seven scenario PASS records."
             exit 1
           fi
-          grep -E 'BURST_SCENARIO_PASS|PATH_B_SETTLEMENT_MATRIX_PASS|BURST_CANCELLATION_MATRIX_PASS|BLACK_MASS_NESTED_CONTEXT_PASS|BLACK_MASS_DIRECT_NESTED_CHARACTERIZED|BLACK_MASS_CANCELLED_HIT_CHARACTERIZED|BLACK_MASS_MULTI_COMPONENT_CHARACTERIZED|ACTIVE_EFFECT_SAME_INSTANCE_ORDER_CHARACTERIZED|DOT_SUPPRESSION_CHARACTERIZED|PATH_A_MONITOR_PREAPPLICATION_CHARACTERIZED' server.log
+          grep -E 'BURST_SCENARIO_PASS|PATH_B_SETTLEMENT_MATRIX_PASS|BURST_CANCELLATION_MATRIX_PASS|BLACK_MASS_NESTED_CONTEXT_PASS|BLACK_MASS_DIRECT_NESTED_CHARACTERIZED|BLACK_MASS_CANCELLED_HIT_CHARACTERIZED|BLACK_MASS_MULTI_COMPONENT_CHARACTERIZED|BLACK_MASS_REFLECT_MULTI_COMPONENT_PASS|ACTIVE_EFFECT_BLOOD_FURY_SUPPRESSION_PASS|DOT_SUPPRESSION_CHARACTERIZED|PATH_A_MONITOR_PREAPPLICATION_CHARACTERIZED' server.log
 
           PATH_A_READY=0
-          for attempt in $(seq 1 300); do
+          for attempt in $(seq 1 120); do
             if grep -Fq "[RASKOL-COMBAT-QA] PATH_A_SETTLEMENT_MATRIX_PASS" server.log; then
               PATH_A_READY=1
               break

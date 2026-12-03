@@ -138,10 +138,14 @@ public final class RogueAbilities extends AbstractKit {
         double mult = 1.0 + vendettaAmplifyOf(t.getUniqueId());
         if (mult != 1.0) {
             return plugin.getCombat()
-                    .dealDamage(
+                    .dealDamageFormula(
                             t, p, new DamageProfile(prof.physical() * mult, prof.magic() * mult, prof.trueDamage()));
         }
-        return plugin.getCombat().dealDamage(t, p, prof);
+        return plugin.getCombat().dealDamageFormula(t, p, prof);
+    }
+
+    static double envenomHealAmount(double formulaDamage) {
+        return Double.isFinite(formulaDamage) && formulaDamage > 0.0 ? formulaDamage * 0.20 : 0.0;
     }
 
     private boolean isBehind(LivingEntity target, Player attacker) {
@@ -343,7 +347,7 @@ public final class RogueAbilities extends AbstractKit {
         plugin.getCombat().dots().applyById(p, t, "poison");
         if (dealt > 0.0) {
             // 1.14.1 (Волна 1): атрибуция целителя для роли HEALER
-            plugin.getHpBarService().heal(p, dealt * 0.20, p);
+            plugin.getHpBarService().heal(p, envenomHealAmount(dealt), p);
         }
         impactFx(t, "envenom", "ENTITY_SPIDER_HURT", "COMPOSTER", 0.4f, 1.0f, 10);
         return true;

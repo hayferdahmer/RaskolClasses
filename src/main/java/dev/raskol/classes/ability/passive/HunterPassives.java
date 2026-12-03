@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.classsystem.PlayerClass;
+import dev.raskol.classes.combat.CombatService;
 
 /** 1.11.4 (P1): Охотник — «Хищник» (predator). */
 public final class HunterPassives extends BaseClassPassive {
@@ -27,7 +28,17 @@ public final class HunterPassives extends BaseClassPassive {
         }
         double threshold = cfgD("predator", "threshold", 0.80);
         if (hpFraction(attacker) >= threshold) {
-            plugin.getFx().procByKey(attacker, "🐺 Хищник!", "predator");
+            Runnable procEffect = () -> {
+                try {
+                    plugin.getFx().procByKey(attacker, "🐺 Хищник!", "predator");
+                } catch (RuntimeException exception) {
+                    plugin.getLogger()
+                            .warning("Не удалось выполнить эффект пассивки Хищник: " + exception.getMessage());
+                }
+            };
+            if (!CombatService.deferOutgoingProcEffect(procEffect, () -> {})) {
+                procEffect.run();
+            }
             return damage * cfgD("predator", "multiplier", 1.20);
         }
         return damage;
