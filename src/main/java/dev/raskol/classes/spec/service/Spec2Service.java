@@ -336,7 +336,7 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return PurchaseResult.WRONG_CLASS_TREE;
         }
-        if (!Spec2ClassState.isSelectedMainSpec(storage.getMain(uuid), treeId)) {
+        if (!Spec2ClassState.isSelectedMainSpec(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
             return PurchaseResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
@@ -389,7 +389,7 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return ResetResult.TREE_NOT_FOUND;
         }
-        if (!Spec2ClassState.isSelectedMainSpec(storage.getMain(uuid), treeId)) {
+        if (!Spec2ClassState.isSelectedMainSpec(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
             return ResetResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
@@ -445,7 +445,7 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return NodeResetResult.TREE_NOT_FOUND;
         }
-        if (!Spec2ClassState.isSelectedMainSpec(storage.getMain(uuid), treeId)) {
+        if (!Spec2ClassState.isSelectedMainSpec(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
             return NodeResetResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
@@ -578,7 +578,7 @@ public final class Spec2Service {
         if (!classTreeIds(uuid).contains(treeId)) {
             return new BuildApplyOutcome(BuildApplyResult.WRONG_CLASS_TREE, 0, 0, 0);
         }
-        if (!Spec2ClassState.isSelectedMainSpec(storage.getMain(uuid), treeId)) {
+        if (!Spec2ClassState.isSelectedMainSpec(plugin.getClassProvider().getClassOf(player), storage.getMain(uuid), treeId)) {
             return new BuildApplyOutcome(BuildApplyResult.WRONG_SPECIALIZATION, 0, 0, 0);
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
