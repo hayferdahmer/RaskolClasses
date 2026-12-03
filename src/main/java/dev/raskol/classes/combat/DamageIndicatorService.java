@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.combat;
 
-import java.util.Collections;
-import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
+import java.util.UUID;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Display;
 import org.bukkit.Location;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.scheduler.BukkitTask;
 
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.combat.school.School;
@@ -23,17 +25,24 @@ import net.kyori.adventure.text.format.TextDecoration;
 /**
  * Отображает подтверждённый итоговый урон над целью.
  *
- * <p>Path B вызывает сервис после измерения фактически применённого урона;
+ * <p>Path B публикует результат после измерения фактически применённого урона;
  * Path A — из MONITOR после завершения обработки Paper damage event.
- * Синтетические carrier events Path B отсекаются до вызова сервиса.
+ * Подавленные carrier events не публикуются повторно. DoT использует отдельный
+ * атрибутированный путь CombatService.applyDotDamage.</p>
+ *
+ * <p>Жизненный цикл ограничен общим и per-target лимитами. Очистка выполняется
+ * одной общей периодической задачей, а не отдельной scheduler-задачей на каждый hit.</p>
  */
 public final class DamageIndicatorService {
     private static final int DEFAULT_DURATION_TICKS = 24;
     private static final double DEFAULT_HEIGHT = 1.8;
+    private static final int DEFAULT_MAX_ACTIVE = 256;
+    private static final int DEFAULT_MAX_PER_TARGET = 6;
+    private static final long CLEANUP_PERIOD_TICKS = 5L;
 
     private final RaskolClasses plugin;
-    private final Set<TextDisplay> activeDisplays = Collections.newSetFromMap(new IdentityHashMap<>());
-    private int nextHeightSlot;
+    private final Map<TextDisplay, ActiveDisplay> activeDisplays = new LinkedHashMap<>();
+    private BukkitTask cleanupTask;
 
     public DamageIndicatorService(RaskolClasses plugin) {
         this.plugin = plugin;
@@ -43,8 +52,11 @@ public final class DamageIndicatorService {
         show(target, null, damage, school, critical);
     }
 
-    public void show(LivingEntity target, org.bukkit.entity.Entity source, double damage, School school, boolean critical) {
-        if (target == null || !Double.isFinite(damage) || damage <= 0.0
+    public void show(
+            LivingEntity target, org.bukkit.entity.Entity source, double damage, School school, boolean critical) {
+        if (target == null
+                || !Double.isFinite(damage)
+                || damage <= 0.0
                 || !plugin.getConfig().getBoolean("damage-indicators.enabled", true)) {
             return;
         }
@@ -58,9 +70,30 @@ public final class DamageIndicatorService {
 
         int duration = Math.max(5, Math.min(60,
                 plugin.getConfig().getInt("damage-indicators.duration-ticks", DEFAULT_DURATION_TICKS)));
+        int maxActive = Math.max(16, Math.min(1024,
+                plugin.getConfig().getInt("damage-indicators.max-active-displays", DEFAULT_MAX_ACTIVE)));
+        int maxPerTarget = Math.max(1, Math.min(16,
+                plugin.getConfig().getInt("damage-indicators.max-per-target", DEFAULT_MAX_PER_TARGET)));
+        UUID targetId = target.getUniqueId();
+        int targetCount = evictExpiredAndCountTarget(targetId);
+        while (targetCount >= maxPerTarget) {
+            if (!evictOldestForTarget(targetId)) {
+                break;
+            }
+            targetCount--;
+        }
+        while (activeDisplays.size() >= maxActive) {
+            if (!evictOldest()) {
+                break;
+            }
+        }
+        ensureCleanupTask();
+
         double configuredHeight = plugin.getConfig().getDouble("damage-indicators.height-offset", DEFAULT_HEIGHT);
-        double height = Double.isFinite(configuredHeight) ? Math.max(0.8, Math.min(3.5, configuredHeight)) : DEFAULT_HEIGHT;
-        double slotOffset = (nextHeightSlot++ % 4) * 0.22;
+        double height = Double.isFinite(configuredHeight)
+                ? Math.max(0.8, Math.min(3.5, configuredHeight))
+                : DEFAULT_HEIGHT;
+        double slotOffset = Math.min(targetCount, maxPerTarget - 1) * 0.18;
         Location location = target.getLocation().clone().add(0.0, height + slotOffset, 0.0);
         NamedTextColor color = colorFor(school);
         String amount = formatDamage(damage);
@@ -78,10 +111,10 @@ public final class DamageIndicatorService {
                 hologram.setInvulnerable(true);
                 hologram.setSilent(true);
             });
+            // Если конкретная сущность не допускает пассажира, display остаётся
+            // в точке удара и всё равно удаляется общим lifecycle owner.
             target.addPassenger(display);
-            TextDisplay tracked = display;
-            activeDisplays.add(tracked);
-            Bukkit.getScheduler().runTaskLater(plugin, () -> remove(tracked), duration);
+            activeDisplays.put(display, new ActiveDisplay(targetId, System.currentTimeMillis() + duration * 50L));
         } catch (RuntimeException failure) {
             if (display != null && display.isValid()) {
                 display.remove();
@@ -95,10 +128,73 @@ public final class DamageIndicatorService {
             Bukkit.getScheduler().runTask(plugin, this::clear);
             return;
         }
-        for (TextDisplay display : Set.copyOf(activeDisplays)) {
+        for (TextDisplay display : activeDisplays.keySet().toArray(TextDisplay[]::new)) {
             remove(display);
         }
         activeDisplays.clear();
+        if (cleanupTask != null) {
+            cleanupTask.cancel();
+            cleanupTask = null;
+        }
+    }
+
+    int activeDisplayCount() {
+        return activeDisplays.size();
+    }
+
+    private void ensureCleanupTask() {
+        if (cleanupTask == null || cleanupTask.isCancelled()) {
+            cleanupTask = Bukkit.getScheduler().runTaskTimer(plugin, this::expireDisplays,
+                    CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);
+        }
+    }
+
+    private void expireDisplays() {
+        long now = System.currentTimeMillis();
+        Iterator<Map.Entry<TextDisplay, ActiveDisplay>> iterator = activeDisplays.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<TextDisplay, ActiveDisplay> entry = iterator.next();
+            TextDisplay display = entry.getKey();
+            if (entry.getValue().expiresAtMillis() <= now || !display.isValid()) {
+                iterator.remove();
+                if (display.isValid()) {
+                    display.remove();
+                }
+            }
+        }
+        if (activeDisplays.isEmpty() && cleanupTask != null) {
+            cleanupTask.cancel();
+            cleanupTask = null;
+        }
+    }
+
+    private int evictExpiredAndCountTarget(UUID targetId) {
+        expireDisplays();
+        int count = 0;
+        for (ActiveDisplay active : activeDisplays.values()) {
+            if (active.targetId().equals(targetId)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private boolean evictOldestForTarget(UUID targetId) {
+        for (Map.Entry<TextDisplay, ActiveDisplay> entry : activeDisplays.entrySet()) {
+            if (entry.getValue().targetId().equals(targetId)) {
+                remove(entry.getKey());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean evictOldest() {
+        if (activeDisplays.isEmpty()) {
+            return false;
+        }
+        remove(activeDisplays.keySet().iterator().next());
+        return true;
     }
 
     private void remove(TextDisplay display) {
@@ -127,4 +223,6 @@ public final class DamageIndicatorService {
     static String formatDamage(double damage) {
         return String.format(Locale.ROOT, "%.1f", damage);
     }
+
+    private record ActiveDisplay(UUID targetId, long expiresAtMillis) {}
 }
