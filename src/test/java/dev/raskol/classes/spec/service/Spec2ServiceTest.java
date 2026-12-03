@@ -36,7 +36,7 @@ final class Spec2ServiceTest {
                 source,
                 "public PurchaseResult purchase(",
                 "return PurchaseResult.WRONG_SPECIALIZATION;",
-                "storage.setRanks(");
+                "ranks.merge(");
         assertGuardBeforeMutation(
                 source,
                 "public ResetResult resetTree(",
@@ -46,7 +46,7 @@ final class Spec2ServiceTest {
                 source,
                 "public NodeResetResult resetNode(",
                 "return NodeResetResult.WRONG_SPECIALIZATION;",
-                "storage.setRanks(");
+                "ranks.remove(");
         assertGuardBeforeMutation(
                 source,
                 "public BuildApplyOutcome applyBuild(",
