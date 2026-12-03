@@ -28,7 +28,7 @@
 
 Damage Indicators требуют проверки lethal-hit lifecycle: Path B уже вызывает presentation после атрибуции, но прежняя привязка TextDisplay к жизненному циклу цели не гарантирует отображение после убийства моба. Новый путь использует сохранённую точку попадания и независимый TextDisplay.
 
-Работа ведётся в отдельной ветке `fix/1.16.0-live-smoke-regressions`, созданной от release HEAD `988ec408203336cece7a67bbb1b886942c5820f0`. Код и документация собраны в одной review-ветке; точный SHA фиксируется в PR и последующих CI runs. CI на новой ветке ещё не запускался; новый verification JAR не создавался.
+Работа ведётся в [Draft PR #112](https://github.com/hayferdahmer/RaskolClasses/pull/112), ветка `fix/1.16.0-live-smoke-regressions`, созданная от release HEAD `988ec408203336cece7a67bbb1b886942c5820f0`. Кодовый коммит до этого документационного обновления — `dcccf65926b3223731e9ba829c63926985a8c9e9`; CI на PR ещё не запускался, новый verification JAR не создавался.
 
 ## Результаты аудита и реализации
 
@@ -146,7 +146,7 @@ Damage Indicators требуют проверки lethal-hit lifecycle: Path B �
 ## Текущий контроль после smoke test
 
 - База исправлений: `release/1.16.0` HEAD `988ec408203336cece7a67bbb1b886942c5820f0`.
-- Feature branch: `fix/1.16.0-live-smoke-regressions`.
+- Feature PR: [#112](https://github.com/hayferdahmer/RaskolClasses/pull/112), Draft; branch `fix/1.16.0-live-smoke-regressions`.
 - Новые unit/storage и Paper Watchtower проверки добавлены; результат CI на feature branch ожидается.
 - PR #110 остаётся Draft. `main`, тег `v1.16.0`, GitHub Release и production publication не затрагиваются.
 - Новый verification artifact не создавался. Запуск Forge, который автоматически создаёт verification artifact, требует отдельного согласования.
