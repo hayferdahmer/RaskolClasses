@@ -604,6 +604,7 @@ public final class CombatService implements Listener {
 
         DamageAttribution.Scope attribution =
                 DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
+        double actualFormulaDamage = 0.0;
         try {
             target.setNoDamageTicks(0);
             beginSuppress();
@@ -635,13 +636,13 @@ public final class CombatService implements Listener {
             }
         } finally {
             // DamageAttribution исключает вложенные CombatService.damage-вызовы.
-            double actualFormulaDamage =
+            actualFormulaDamage =
                     attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
-            if (actualFormulaDamage > 0.0) {
-                damageIndicators.show(target, source, actualFormulaDamage, school, false);
-            }
         }
-        return 0.0;
+        if (actualFormulaDamage > 0.0) {
+            damageIndicators.show(target, source, actualFormulaDamage, school, false);
+        }
+        return actualFormulaDamage;
     }
 
     /* ------------------------- путь B (наши способности) ------------------------- */
