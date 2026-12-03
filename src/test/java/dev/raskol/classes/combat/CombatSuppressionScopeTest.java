@@ -177,9 +177,8 @@ class CombatSuppressionScopeTest {
 
         try (CombatService.OutgoingProcScope outer = CombatService.beginOutgoingProcScope()) {
             try (CombatService.OutgoingModifierScope modifiers = CombatService.beginOutgoingModifierScope()) {
-                assertTrue(
-                        CombatService.deferOutgoingProcEffect(
-                                () -> outerCommitted.set(true), () -> outerRolledBack.set(true)));
+                assertTrue(CombatService.deferOutgoingProcEffect(
+                        () -> outerCommitted.set(true), () -> outerRolledBack.set(true)));
             }
             try (CombatService.OutgoingProcScope inner = CombatService.beginOutgoingProcScope()) {
                 try (CombatService.OutgoingModifierScope modifiers = CombatService.beginOutgoingModifierScope()) {
