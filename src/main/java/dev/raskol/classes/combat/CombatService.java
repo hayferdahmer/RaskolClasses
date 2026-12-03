@@ -74,6 +74,7 @@ public final class CombatService implements Listener {
     private static final ThreadLocal<Deque<OutgoingDamageFrame>> PREAPPLIED_OUTGOING_DAMAGE = new ThreadLocal<>();
     /** Отложенные побочные эффекты исходящих пассивок до прохождения HIGH Paper listener. */
     private static final ThreadLocal<Deque<OutgoingProcFrame>> OUTGOING_PROC_SCOPES = new ThreadLocal<>();
+    private static final ThreadLocal<Integer> OUTGOING_MODIFIER_DEPTH = ThreadLocal.withInitial(() -> 0);
     /** 1.12.3: школа текущего каста (set перед вызовом кастера, clear после). */
     private static final ThreadLocal<School> CURRENT_CAST_SCHOOL = new ThreadLocal<>();
 
@@ -228,7 +229,7 @@ public final class CombatService implements Listener {
             throw new IllegalArgumentException("Outgoing proc callbacks are required");
         }
         Deque<OutgoingProcFrame> frames = OUTGOING_PROC_SCOPES.get();
-        if (frames == null || frames.isEmpty()) {
+        if (OUTGOING_MODIFIER_DEPTH.get() <= 0 || frames == null || frames.isEmpty()) {
             return false;
         }
         frames.peek().effects.add(new DeferredOutgoingProc(commit, rollback));
@@ -452,12 +453,22 @@ public final class CombatService implements Listener {
         if (attacker == null || target == null || !Double.isFinite(damage) || damage <= 0.0) {
             return damage;
         }
-        if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
-            double bonus =
-                    ConfigReads.finiteDouble(plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
-            damage *= 1.0 + bonus;
+        int previousDepth = OUTGOING_MODIFIER_DEPTH.get();
+        OUTGOING_MODIFIER_DEPTH.set(previousDepth + 1);
+        try {
+            if (plugin.getSpec2Service().roleOfOwner(attacker.getUniqueId()) == SpecRole.FIGHTER) {
+                double bonus = ConfigReads.finiteDouble(
+                        plugin.getConfig(), "spec2.role-passives.FIGHTER.damage-mult", 0.02);
+                damage *= 1.0 + bonus;
+            }
+            return plugin.getPassives().modifyOutgoingDamageBeforeCaps(attacker, target, damage);
+        } finally {
+            if (previousDepth == 0) {
+                OUTGOING_MODIFIER_DEPTH.remove();
+            } else {
+                OUTGOING_MODIFIER_DEPTH.set(previousDepth);
+            }
         }
-        return plugin.getPassives().modifyOutgoingDamageBeforeCaps(attacker, target, damage);
     }
 
     public void purgeBurstLog() {
