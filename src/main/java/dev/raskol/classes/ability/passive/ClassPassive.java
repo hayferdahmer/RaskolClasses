@@ -4,6 +4,7 @@ package dev.raskol.classes.ability.passive;
 
 import java.util.UUID;
 
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -37,6 +38,12 @@ public interface ClassPassive {
 
     /** Игрок этого класса получил урон от сущности. */
     default void onDamageIn(EntityDamageByEntityEvent event, Player victim, double damage) {}
+
+    /** Path B ability damage after actual health/absorption attribution, in formula units. */
+    default void onAbilityDamageApplied(Player attacker, double formulaDamage) {}
+
+    /** Path B damage received after actual health/absorption attribution, in formula units. */
+    default void onAbilityDamageTaken(Player victim, Entity source, double formulaDamage) {}
 
     /**
      * Пассивка этого класса как ЦЕЛИТЕЛЬ на пути лечения китов (CustomHealEvent).

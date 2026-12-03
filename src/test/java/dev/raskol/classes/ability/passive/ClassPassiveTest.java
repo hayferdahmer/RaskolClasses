@@ -5,25 +5,35 @@ package dev.raskol.classes.ability.passive;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
 import dev.raskol.classes.classsystem.PlayerClass;
 
-final class ClassPassiveTest {
+class ClassPassiveTest {
 
     @Test
-    void defaultPreCapModifierLeavesDamageUnchanged() {
+    void postApplicationHookReceivesFormulaDamage() {
+        AtomicReference<Double> received = new AtomicReference<>(0.0);
         ClassPassive passive = new ClassPassive() {
             @Override
             public PlayerClass playerClass() {
-                return PlayerClass.MAGE;
+                return PlayerClass.WARLOCK;
+            }
+
+            @Override
+            public void onAbilityDamageApplied(Player attacker, double formulaDamage) {
+                received.set(formulaDamage);
             }
 
             @Override
             public void clear(UUID uuid) {}
         };
 
-        assertEquals(17.5, passive.modifyOutgoingDamageBeforeCaps(null, null, 17.5));
+        passive.onAbilityDamageApplied(null, 123.5);
+
+        assertEquals(123.5, received.get(), 1.0E-9);
     }
 }

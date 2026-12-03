@@ -239,8 +239,8 @@ public final class WarriorAbilities extends AbstractKit {
         }
         castFx(p, "bloodthirst", "ENTITY_PLAYER_ATTACK_STRONG", "CRIMSON_SPORE", 0.6f, 1.0f, 10);
         double dmg = tdmg(p, def, 10.0, 0.9);
-        double dealt = plugin.getCombat().dealDamage(t, p, DamageProfile.physical(dmg));
-        double heal = dealt * 0.15;
+        double dealt = plugin.getCombat().dealDamageFormula(t, p, DamageProfile.physical(dmg));
+        double heal = bloodthirstHealAmount(dealt);
         if (heal > 0.0) {
             // 1.14.1 (Волна 1): атрибуция целителя для роли HEALER
             plugin.getHpBarService().heal(p, heal, p);
@@ -248,6 +248,10 @@ public final class WarriorAbilities extends AbstractKit {
         }
         impactFx(t, "bloodthirst", "ENTITY_PLAYER_HURT", "CRIMSON_SPORE", 0.4f, 1.0f, 8);
         return true;
+    }
+
+    static double bloodthirstHealAmount(double formulaDamage) {
+        return Double.isFinite(formulaDamage) && formulaDamage > 0.0 ? formulaDamage * 0.15 : 0.0;
     }
 
     /** fury T4: серия из 3 ударов, каждый +10% урона. */

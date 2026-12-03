@@ -30,6 +30,18 @@ final class CombatServiceTest {
     }
 
     @Test
+    void carrierDamageConvertsBackToFormulaUnits() {
+        assertEquals(100.0, CombatService.carrierToFormulaDamage(50.0, 0.5), 1.0e-9);
+        assertEquals(50.0, CombatService.carrierToFormulaDamage(50.0, 1.0), 1.0e-9);
+    }
+
+    @Test
+    void invalidScaleFallsBackWithoutDivision() {
+        assertEquals(50.0, CombatService.carrierToFormulaDamage(50.0, 0.0), 1.0e-9);
+        assertEquals(50.0, CombatService.carrierToFormulaDamage(50.0, Double.NaN), 1.0e-9);
+    }
+
+    @Test
     void preAppliedScopeGuardIsFalseWithoutAnEventOrActiveScope() throws Exception {
         assertFalse(CombatService.isOutgoingDamagePreapplied(null));
 

@@ -17,6 +17,9 @@ class CombatSuppressionScopeTest {
             CombatService.endSuppress();
         }
         CombatService.setSuppress(false);
+        while (CombatService.reflectSuppressed()) {
+            CombatService.endReflect();
+        }
     }
 
     @Test
@@ -100,6 +103,35 @@ class CombatSuppressionScopeTest {
         assertFalse(workerObserved[0]);
         assertTrue(CombatService.consumeSuppress());
         assertFalse(CombatService.consumeSuppress());
+    }
+
+    @Test
+    void nestedReflectScopeDoesNotClearOuterScope() {
+        CombatService.beginReflect();
+        CombatService.beginReflect();
+
+        assertTrue(CombatService.reflectSuppressed());
+
+        CombatService.endReflect();
+
+        assertTrue(CombatService.reflectSuppressed());
+
+        CombatService.endReflect();
+
+        assertFalse(CombatService.reflectSuppressed());
+    }
+
+    @Test
+    void reflectScopeIsThreadLocal() throws InterruptedException {
+        CombatService.beginReflect();
+        boolean[] workerObserved = {true};
+
+        Thread worker = new Thread(() -> workerObserved[0] = CombatService.reflectSuppressed());
+        worker.start();
+        worker.join();
+
+        assertFalse(workerObserved[0]);
+        assertTrue(CombatService.reflectSuppressed());
     }
 
     @Test

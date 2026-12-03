@@ -36,23 +36,40 @@ public final class WarlockPassives extends BaseClassPassive {
     }
 
     @Override
-    public void onDamageOut(EntityDamageByEntityEvent event, Player attacker, LivingEntity target, double damage) {
+    public void onAbilityDamageApplied(Player attacker, double formulaDamage) {
         if (!enabled("black_mass") || CombatService.reflectSuppressed()) {
             return;
         }
         if (!attacker.getUniqueId().equals(CombatService.abilitySourceMark())) {
-            return; // только урон способностей, не авто-атаки
+            return;
         }
-        double ls = damage * cfgD("black_mass", "lifesteal", 0.0666);
-        double scale = plugin.getAttributes().scale(attacker);
-        if (scale > 0.0 && ls > 0.0) {
-            plugin.getHpBarService().heal(attacker, ls / scale);
+        if (!Double.isFinite(formulaDamage) || formulaDamage <= 0.0) {
+            return;
+        }
+        double heal = blackMassHealAmount(formulaDamage, cfgD("black_mass", "lifesteal", 0.0666));
+        if (heal > 0.0 && Double.isFinite(heal)) {
+            // Считаем один раз после фактического применения обоих каналов урона.
+            plugin.getHpBarService().heal(attacker, heal);
             plugin.getFx().procByKey(attacker, "☾ Чёрная Месса", "black_mass");
         }
     }
 
+    static double blackMassHealAmount(double formulaDamage, double lifestealFraction) {
+        if (!Double.isFinite(formulaDamage)
+                || formulaDamage <= 0.0
+                || !Double.isFinite(lifestealFraction)
+                || lifestealFraction <= 0.0) {
+            return 0.0;
+        }
+        double heal = formulaDamage * lifestealFraction;
+        return Double.isFinite(heal) && heal > 0.0 ? heal : 0.0;
+    }
+
     @Override
     public void onDamageIn(EntityDamageByEntityEvent event, Player victim, double damage) {
+        if (CombatService.isOutgoingDamagePreapplied(event)) {
+            return; // Path B reflection is dispatched once after both carrier channels are applied.
+        }
         if (!enabled("black_mass") || CombatService.reflectSuppressed()) {
             return;
         }
@@ -65,12 +82,38 @@ public final class WarlockPassives extends BaseClassPassive {
             return;
         }
         double reflCarrier = damage * cfgD("black_mass", "reflect", 0.0666);
-        double radius = cfgD("black_mass", "reflect-radius", 8.0);
         double scaleV = plugin.getAttributes().scale(victim);
         double reflFormula = scaleV > 0.0 ? reflCarrier / scaleV : reflCarrier;
-        if (reflFormula <= 0.0) {
+        reflectAroundVictim(victim, reflFormula);
+    }
+
+    @Override
+    public void onAbilityDamageTaken(Player victim, Entity source, double formulaDamage) {
+        if (!enabled("black_mass") || CombatService.reflectSuppressed() || !(source instanceof LivingEntity)) {
             return;
         }
+        int cd = cfgI("black_mass", "cooldown-seconds", 1);
+        if (!procCdOk(victim.getUniqueId(), "black_mass_reflect", cd)) {
+            return;
+        }
+        double reflFormula = blackMassReflectAmount(formulaDamage, cfgD("black_mass", "reflect", 0.0666));
+        reflectAroundVictim(victim, reflFormula);
+    }
+
+    static double blackMassReflectAmount(double formulaDamage, double reflectFraction) {
+        if (!Double.isFinite(formulaDamage) || formulaDamage <= 0.0
+                || !Double.isFinite(reflectFraction) || reflectFraction <= 0.0) {
+            return 0.0;
+        }
+        double amount = formulaDamage * reflectFraction;
+        return Double.isFinite(amount) && amount > 0.0 ? amount : 0.0;
+    }
+
+    private void reflectAroundVictim(Player victim, double reflFormula) {
+        if (!Double.isFinite(reflFormula) || reflFormula <= 0.0) {
+            return;
+        }
+        double radius = cfgD("black_mass", "reflect-radius", 8.0);
         CombatService.beginReflect();
         try {
             for (Entity e : victim.getWorld().getNearbyEntities(victim.getLocation(), radius, radius, radius)) {

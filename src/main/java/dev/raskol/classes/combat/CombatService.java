@@ -67,7 +67,7 @@ public final class CombatService implements Listener {
 
     private static final ThreadLocal<Integer> SUPPRESS_DEPTH = ThreadLocal.withInitial(() -> 0);
     private static final ThreadLocal<Boolean> LEGACY_SUPPRESS = ThreadLocal.withInitial(() -> Boolean.FALSE);
-    private static final ThreadLocal<Boolean> REFLECT_SUPPRESS = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    private static final ThreadLocal<Integer> REFLECT_SUPPRESS_DEPTH = ThreadLocal.withInitial(() -> 0);
     /** Контекст одного синхронного Path B damage-вызова с уже применёнными модификаторами. */
     private static final ThreadLocal<Deque<OutgoingDamageFrame>> PREAPPLIED_OUTGOING_DAMAGE = new ThreadLocal<>();
     /** 1.12.3: школа текущего каста (set перед вызовом кастера, clear после). */
@@ -154,15 +154,20 @@ public final class CombatService implements Listener {
     }
 
     public static boolean reflectSuppressed() {
-        return Boolean.TRUE.equals(REFLECT_SUPPRESS.get());
+        return REFLECT_SUPPRESS_DEPTH.get() > 0;
     }
 
     public static void beginReflect() {
-        REFLECT_SUPPRESS.set(Boolean.TRUE);
+        REFLECT_SUPPRESS_DEPTH.set(REFLECT_SUPPRESS_DEPTH.get() + 1);
     }
 
     public static void endReflect() {
-        REFLECT_SUPPRESS.set(Boolean.FALSE);
+        int depth = REFLECT_SUPPRESS_DEPTH.get();
+        if (depth <= 1) {
+            REFLECT_SUPPRESS_DEPTH.remove();
+        } else {
+            REFLECT_SUPPRESS_DEPTH.set(depth - 1);
+        }
     }
 
     /** Проверяет, что текущий Paper event уже получил исходящие модификаторы в Path B. */
@@ -445,6 +450,28 @@ public final class CombatService implements Listener {
 
     public double dealDamage(LivingEntity target, Entity source, DamageProfile profile) {
         return dealDamage(target, source, profile, false, false);
+    }
+
+    /** Наносит урон и возвращает фактически применённый урон в формульных единицах цели. */
+    public double dealDamageFormula(LivingEntity target, Entity source, DamageProfile profile) {
+        return toFormulaDamage(target, dealDamage(target, source, profile));
+    }
+
+    /** Вариант формульного контракта для способностей, обходящих single-hit/burst cap. */
+    public double dealDamageFormula(LivingEntity target, Entity source, DamageProfile profile, boolean allowOverCap) {
+        return toFormulaDamage(target, dealDamage(target, source, profile, allowOverCap));
+    }
+
+    private double toFormulaDamage(LivingEntity target, double carrierDamage) {
+        if (target instanceof Player player) {
+            double scale = caps.scaleOf(player);
+            return carrierToFormulaDamage(carrierDamage, scale);
+        }
+        return carrierDamage;
+    }
+
+    static double carrierToFormulaDamage(double carrierDamage, double scale) {
+        return scale > 0.0 && Double.isFinite(scale) ? carrierDamage / scale : carrierDamage;
     }
 
     public double dealDamage(LivingEntity target, Entity source, DamageProfile profile, boolean allowOverCap) {
@@ -772,17 +799,26 @@ public final class CombatService implements Listener {
                     }
                 }
             }
+            double appliedFormulaDamage = actualPhys + actualMagic;
+            if (appliedFormulaDamage > 0.0 && !fromProc && source instanceof Player abilitySource) {
+                plugin.getPassives().onAbilityDamageApplied(abilitySource, appliedFormulaDamage);
+            }
         }
-        double actualTaken = (actualPhys + actualMagic) * scale;
-        if (actualTaken <= 0.0) {
+        double actualFormulaTaken = actualPhys + actualMagic;
+        double actualTaken = actualFormulaTaken * scale;
+        if (actualFormulaTaken <= 0.0 || actualTaken <= 0.0) {
             return 0.0;
         }
 
-        plugin.getCC().breakOnDamage(target, actualTaken, caps.formulaMaxOf(target));
-        procs.onDefenderDamaged(target, actualTaken);
+        if (target instanceof Player victim && source instanceof LivingEntity) {
+            plugin.getPassives().onAbilityDamageTaken(victim, source, actualFormulaTaken);
+        }
+
+        plugin.getCC().breakOnDamage(target, actualFormulaTaken, caps.formulaMaxOf(target));
+        procs.onDefenderDamaged(target, actualFormulaTaken);
 
         if (actualMagic > 0.0 && source instanceof Player srcP) {
-            procs.onDefenderDamagedByMagic(target, srcP, actualMagic * scale);
+            procs.onDefenderDamagedByMagic(target, srcP, actualMagic);
         }
 
         if (!fromProc && source instanceof Player srcP) {
@@ -795,7 +831,7 @@ public final class CombatService implements Listener {
             }
             procs.applyExpose(srcP, target);
             if (physPart > 0.0) {
-                final double recurPhys = physPart * scale;
+                final double recurPhys = actualPhys;
                 // 1.15.6 (Волна 7, аудит 2.6-39): второй удар double_strike = повтор
                 // ПЕРВОГО (уже смягчённого) физ-удара, поданный как true-урон:
                 // резисты/множители/криты не применяются повторно.
@@ -810,7 +846,7 @@ public final class CombatService implements Listener {
                 && !reflectSuppressed()
                 && plugin.getClassProvider().getClassOf(attacker) == PlayerClass.WARLOCK) {
             RaskolConfig cfg = plugin.getRaskolConfig();
-            double recoil = actualTaken * cfg.warlockRecoilPercent() / 100.0;
+            double recoil = actualFormulaTaken * cfg.warlockRecoilPercent() / 100.0;
             double maxRecoil = caps.formulaMaxOf(attacker) * cfg.warlockRecoilCapPct() / 100.0;
             recoil = Math.min(recoil, maxRecoil);
             double scaleA = caps.scaleOf(attacker);
