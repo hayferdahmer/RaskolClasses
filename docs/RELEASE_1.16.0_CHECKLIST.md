@@ -1,8 +1,10 @@
 # Релизный контрольный список — RaskolClasses 1.16.0
 
-**Статус:** подготовка кандидата; тег и публикация запрещены до отдельного подтверждения.  
+**Статус:** кандидат подготовлен; live smoke test и отдельные разрешения на выпуск ещё не получены. Тег и публикация запрещены.  
 **Основная база:** `main` SHA `21d713793adbbd15e6e223ba000542c4c339def2`.  
 **Релизная ветка:** `release/1.16.0`.  
+**Проверенный HEAD кандидата:** `b1141411a8ab0bf0511f1cdc12844a06dfd62650`.  
+**PR:** [#110](https://github.com/hayferdahmer/RaskolClasses/pull/110) — Draft, open, не слит.  
 **Платформа:** Paper 26.2 + Java 25.
 
 ## 1. Версия и метаданные
@@ -10,42 +12,50 @@
 - [x] В `pom.xml` указана стабильная версия `1.16.0`, без `-SNAPSHOT`.
 - [x] Maven `finalName` формирует `raskol-classes-1.16.0.jar`.
 - [x] `plugin.yml` использует `${project.version}`; Maven resource filtering включён для этого файла.
-- [ ] Build должен подтвердить, что внутри JAR находится `plugin.yml: version: 1.16.0`.
-- [ ] Проверить, что в артефакте нет `SNAPSHOT`, development identity или незаполненных placeholders.
+- [x] Build подтвердил внутри JAR `plugin.yml: version: 1.16.0`.
+- [x] Проверены release artifact metadata и отсутствие `SNAPSHOT` в packaged version.
+- [x] Maven verify: 877 тестов, 0 failures, 0 errors, 0 skipped.
 
 ## 2. Changelog и документация
 
 - [x] Изменения 1.16.0 отделены от `Unreleased`.
 - [x] Объём релиза согласован с release train: Class Lock live-validation — 1.16.1; Soul Tome replace и Equipment — 1.16.4.
-- [x] Обновлены `DEVELOPMENT_STATUS.md`, `ROADMAP.md` и `RUNBOOK.md`.
+- [x] README, DEVELOPMENT_STATUS, ROADMAP и RUNBOOK синхронизированы с фактическим состоянием кандидата.
 - [x] Документировано, что `main` остаётся на `1.16.0-SNAPSHOT`.
-- [ ] Проверить ссылки, release notes extraction и отсутствие устаревших утверждений.
+- [x] Ссылки changelog для 1.16.0 подготовлены; release notes extraction использует раздел `[1.16.0]`.
+- [x] Устаревшие формулировки о невыполненном signing-verification и ещё не созданной release branch удалены.
 
 ## 3. CI на release candidate
 
-Все PR проверки должны относиться к одному и тому же точному HEAD SHA:
+Все результаты ниже относятся к одному HEAD SHA `b1141411a8ab0bf0511f1cdc12844a06dfd62650`:
 
-- [ ] RASKOL Forge — Build & Test (Java 25), Quality Gate, Paper 26.2 Watchtower.
-- [ ] RASKOL Arena — Combat CI Guard.
-- [ ] RASKOL Sentinel — RIPS Security.
-- [ ] RASKOL Archivist — Storage Integrity и migration tests.
-- [ ] Нет красных, пропущенных по ошибке или относящихся к другому SHA обязательных jobs.
+- [x] RASKOL Forge — Build & Test (Java 25), Quality Gate, Paper 26.2 Watchtower. Run `47060018470`.
+- [x] RASKOL Arena — Combat CI Guard. Run `47060018537`.
+- [x] RASKOL Sentinel — RIPS Security. Run `47060018382`.
+- [x] RASKOL Archivist — Storage Integrity. Run `47060018427`.
+- [x] Нет красных обязательных jobs на проверенном кандидате.
 
-Chronicle Live Badges запускается на push в `main`, а не на PR release branch; он не считается PR gate. Все пять post-merge контуров уже прошли на main SHA `21d713793adbbd15e6e223ba000542c4c339def2`.
+Chronicle Live Badges запускается на push в `main`, а не на PR release branch; он не считается PR gate. Все пять post-merge контуров прошли на main SHA `21d713793adbbd15e6e223ba000542c4c339def2`.
 
 ## 4. RIPS signing и runtime
 
-- [ ] После успешного PR CI вручную запустить RASKOL Forge → Run workflow на ветке `release/1.16.0`.
-- [ ] Подтвердить RIPS release signing policy и получить отдельный OFFICIAL verification artifact.
+- [x] Ручной RASKOL Forge verification run на ветке `release/1.16.0`: run `47060595081`.
+- [x] RIPS Official Signing Check: job `144101040884`, PASS.
+- [x] Подписанный OFFICIAL verification artifact сформирован и загружен: `raskol-classes-1.16.0-official-verification`, artifact ID `15698525535`.
+- [x] SHA-256 подписанного JAR зафиксирован:
+
+  `376bf659401c7bfc3c7a6da884f7fd4b3806a9ddb5bbd5e569c9643a3e253d95`
+
 - [ ] Передать временный OFFICIAL JAR владельцу сервера для smoke test на Paper 26.2 + Java 25.
 - [ ] Проверить стартовый RIPS `VERIFIED` и последующий runtime переход `RUNNING → VERIFIED`.
-- [ ] Зафиксировать run ID, commit SHA, SHA-256 JAR и итоговый вывод проверки.
+- [ ] Зафиксировать серверный run/log, commit SHA и SHA-256 установленного JAR.
 
 ## 5. Публикация
 
-- [ ] Провести финальное ревью кандидата и проверить официальный артефакт.
+- [ ] Провести финальное ревью после live smoke test.
+- [ ] Получить отдельное разрешение владельца на перевод PR #110 в Ready.
 - [ ] Получить отдельное разрешение владельца на merge релизного PR.
 - [ ] Получить отдельное разрешение владельца на создание тега `v1.16.0`.
-- [ ] Только после этого запускать tag-triggered Signed Release Publication и проверять GitHub Release assets.
+- [ ] Только после всех gates и соответствующих разрешений запускать tag-triggered Signed Release Publication и проверять GitHub Release assets.
 
-**Нельзя:** создавать тег, публиковать GitHub Release, сливать PR или выдавать DEVELOPMENT artifact за OFFICIAL до выполнения соответствующих gates и отдельного разрешения.
+**Нельзя:** создавать тег, публиковать GitHub Release, переводить PR в Ready, сливать PR или выдавать verification artifact за опубликованный Release asset без соответствующих проверок и отдельных разрешений.
