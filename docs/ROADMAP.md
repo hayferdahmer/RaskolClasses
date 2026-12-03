@@ -159,3 +159,15 @@ Arena проверяет боевые регрессии, воспроизвод
 ## Обновление дорожной карты
 
 После значимого PR обновлять [Development Status](DEVELOPMENT_STATUS.md): commit SHA, PR state, CI run/conclusion, фактически вошедшие в main изменения и оставшиеся блокеры. Исторические факты не переписывать задним числом.
+
+## Текущий release-candidate hotfix: PR #111
+
+После live smoke test подписанного кандидата 1.16.0 выявлены три дефекта: отсутствие цветных чисел урона, возможность менять таланты неосновной специализации и исчезновение стандартного ActionBar HUD в простое.
+
+PR [#111](https://github.com/hayferdahmer/RaskolClasses/pull/111) создан от `release/1.16.0` и остаётся Draft. В нём:
+
+- Damage Indicators подключены к Path A/Path B; DoT получил отдельную атрибуцию фактического урона, а массовая нагрузка ограничена общим/per-target budget.
+- Spec2 mutation entry points сверяют выбранную специализацию с текущим классом; старые чужие ранги автоматически не удаляются.
+- ActionBar coordinator повторно отправляет неизменившийся persistent frame раз в 1000 мс, чтобы HUD не истекал в простое.
+
+Далее обязательны: тесты на одном SHA, Forge + Quality Gate + Arena + Sentinel + Archivist + Paper 26.2 Watchtower PASS, нагрузочная проверка и повторный серверный smoke test. До этого PR #111 и PR #110 остаются Draft; `main`, тег и публикация релиза не меняются.
