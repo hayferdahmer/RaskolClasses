@@ -163,29 +163,28 @@ final class Stage4RuntimeCharacterization {
             Method begin = CombatService.class.getDeclaredMethod(
                     "beginOutgoingDamagePreapplication", Entity.class, Entity.class);
             begin.setAccessible(true);
+            Method reset = CombatService.class.getDeclaredMethod(
+                    "resetOutgoingDamageEventClaim", Entity.class, Entity.class);
+            reset.setAccessible(true);
             Object scope = begin.invoke(null, livingVictim, source);
             try {
                 livingVictim.setNoDamageTicks(0);
                 livingVictim.damage(0.5, source);
-            } finally {
-                ((AutoCloseable) scope).close();
-            }
 
-            org.bukkit.damage.DamageType magic = RegistryAccess.registryAccess()
-                    .getRegistry(RegistryKey.DAMAGE_TYPE)
-                    .get(NamespacedKey.minecraft("magic"));
-            if (magic == null) {
-                throw new IllegalStateException("Paper magic damage type is unavailable");
-            }
-            Object magicScope = begin.invoke(null, livingVictim, source);
-            try {
+                org.bukkit.damage.DamageType magic = RegistryAccess.registryAccess()
+                        .getRegistry(RegistryKey.DAMAGE_TYPE)
+                        .get(NamespacedKey.minecraft("magic"));
+                if (magic == null) {
+                    throw new IllegalStateException("Paper magic damage type is unavailable");
+                }
+                reset.invoke(null, livingVictim, source);
                 livingVictim.setNoDamageTicks(0);
                 org.bukkit.damage.DamageSource.Builder builder = org.bukkit.damage.DamageSource.builder(magic)
                         .withDirectEntity(source)
                         .withCausingEntity(source);
                 livingVictim.damage(0.5, builder.build());
             } finally {
-                ((AutoCloseable) magicScope).close();
+                ((AutoCloseable) scope).close();
             }
 
             livingVictim.setNoDamageTicks(0);
@@ -194,8 +193,14 @@ final class Stage4RuntimeCharacterization {
                 throw new IllegalStateException(
                         "Expected physical/nested/magic/out-of-scope states [true, false, true, false], got " + probe.preapplied);
             }
+            if (!probe.procClaims.equals(List.of(true, true, false, true))) {
+                throw new IllegalStateException(
+                        "Expected one outgoing proc claim per logical hit [true, true, false, true], got "
+                                + probe.procClaims);
+            }
             qaPlugin.getLogger().info(
-                    "[RASKOL-COMBAT-QA] PREAPPLIED_DAMAGE_SCOPE_PASS states=" + probe.preapplied);
+                    "[RASKOL-COMBAT-QA] PREAPPLIED_DAMAGE_SCOPE_PASS states=" + probe.preapplied
+                            + " procClaims=" + probe.procClaims);
         } catch (Exception exception) {
             throw new IllegalStateException("Unable to characterize Path B pre-applied damage scope", exception);
         } finally {
@@ -295,6 +300,7 @@ final class Stage4RuntimeCharacterization {
     private static final class PreappliedDamageScopeProbe implements Listener {
         private final UUID targetId;
         private final List<Boolean> preapplied = new ArrayList<>();
+        private final List<Boolean> procClaims = new ArrayList<>();
         private boolean nestedTriggered;
 
         private PreappliedDamageScopeProbe(UUID targetId) {
@@ -308,6 +314,7 @@ final class Stage4RuntimeCharacterization {
             }
             boolean alreadyApplied = CombatService.isOutgoingDamagePreapplied(event);
             preapplied.add(alreadyApplied);
+            procClaims.add(CombatService.claimOutgoingDamageProc(event));
             if (alreadyApplied && !nestedTriggered && event.getEntity() instanceof LivingEntity victim) {
                 nestedTriggered = true;
                 victim.setNoDamageTicks(0);
