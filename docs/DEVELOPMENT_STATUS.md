@@ -123,7 +123,7 @@ RIPS signing-verification сформировал подписанный OFFICIAL
 
 ## PR #111 — дополнительное усиление тестов и точности Damage Indicators
 
-**Последний кодовый SHA до документальных коммитов:** `a3186af87256eed0ab7afb81caf56727943ec662`.  
+**Последний кодовый SHA до документальных коммитов:** `35391148f1ab3e0e675399eac88e39dc41ddbe3e`.  
 **PR #111:** Draft, open, base `release/1.16.0`; `main` не менялся.
 
 - `Spec2ServiceTest`: сохранён тест общей политики текущего класса/main specialization и добавлен source-contract тест для всех четырёх mutation entry points: `purchase`, `resetTree`, `resetNode`, `applyBuild`. Проверяется наличие отказа `WRONG_SPECIALIZATION` и расположение проверки до первой операции изменения рангов/хранилища.
