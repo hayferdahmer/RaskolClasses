@@ -57,7 +57,7 @@ final class Spec2ServiceTest {
     private static void assertGuardBeforeMutation(
             String source, String signature, String rejection, String mutation) {
         String body = methodBody(source, signature);
-        int guard = body.indexOf("mutationAllowed(");
+        int guard = body.indexOf("if (!mutationAllowed(");
         int rejectionResult = body.indexOf(rejection);
         int stateMutation = body.indexOf(mutation);
 
@@ -83,7 +83,9 @@ final class Spec2ServiceTest {
             char next = i + 1 < source.length() ? source.charAt(i + 1) : '\0';
 
             if (lineComment) {
-                if (current == '\n') lineComment = false;
+                if (current == '\n') {
+                    lineComment = false;
+                }
                 continue;
             }
             if (blockComment) {
@@ -124,8 +126,11 @@ final class Spec2ServiceTest {
             }
             if (current == '{') {
                 depth++;
-            } else if (current == '}' && --depth == 0) {
-                return source.substring(open + 1, i);
+            } else if (current == '}') {
+                depth--;
+                if (depth == 0) {
+                    return source.substring(open + 1, i);
+                }
             }
         }
         throw new AssertionError("Unclosed method body: " + signature);
