@@ -55,8 +55,7 @@ public final class DamageIndicatorService {
     public void show(
             LivingEntity target, org.bukkit.entity.Entity source, double damage, School school, boolean critical) {
         if (target == null
-                || !Double.isFinite(damage)
-                || damage <= 0.0
+                || !isEligible(damage, false, false)
                 || !plugin.getConfig().getBoolean("damage-indicators.enabled", true)) {
             return;
         }
@@ -202,6 +201,10 @@ public final class DamageIndicatorService {
         if (display != null && display.isValid()) {
             display.remove();
         }
+    }
+
+    static boolean isEligible(double damage, boolean cancelled, boolean suppressed) {
+        return !cancelled && !suppressed && Double.isFinite(damage) && damage > 0.0;
     }
 
     static NamedTextColor colorFor(School school) {
