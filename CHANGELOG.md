@@ -12,14 +12,15 @@
 
 ## [Unreleased]
 
-### Class Lock — LuckPerms primary group (development)
+## [1.16.0]
+
+### Class Lock — базовая реализация LuckPerms primary group
 
 - Добавлен единый resolver: класс определяется только по одной эффективной primary-группе `class_<NAME>`.
 - Конфликт нескольких class-групп, неизвестной `class_*` или class-группы не в primary приводит к отсутствию класса и диагностическому предупреждению вместо произвольного выбора.
 - Фолиант Душ заменяет class-группу через общий API, проверяет primary-результат и откатывает неуспешную операцию; console fallback удалён.
 - Подсказка `plugin.yml` исправлена: `/rc set` управляет сетами экипировки, не назначает класс.
-
-## [1.16.0]
+- Live-validation на фактической конфигурации LuckPerms и дальнейшее hardening остаются задачами 1.16.1.
 
 ### Specialization lifecycle
 
