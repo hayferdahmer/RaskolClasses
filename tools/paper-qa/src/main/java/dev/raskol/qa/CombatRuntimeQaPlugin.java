@@ -541,6 +541,38 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             target.setNoDamageTicks(0);
             targetId = target.getUniqueId();
 
+            // Seed an isolated, deterministic level-60 WARRIOR so this runtime probe
+            // exercises the real formula-to-carrier conversion above the 1024 cap.
+            prepareClassCache(target, PlayerClass.WARRIOR);
+            raskol.getCharacterExperience().set(targetId, 60, 0L);
+            raskol.getAttributes().invalidate(targetId);
+
+            double formulaMaxHp = raskol.getHpBarService().formulaMaxHp(targetId);
+            double carrierMaxHp = raskol.getHpBarService().carrierMaxHp(target);
+            double vanillaMaxHp = target.getMaxHealth();
+            double hpScale = raskol.getHpBarService().scale(target);
+            if (!Double.isFinite(formulaMaxHp)
+                    || formulaMaxHp <= 1024.0
+                    || !Double.isFinite(carrierMaxHp)
+                    || carrierMaxHp > 1024.001
+                    || !Double.isFinite(vanillaMaxHp)
+                    || Math.abs(vanillaMaxHp - carrierMaxHp) > 0.05
+                    || vanillaMaxHp > 1024.001
+                    || !Double.isFinite(hpScale)
+                    || hpScale <= 0.0
+                    || hpScale >= 1.0) {
+                fail("Plan B high-HP precondition failed: formulaMax=" + formulaMaxHp
+                        + " carrierMax=" + carrierMaxHp
+                        + " vanillaMax=" + vanillaMaxHp
+                        + " scale=" + hpScale);
+                return;
+            }
+            getLogger().info("[RASKOL-HP-QA] PLAN_B_HIGH_HP_PASS"
+                    + " formulaMax=" + formulaMaxHp
+                    + " carrierMax=" + carrierMaxHp
+                    + " vanillaMax=" + vanillaMaxHp
+                    + " scale=" + hpScale);
+
             World world = target.getWorld();
             Location spawn = target.getLocation().clone().add(3.0, 0.0, 0.0);
             Entity mob = world.spawnEntity(spawn, EntityType.ZOMBIE);
@@ -554,6 +586,34 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             runScenario(Scenario.CANCEL_PHYSICAL, 0);
         } catch (ReflectiveOperationException | RuntimeException exception) {
             fail("Runtime matrix setup failed: " + exception);
+        }
+    }
+
+    private void prepareClassCache(Player player, PlayerClass playerClass) throws ReflectiveOperationException {
+        Field cacheField = raskolPlugin.getClassProvider().getClass().getDeclaredField("cache");
+        cacheField.setAccessible(true);
+        Object cache = cacheField.get(raskolPlugin.getClassProvider());
+        Field entriesField = cache.getClass().getDeclaredField("entries");
+        entriesField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<UUID, Object> entries = (Map<UUID, Object>) entriesField.get(cache);
+
+        if (!classCachePrepared) {
+            classCacheEntries = entries;
+            previousClassCacheEntry = entries.get(player.getUniqueId());
+            classCachePrepared = true;
+        } else if (classCacheEntries != entries) {
+            throw new IllegalStateException("Test class cache changed during runtime QA");
+        }
+
+        Class<?> entryType = Class.forName("dev.raskol.classes.classsystem.ClassCache$Entry");
+        Constructor<?> constructor = entryType.getDeclaredConstructor(PlayerClass.class, long.class);
+        constructor.setAccessible(true);
+        Object classEntry = constructor.newInstance(playerClass, System.currentTimeMillis() + 60_000L);
+        entries.put(player.getUniqueId(), classEntry);
+
+        if (raskolPlugin.getClassProvider().getClassOf(player) != playerClass) {
+            throw new IllegalStateException("Test class cache did not resolve the player as " + playerClass);
         }
     }
 
