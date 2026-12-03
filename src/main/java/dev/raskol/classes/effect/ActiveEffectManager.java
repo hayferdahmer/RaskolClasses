@@ -24,6 +24,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import dev.raskol.classes.RaskolClasses;
+import dev.raskol.classes.combat.CombatService;
 import dev.raskol.classes.combat.DamageProfile;
 
 /**
@@ -135,6 +136,23 @@ public final class ActiveEffectManager implements Listener {
         return expiresAt.computeIfAbsent(playerId, id -> new EnumMap<>(EffectType.class));
     }
 
+    /**
+     * Общий pre-cap множитель для Path B. Path A использует тот же метод из LOW event handler.
+     * Флаги не потребляются здесь: расход остаётся в onOutgoingLate после подтверждения попадания.
+     */
+    public double modifyOutgoingDamageBeforeCaps(UUID attackerId, boolean arrow, double damage) {
+        if (attackerId == null || !Double.isFinite(damage) || damage <= 0.0 || BLOOD_FURY_ACTIVE.get()) {
+            return damage;
+        }
+        if (has(attackerId, EffectType.STEALTH)) {
+            damage *= 1.5;
+        }
+        if (has(attackerId, EffectType.AIMED_SHOT) && arrow) {
+            damage *= 2.0;
+        }
+        return damage;
+    }
+
     /* ------------------------- слушатели ------------------------- */
 
     /**
@@ -186,21 +204,17 @@ public final class ActiveEffectManager implements Listener {
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onOutgoingEarly(EntityDamageByEntityEvent event) {
-        // Вложенный BLOOD_FURY proc не является новой первой атакой владельца эффекта.
-        if (BLOOD_FURY_ACTIVE.get()) {
+        // Path B уже применил эти множители до cap; не умножаем synthetic event второй раз.
+        if (CombatService.isOutgoingDamagePreapplied(event)) {
             return;
         }
         Player attacker = resolveAttacker(event.getDamager());
         if (attacker == null) {
             return;
         }
-        UUID id = attacker.getUniqueId();
-        if (has(id, EffectType.STEALTH)) {
-            event.setDamage(event.getDamage() * 1.5); // бонус первого удара
-        }
-        if (has(id, EffectType.AIMED_SHOT) && event.getDamager() instanceof AbstractArrow) {
-            event.setDamage(event.getDamage() * 2.0);
-        }
+        double modified = modifyOutgoingDamageBeforeCaps(
+                attacker.getUniqueId(), event.getDamager() instanceof AbstractArrow, event.getDamage());
+        event.setDamage(modified);
     }
 
     /**
