@@ -164,7 +164,7 @@ public final class DamageIndicatorService {
     private void ensureCleanupTask() {
         if (cleanupTask == null || cleanupTask.isCancelled()) {
             cleanupTask = Bukkit.getScheduler()
-                    .runTaskTimer(plugin, this::expireDisplays, CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);
+                    .runTaskTimer(plugin, (Runnable) this::expireDisplays, CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);
         }
     }
 
