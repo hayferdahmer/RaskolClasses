@@ -718,7 +718,7 @@ public final class CombatService implements Listener {
                                     DamageSource.Builder builder = DamageSource.builder(magic);
                                     if (source != null) {
                                         builder =
-                                            builder.withDirectEntity(source).withCausingEntity(source);
+                                                builder.withDirectEntity(source).withCausingEntity(source);
                                     }
                                     target.damage(applyMagic, builder.build());
                                 } else {
