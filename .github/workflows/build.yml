@@ -335,7 +335,7 @@ jobs:
           BOT_PID=$!
           trap 'kill -TERM "$SERVER_PID" "$BOT_PID" 2>/dev/null || true' EXIT
           MATRIX_READY=0
-          for attempt in $(seq 1 300); do
+          for attempt in $(seq 1 120); do
             if grep -Fq "[RASKOL-HP-QA] PLAN_B_HIGH_HP_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] PATH_B_SETTLEMENT_MATRIX_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_PASS" server.log \
@@ -382,7 +382,7 @@ jobs:
           grep -E 'BURST_SCENARIO_PASS|PATH_B_SETTLEMENT_MATRIX_PASS|BURST_CANCELLATION_MATRIX_PASS|BLACK_MASS_NESTED_CONTEXT_PASS|BLACK_MASS_DIRECT_NESTED_CHARACTERIZED|BLACK_MASS_CANCELLED_HIT_CHARACTERIZED|BLACK_MASS_MULTI_COMPONENT_CHARACTERIZED|BLACK_MASS_REFLECT_MULTI_COMPONENT_PASS|ACTIVE_EFFECT_BLOOD_FURY_SUPPRESSION_PASS|DOT_SUPPRESSION_CHARACTERIZED|PATH_A_MONITOR_PREAPPLICATION_CHARACTERIZED' server.log
 
           PATH_A_READY=0
-          for attempt in $(seq 1 300); do
+          for attempt in $(seq 1 120); do
             if grep -Fq "[RASKOL-COMBAT-QA] PATH_A_SETTLEMENT_MATRIX_PASS" server.log; then
               PATH_A_READY=1
               break
