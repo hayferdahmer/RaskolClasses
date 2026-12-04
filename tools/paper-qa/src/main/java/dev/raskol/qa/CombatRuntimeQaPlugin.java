@@ -40,6 +40,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
@@ -1743,10 +1744,108 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
                 failLethalAbilityIndicator("Lethal-hit damage TextDisplay was removed together with its target");
                 return;
             }
+            if (!validateDamageIndicator(independentDisplay, NamedTextColor.WHITE)) {
+                failLethalAbilityIndicator("Lethal Path B indicator failed numeric/color/interpolation validation");
+                return;
+            }
             getLogger().info("[RASKOL-COMBAT-QA] LETHAL_ABILITY_DAMAGE_INDICATOR_PASS"
                     + " applied=" + applied + " text=" + visibleText + " independent=true");
+            runPathAIndicatorProbe();
+        }, 2L);
+    }
+
+    /** Проверяет обычный ванильный hit через production Path A и MONITOR listener. */
+    private void runPathAIndicatorProbe() {
+        World world = target.getWorld();
+        Location location = target.getLocation().clone().add(6.0, 0.0, 0.0);
+        Entity spawned = world.spawnEntity(location, EntityType.ZOMBIE);
+        if (!(spawned instanceof LivingEntity victim)) {
+            failDamageIndicatorMatrix("Could not spawn isolated Path A target");
+            return;
+        }
+        if (victim instanceof Mob passive) {
+            passive.setAI(false);
+            passive.setAware(false);
+        }
+        victim.setRemoveWhenFarAway(false);
+        victim.setNoDamageTicks(0);
+        Set<UUID> before = snapshotDisplays(world);
+        victim.damage(3.0, target);
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            TextDisplay display = findNewDisplay(world, before);
+            if (display == null || !validateDamageIndicator(display, NamedTextColor.WHITE)) {
+                victim.remove();
+                failDamageIndicatorMatrix("Path A MONITOR did not create a valid physical damage indicator");
+                return;
+            }
+            getLogger().info("[RASKOL-COMBAT-QA] PATH_A_DAMAGE_INDICATOR_PASS");
+            victim.remove();
+            runDotIndicatorProbe();
+        }, 2L);
+    }
+
+    /** Проверяет отдельный DoT production path и его school color. */
+    private void runDotIndicatorProbe() {
+        World world = target.getWorld();
+        Location location = target.getLocation().clone().add(7.0, 0.0, 0.0);
+        Entity spawned = world.spawnEntity(location, EntityType.ZOMBIE);
+        if (!(spawned instanceof LivingEntity victim)) {
+            failDamageIndicatorMatrix("Could not spawn isolated DoT target");
+            return;
+        }
+        if (victim instanceof Mob passive) {
+            passive.setAI(false);
+            passive.setAware(false);
+        }
+        victim.setRemoveWhenFarAway(false);
+        victim.setNoDamageTicks(0);
+        Set<UUID> before = snapshotDisplays(world);
+        double applied = combat.applyDotDamage(victim, target, 3.0, School.FIRE);
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            TextDisplay display = findNewDisplay(world, before);
+            if (!Double.isFinite(applied) || applied <= 0.0
+                    || display == null || !validateDamageIndicator(display, NamedTextColor.RED)) {
+                victim.remove();
+                failDamageIndicatorMatrix("DoT path did not create a valid fire damage indicator; applied=" + applied);
+                return;
+            }
+            getLogger().info("[RASKOL-COMBAT-QA] DOT_DAMAGE_INDICATOR_PASS applied=" + applied);
+            getLogger().info("[RASKOL-COMBAT-QA] DAMAGE_INDICATOR_MATRIX_PASS pathA=true pathB=true dot=true");
+            victim.remove();
             cleanup();
         }, 2L);
+    }
+
+    private Set<UUID> snapshotDisplays(World world) {
+        Set<UUID> before = new HashSet<>();
+        for (TextDisplay display : world.getEntitiesByClass(TextDisplay.class)) {
+            before.add(display.getUniqueId());
+        }
+        return before;
+    }
+
+    private TextDisplay findNewDisplay(World world, Set<UUID> before) {
+        for (TextDisplay display : world.getEntitiesByClass(TextDisplay.class)) {
+            if (!before.contains(display.getUniqueId())) {
+                return display;
+            }
+        }
+        return null;
+    }
+
+    private boolean validateDamageIndicator(TextDisplay display, NamedTextColor expectedColor) {
+        if (display == null || !display.isValid() || display.getVehicle() != null
+                || display.getTeleportDuration() <= 0
+                || !expectedColor.equals(display.text().style().color())) {
+            return false;
+        }
+        String text = PlainTextComponentSerializer.plainText().serialize(display.text());
+        return text.matches("[0-9]+(?:\\.[0-9]+)?");
+    }
+
+    private void failDamageIndicatorMatrix(String message) {
+        getLogger().severe("[RASKOL-COMBAT-QA] DAMAGE_INDICATOR_MATRIX_FAIL: " + message);
+        fail(message);
     }
 
     private void failLethalAbilityIndicator(String message) {
