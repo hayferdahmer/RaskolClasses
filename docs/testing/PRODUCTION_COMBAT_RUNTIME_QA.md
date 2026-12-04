@@ -105,7 +105,7 @@ The final marker is `[RASKOL-COMBAT-QA] PATH_A_SETTLEMENT_MATRIX_PASS`. Any fail
 4. Для каждого из трёх индикаторов проверяется numeric-only текст, ожидаемый цвет школы, отсутствие vehicle/passenger-привязки и положительная величина `Display#getTeleportDuration()` для плавного перемещения.
 5. После каждого сценария проверяется появление именно нового `TextDisplay` по UUID-снимку до удара; старые активные индикаторы не могут удовлетворить проверку.
 
-Успешные маркеры: `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`, `PATH_A_DAMAGE_INDICATOR_PASS`, `DOT_DAMAGE_INDICATOR_PASS` and `DAMAGE_INDICATOR_MATRIX_PASS`, `PATH_A_DAMAGE_INDICATOR_PASS`, `DOT_DAMAGE_INDICATOR_PASS` и итоговый `DAMAGE_INDICATOR_MATRIX_PASS`. Workflow `build.yml` ждёт итоговый маркер до 30 секунд и завершает Watchtower с FAIL при `DAMAGE_INDICATOR_MATRIX_FAIL`, `LETHAL_ABILITY_DAMAGE_INDICATOR_FAIL`, `ERROR`/`SEVERE`, остановке Paper или тайм-ауте. Матрица проверяет presentation lifecycle на каждом entry point, но не заявляет проверку боевых формул или клиентского визуального восприятия на production-сервере.
+Успешные маркеры: `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`, `PATH_A_DAMAGE_INDICATOR_PASS`, `DOT_DAMAGE_INDICATOR_PASS` и итоговый `DAMAGE_INDICATOR_MATRIX_PASS`. Workflow `build.yml` ждёт итоговый маркер до 30 секунд и завершает Watchtower с FAIL при `DAMAGE_INDICATOR_MATRIX_FAIL`, `LETHAL_ABILITY_DAMAGE_INDICATOR_FAIL`, `ERROR`/`SEVERE`, остановке Paper или тайм-ауте. Матрица проверяет presentation lifecycle на каждом entry point, но не заявляет проверку боевых формул или клиентского визуального восприятия на production-сервере.
 
 ## Workflow acceptance criteria
 
@@ -115,7 +115,7 @@ The Watchtower job accepts the runtime only when all of the following are presen
 - Seven `BURST_SCENARIO_PASS` records, `PATH_B_SETTLEMENT_MATRIX_PASS` and `BURST_CANCELLATION_MATRIX_PASS`
 - `BLACK_MASS_NESTED_CONTEXT_PASS`
 - Four `PATH_A_SETTLEMENT_SCENARIO_PASS` records and `PATH_A_SETTLEMENT_MATRIX_PASS`
-- `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`
+- `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`, `PATH_A_DAMAGE_INDICATOR_PASS`, `DOT_DAMAGE_INDICATOR_PASS` and `DAMAGE_INDICATOR_MATRIX_PASS`
 - The Path A increased-damage overage diagnostic
 
 The isolated runtime raises only the burst and single-hit limits in the test server's in-memory plugin configuration so the matrices test reservation settlement rather than an intentionally restrictive cap. No production configuration or balance value is changed.
