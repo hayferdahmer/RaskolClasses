@@ -20,9 +20,7 @@ final class Spec2ServiceTest {
     @Test
     void secondaryPurchaseRemainsBlockedUntilTheMainUltimateIsFullyPurchased() {
         Spec2Tree mainTree = new Spec2Tree(
-                "fire",
-                List.of(new Spec2Node(
-                        "inferno", "fire", 6, 1, 2, Map.of(), "ultimate", "Inferno", "", null)));
+                "fire", List.of(new Spec2Node("inferno", "fire", 6, 1, 2, Map.of(), "ultimate", "Inferno", "", null)));
 
         assertFalse(mainTree.hasPurchasedUltimate(Map.of()));
         assertFalse(mainTree.hasPurchasedUltimate(Map.of("inferno", 1)));
