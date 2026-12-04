@@ -345,6 +345,39 @@ class CharacterProfileStorageTest {
     }
 
     @Test
+    void clearingOneSpecializationTreePreservesOtherTreesAndMainSpecAcrossReload() throws Exception {
+        UUID playerId = UUID.fromString("5d4c3b2a-1f0e-4d5c-8b7a-6c5d4e3f2a1b");
+        File file = new File(tempDir.toFile(), "single-specialization-reset.yml");
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            CharacterProfileStorage storage = new CharacterProfileStorage(file, writer, LOGGER, () -> 100L);
+            storage.ensureProfile(playerId);
+            storage.setSpecializationMain(playerId, "fire");
+            storage.setSpecializationRanks(playerId, "fire", Map.of("inferno", 1));
+            storage.setSpecializationRanks(playerId, "arcane", Map.of("arcane_blast", 2));
+            storage.setSpecializationRanks(playerId, "frost", Map.of("ice_lance", 1));
+
+            storage.clearSpecializationRanks(playerId, List.of("fire"));
+
+            assertEquals("fire", storage.getSpecializationMain(playerId));
+            assertEquals(Map.of(), storage.getSpecializationRanks(playerId, "fire"));
+            assertEquals(Map.of("arcane_blast", 2), storage.getSpecializationRanks(playerId, "arcane"));
+            assertEquals(Map.of("ice_lance", 1), storage.getSpecializationRanks(playerId, "frost"));
+            org.junit.jupiter.api.Assertions.assertTrue(storage.saveIfDirty());
+            org.junit.jupiter.api.Assertions.assertTrue(writer.closeAndAwait(java.time.Duration.ofSeconds(5)));
+        }
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            CharacterProfileStorage reloaded = new CharacterProfileStorage(file, writer, LOGGER, () -> 300L);
+            assertEquals("fire", reloaded.getSpecializationMain(playerId));
+            assertEquals(Map.of(), reloaded.getSpecializationRanks(playerId, "fire"));
+            assertEquals(Map.of("arcane_blast", 2), reloaded.getSpecializationRanks(playerId, "arcane"));
+            assertEquals(Map.of("ice_lance", 1), reloaded.getSpecializationRanks(playerId, "frost"));
+            org.junit.jupiter.api.Assertions.assertFalse(reloaded.isDirty());
+        }
+    }
+
+    @Test
     void invalidTreeIdPreventsPartialSpecializationReset() throws Exception {
         UUID playerId = UUID.fromString("7c6d5e4f-3a2b-4c5d-9e8f-0a1b2c3d4e5f");
         File file = new File(tempDir.toFile(), "invalid-specialization-reset.yml");
