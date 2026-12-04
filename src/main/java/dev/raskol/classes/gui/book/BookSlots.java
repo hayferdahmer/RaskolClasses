@@ -47,7 +47,10 @@ public final class BookSlots {
     @Deprecated
     static final int[] TALENT_NODE_SLOTS = {11, 15, 19, 21, 23, 25, 29, 33, 40};
 
-    public static final int SLOT_TALENT_INFO = 22;
+    /** Сводка текущего дерева; отделена от центрального слота селектора специализаций. */
+    public static final int SLOT_TALENT_INFO = 13;
+
+    public static final int SLOT_TALENT_RESET_ALL = 42;
     public static final int SLOT_TALENT_RESET = 44;
     public static final long RESET_ARM_MILLIS = 30_000L;
 

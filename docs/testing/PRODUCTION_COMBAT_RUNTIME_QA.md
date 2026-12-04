@@ -95,6 +95,18 @@ The helper asserts each scenario's event identity, cancellation state, final dam
 
 The final marker is `[RASKOL-COMBAT-QA] PATH_A_SETTLEMENT_MATRIX_PASS`. Any failed assertion emits `PATH_A_SETTLEMENT_MATRIX_FAIL`.
 
+## Damage Indicators — production path matrix
+
+После успешной Path A settlement matrix Watchtower проверяет все три production entry points на том же изолированном Paper 26.2 сервере. `damage-indicators.enabled` временно включается только в памяти тестового сервера; исходное значение восстанавливается в общем cleanup.
+
+1. **Path B / lethal-hit:** создаётся zombie с 1 HP, затем выполняется production `CombatService.dealDamage` от реального тестового Player. Проверяются положительный применённый урон, смерть цели, новый независимый `TextDisplay` и сохранение отображения после удаления цели.
+2. **Path A / vanilla event:** создаётся отдельный zombie и наносится обычный Bukkit hit от тестового Player. Проверяется, что production `VanillaDamageListener` создаёт новый индикатор после MONITOR.
+3. **DoT:** создаётся отдельная цель, вызывается production `CombatService.applyDotDamage` со школой FIRE и проверяется отдельный индикатор DoT-пути.
+4. Для каждого из трёх индикаторов проверяется numeric-only текст, ожидаемый цвет школы, отсутствие vehicle/passenger-привязки и положительная величина `Display#getTeleportDuration()` для плавного перемещения.
+5. После каждого сценария проверяется появление именно нового `TextDisplay` по UUID-снимку до удара; старые активные индикаторы не могут удовлетворить проверку.
+
+Успешные маркеры: `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`, `PATH_A_DAMAGE_INDICATOR_PASS`, `DOT_DAMAGE_INDICATOR_PASS` и итоговый `DAMAGE_INDICATOR_MATRIX_PASS`. Workflow `build.yml` ждёт итоговый маркер до 30 секунд и завершает Watchtower с FAIL при `DAMAGE_INDICATOR_MATRIX_FAIL`, `LETHAL_ABILITY_DAMAGE_INDICATOR_FAIL`, `ERROR`/`SEVERE`, остановке Paper или тайм-ауте. Матрица проверяет presentation lifecycle на каждом entry point, но не заявляет проверку боевых формул или клиентского визуального восприятия на production-сервере.
+
 ## Workflow acceptance criteria
 
 The Watchtower job accepts the runtime only when all of the following are present in the same server log:
@@ -103,6 +115,7 @@ The Watchtower job accepts the runtime only when all of the following are presen
 - Seven `BURST_SCENARIO_PASS` records, `PATH_B_SETTLEMENT_MATRIX_PASS` and `BURST_CANCELLATION_MATRIX_PASS`
 - `BLACK_MASS_NESTED_CONTEXT_PASS`
 - Four `PATH_A_SETTLEMENT_SCENARIO_PASS` records and `PATH_A_SETTLEMENT_MATRIX_PASS`
+- `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`, `PATH_A_DAMAGE_INDICATOR_PASS`, `DOT_DAMAGE_INDICATOR_PASS` and `DAMAGE_INDICATOR_MATRIX_PASS`
 - The Path A increased-damage overage diagnostic
 
 The isolated runtime raises only the burst and single-hit limits in the test server's in-memory plugin configuration so the matrices test reservation settlement rather than an intentionally restrictive cap. No production configuration or balance value is changed.
@@ -124,3 +137,33 @@ These tolerances apply only to QA assertions; no production formula, passive per
 - The QA plugin and protocol client are never included in the production artifact.
 - Path B validates real Paper damage calls, defensive-pool deltas (health + absorption) and burst settlement. Path A validates event-listener settlement. The Black Mass probe validates nested ability-source attribution and lifesteal. Together they do not claim full formula correctness, PvP balance, or full production combat parity.
 - This is an isolated GitHub Actions Paper 26.2 runtime, not a test performed on the production RASKOL server.
+
+## Forge #4738 — PR #112 live regression runtime evidence (2026-12-04)
+
+Run: [47384250391](https://github.com/hayferdahmer/RaskolClasses/actions/runs/47384250391). PR head SHA: `bdb1bd8051a81e6387db9f5de02a738ca9447192`. Paper 26.2, Java 25.
+
+Confirmed markers:
+- `SUPPRESS_SCOPE_PASS`
+- `LISTENER_ORDER_PASS`
+- `DAMAGE_CAP_ORDER_PASS`
+- `PATH_B_SETTLEMENT_MATRIX_PASS` — seven scenario records.
+- `BURST_CANCELLATION_MATRIX_PASS`
+- `BLACK_MASS_NESTED_CONTEXT_PASS`
+- `PATH_A_SETTLEMENT_MATRIX_PASS` — four scenario records.
+- `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`
+- `PATH_A_DAMAGE_INDICATOR_PASS`
+- `DOT_DAMAGE_INDICATOR_PASS`
+- `DAMAGE_INDICATOR_MATRIX_PASS pathA=true pathB=true dot=true`
+
+The run completed Build & Test, Quality Gate and Watchtower successfully. The RIPS signing and release-publication jobs were skipped. Runtime log artifact ID: `15865119703`.
+
+### Characterization warnings retained
+
+The runtime log also records these non-failing characterization states:
+- `BLACK_MASS_DIRECT_NESTED_CHARACTERIZED`: direct nested delta included in parent.
+- `BLACK_MASS_CANCELLED_HIT_CHARACTERIZED`: no lifesteal on cancelled hit.
+- `BLACK_MASS_MULTI_COMPONENT_CHARACTERIZED`: one heal event per invocation.
+- `DOT_SUPPRESSION_CHARACTERIZED`: suppressed event still modified by ActiveEffectManager.
+- `PATH_A_MONITOR_PREAPPLICATION_CHARACTERIZED`: MONITOR observes event before health application.
+
+These are not marked PASS and were not fixed by this PR. Keep them visible as follow-up characterization; do not change production formulas or balance as part of this verification. This runtime evidence does not replace the owner's live smoke test.

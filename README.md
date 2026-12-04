@@ -25,7 +25,7 @@
 
 
 
-> **Статус разработки:** код в `main` сейчас собирается как **1.16.0-SNAPSHOT**. Это development-сборка, а не опубликованный релиз. Последний официальный GitHub Release — **[v1.15.8](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.15.8)**. Не устанавливайте SNAPSHOT на production: для сервера используйте только официальный подписанный JAR из GitHub Releases.
+> **Статус разработки:** `main` остаётся на **1.16.0-SNAPSHOT**. В отдельной ветке `release/1.16.0` подготовлен кандидат **1.16.0** (`b1141411`). Его release CI и RIPS signing-verification прошли; подписанный OFFICIAL verification JAR сформирован. Кандидат ещё не опубликован: live smoke test на Paper 26.2 + Java 25 и отдельное разрешение на публикацию остаются обязательными. Последний официальный GitHub Release — **[v1.15.8](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.15.8)**. Не устанавливайте SNAPSHOT или обычный CI build artifact на production.
 
 <p align="center">
   <i>«Присядь к огню, путник. За окном — две короны и одна война,<br/>
@@ -200,7 +200,7 @@
 <a id="progression"></a>
 
 <details>
-<summary><b>⚜ Прогрессия персонажа · 1.16.0 (в разработке)</b></summary>
+<summary><b>⚜ Прогрессия персонажа · кандидат 1.16.0</b></summary>
 
 **Уровень персонажа:** 1–60. Источник истины — профиль игрока в `plugins/RaskolClasses/characters.yml`. Уровень больше не вычисляется из AuraSkills, ванильного опыта Minecraft или среднего навыков. AuraSkills полностью удалён из интеграций плагина.
 
@@ -211,7 +211,7 @@
 - Квитанции квестовых наград хранятся в `processed-quest-rewards` того же файла; повторная доставка одного completion UUID не выдаёт XP повторно.
 - Команды администратора: `/rc xp view`, `/rc xp add`, `/rc xp set` (право `raskolclasses.admin.progression`).
 
-**Граница текущей реализации:** `characters.yml` — единое активное хранилище прогрессии, XP, основной специализации, рангов всех деревьев и квестового reward ledger (storage schema v3; schema профиля v1). `Spec2Storage` — совместимый фасад над `CharacterProfileStorage`; отдельная запись `spec2-storage.yml` больше не используется. При старте `Spec2StorageMigration` переносит данные из `spec2-storage.yml` и legacy `spec2.yml` с приоритетами, backup и архивацией только после подтверждённой записи. Class Lock определяет класс через единственную подтверждённую primary-группу `class_<NAME>`; при конфликте сохранённые ранги не удаляются. Live-проверка Class Lock на фактической конфигурации LuckPerms сервера относится к 1.16.1. Soul Tome `replace` — к 1.16.4. Официальный 1.16.0 ещё не опубликован: остаются финальные release gates, интеграционная проверка и RIPS signing.
+**Граница текущей реализации:** `characters.yml` — единое активное хранилище прогрессии, XP, основной специализации, рангов всех деревьев и квестового reward ledger (storage schema v3; schema профиля v1). `Spec2Storage` — совместимый фасад над `CharacterProfileStorage`; отдельная запись `spec2-storage.yml` больше не используется. При старте `Spec2StorageMigration` переносит данные из `spec2-storage.yml` и legacy `spec2.yml` с приоритетами, backup и архивацией только после подтверждённой записи. Class Lock определяет класс через единственную подтверждённую primary-группу `class_<NAME>`; при конфликте сохранённые ранги не удаляются. Live-проверка Class Lock на фактической конфигурации LuckPerms сервера относится к 1.16.1. Soul Tome `replace` — к 1.16.4. Кандидат 1.16.0 прошёл release-branch CI и RIPS signing-verification; подписанный OFFICIAL verification JAR сформирован. Live smoke test на реальном Paper 26.2 + Java 25 ещё не проведён. Релиз не опубликован, тег `v1.16.0` не создан.
 
 Подробности: [Class Lock](docs/architecture/V160_CLASS_LOCK.md) · [схема профиля](docs/architecture/V160_CHARACTER_PROFILE_STORAGE.md) · [кривая и награды](docs/architecture/V160_EXPERIENCE_PROGRESSION.md) · [операционный runbook](docs/RUNBOOK.md).
 

@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.AbstractArrow;
@@ -95,6 +96,7 @@ public final class CombatService implements Listener {
     private final PenTraitsService penTraits;
     private final DotService dots;
     private final ProcService procs;
+    private final DamageIndicatorService damageIndicators;
 
     public CombatService(RaskolClasses plugin, ResistService resists) {
         this.plugin = plugin;
@@ -103,6 +105,7 @@ public final class CombatService implements Listener {
         this.powers = new PowerService(plugin);
         this.caps = new DamageCaps(plugin);
         this.procs = new ProcService(plugin);
+        this.damageIndicators = new DamageIndicatorService(plugin);
         this.vanillaListener = new VanillaDamageListener(plugin, this, resists, avoidance, powers, caps);
         this.schoolConfig = new SchoolConfig(plugin);
         this.schoolImmunity = new SchoolImmunity(plugin);
@@ -420,6 +423,10 @@ public final class CombatService implements Listener {
         return penTraits;
     }
 
+    public DamageIndicatorService damageIndicators() {
+        return damageIndicators;
+    }
+
     public SchoolConfig schoolConfig() {
         return schoolConfig;
     }
@@ -576,6 +583,70 @@ public final class CombatService implements Listener {
         return safe.physical() + safe.magic() + truePart;
     }
 
+    /**
+     * Применяет один тик DoT через подавленный Paper carrier event и публикует
+     * индикатор только по собственному фактически снятому defensive pool.
+     * Вложенный урон отделяется существующим DamageAttribution LIFO-контрактом.
+     *
+     * @return фактически применённый урон в формульных единицах цели
+     */
+    public double applyDotDamage(LivingEntity target, Entity source, double carrierDamage, School school) {
+        if (target == null
+                || target.isDead()
+                || !Double.isFinite(carrierDamage)
+                || carrierDamage <= 0.0
+                || school == null) {
+            return 0.0;
+        }
+        Location indicatorLocation = target.getLocation().clone();
+        UUID indicatorTargetId = target.getUniqueId();
+        double scale = scaleOf(target);
+        if (!Double.isFinite(scale) || scale <= 0.0) {
+            scale = 1.0;
+        }
+
+        DamageAttribution.Scope attribution =
+                DamageAttribution.begin(target, target.getHealth(), target.getAbsorptionAmount());
+        double actualFormulaDamage = 0.0;
+        try {
+            target.setNoDamageTicks(0);
+            beginSuppress();
+            beginReflect();
+            try {
+                if (school.channel() == DamageType.PHYSICAL) {
+                    if (source != null) {
+                        target.damage(carrierDamage, source);
+                    } else {
+                        target.damage(carrierDamage);
+                    }
+                } else {
+                    org.bukkit.damage.DamageType magic = magicType();
+                    if (magic != null) {
+                        DamageSource.Builder builder = DamageSource.builder(magic);
+                        if (source != null) {
+                            builder = builder.withDirectEntity(source).withCausingEntity(source);
+                        }
+                        target.damage(carrierDamage, builder.build());
+                    } else if (source != null) {
+                        target.damage(carrierDamage, source);
+                    } else {
+                        target.damage(carrierDamage);
+                    }
+                }
+            } finally {
+                endReflect();
+                endSuppress();
+            }
+        } finally {
+            // DamageAttribution исключает вложенные CombatService.damage-вызовы.
+            actualFormulaDamage = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
+        }
+        if (actualFormulaDamage > 0.0) {
+            damageIndicators.showAt(indicatorLocation, indicatorTargetId, actualFormulaDamage, school);
+        }
+        return actualFormulaDamage;
+    }
+
     /* ------------------------- путь B (наши способности) ------------------------- */
 
     public double dealDamage(LivingEntity target, Entity source, DamageProfile profile) {
@@ -620,6 +691,8 @@ public final class CombatService implements Listener {
         if (safe.isEmpty()) {
             return 0.0;
         }
+        Location indicatorLocation = target.getLocation().clone();
+        UUID indicatorTargetId = target.getUniqueId();
         if (target instanceof Player tp) {
             GameMode gm = tp.getGameMode();
             if (gm == GameMode.SPECTATOR || gm == GameMode.CREATIVE) {
@@ -943,6 +1016,8 @@ public final class CombatService implements Listener {
             if (actualFormulaTaken <= 0.0 || actualTaken <= 0.0) {
                 return 0.0;
             }
+            damageIndicators.showAt(
+                    indicatorLocation, indicatorTargetId, actualFormulaTaken, damageIndicatorSchool(safe, castSchool));
 
             if (target instanceof Player victim && source instanceof LivingEntity) {
                 plugin.getPassives().onAbilityDamageTaken(victim, source, actualFormulaTaken);
@@ -1007,6 +1082,19 @@ public final class CombatService implements Listener {
      * 1.15.6 (Волна 7, аудит 2.6-33): channel+school резист профиля моба с pen/
      * schoolPen атакующего — зеркало моб-ветви пути A (VanillaDamageListener).
      */
+    static School damageIndicatorSchool(DamageProfile profile, School castSchool) {
+        if (profile.trueDamage() > 0.0 && profile.physical() <= 0.0 && profile.magic() <= 0.0) {
+            return School.TRUE;
+        }
+        if (castSchool != null) {
+            return castSchool;
+        }
+        if (profile.magic() > profile.physical()) {
+            return School.ARCANE;
+        }
+        return profile.physical() > 0.0 ? School.PHYSICAL : School.TRUE;
+    }
+
     private double profileChannelResist(CombatProfile prof, boolean physical, Entity source, School school) {
         double channel = physical ? prof.physResist() : prof.magicResist();
         double schoolR = prof.schoolResists().getOrDefault(school, 0.0);

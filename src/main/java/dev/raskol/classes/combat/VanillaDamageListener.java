@@ -4,9 +4,12 @@ package dev.raskol.classes.combat;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -55,6 +58,10 @@ public final class VanillaDamageListener implements Listener {
     private final SchoolConfig schoolConfig;
     private final SchoolImmunity immunity;
 
+    private record HitLocation(UUID entityId, Location location) {}
+
+    private final Map<EntityDamageEvent, HitLocation> damageLocations = new WeakHashMap<>();
+
     private static final long BURST_HANDLE_TTL_MILLIS = 30_000L;
 
     /** Одноразовые reservation handles привязаны к identity конкретного Paper event. */
@@ -86,6 +93,11 @@ public final class VanillaDamageListener implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof LivingEntity living) {
+            damageLocations.put(
+                    event,
+                    new HitLocation(living.getUniqueId(), living.getLocation().clone()));
+        }
         boolean suppressed = CombatService.isSuppressed();
         if (event instanceof EntityDamageByEntityEvent by) {
             // Регистрируем конкретное событие до HIGH-обработчиков, чтобы вложенный damage не унаследовал scope.
@@ -345,6 +357,20 @@ public final class VanillaDamageListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDamageMonitor(EntityDamageEvent event) {
+        HitLocation hitLocation = damageLocations.remove(event);
+        if (event.getEntity() instanceof LivingEntity target) {
+            double finalDamage = event.getFinalDamage();
+            double scale = caps.scaleOf(target);
+            double formulaDamage = scale > 0.0 ? finalDamage / scale : finalDamage;
+            if (DamageIndicatorService.isEligible(formulaDamage, event.isCancelled(), CombatService.isSuppressed())) {
+                School school = indicatorSchool(event);
+                Location indicatorLocation =
+                        hitLocation == null ? target.getLocation().clone() : hitLocation.location();
+                UUID targetId = hitLocation == null ? target.getUniqueId() : hitLocation.entityId();
+                combat.damageIndicators().showAt(indicatorLocation, targetId, formulaDamage, school);
+            }
+        }
+
         BurstRollbackTracker.Handle handle = burstRollbacks.take(event);
         if (handle == null) {
             return;
@@ -522,6 +548,24 @@ public final class VanillaDamageListener implements Listener {
         if (Math.abs(total - base) > 1e-9 && Double.isFinite(total) && total >= 0.0) {
             event.setDamage(total);
         }
+    }
+
+    private School indicatorSchool(EntityDamageEvent event) {
+        return indicatorSchool(
+                effectiveType(event), CombatService.currentCastSchool(), schoolConfig.schoolOf(event.getCause()));
+    }
+
+    static School indicatorSchool(DamageType type, School castSchool, School configuredSchool) {
+        if (castSchool != null) {
+            return castSchool;
+        }
+        if (type == DamageType.PHYSICAL) {
+            return School.PHYSICAL;
+        }
+        if (type == DamageType.TRUE) {
+            return School.TRUE;
+        }
+        return configuredSchool != null ? configuredSchool : School.ARCANE;
     }
 
     private Player resolveAttacker(EntityDamageByEntityEvent by) {

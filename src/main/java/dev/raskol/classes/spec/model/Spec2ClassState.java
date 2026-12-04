@@ -30,6 +30,29 @@ public final class Spec2ClassState {
         return java.util.Arrays.stream(Spec.forClass(playerClass)).map(Spec::id).toList();
     }
 
+    /**
+     * Покупка доступна в основной специализации всегда, а во вторичных —
+     * только после полного изучения ультимативного узла основной ветки.
+     */
+    public static boolean canPurchaseTree(
+            PlayerClass currentClass, String mainSpec, String treeId, boolean mainUltimatePurchased) {
+        if (!isMainSpecCompatible(currentClass, mainSpec)
+                || !treesOf(currentClass).contains(treeId)) {
+            return false;
+        }
+        return mainSpec.equals(treeId) || mainUltimatePurchased;
+    }
+
+    /** Проверяет, что изменяемое дерево совпадает с выбранной основной специализацией. */
+    public static boolean isSelectedMainSpec(String mainSpec, String treeId) {
+        return mainSpec != null && mainSpec.equals(treeId);
+    }
+
+    /** Проверяет, что дерево совпадает с основной специализацией и принадлежит текущему классу. */
+    public static boolean isSelectedMainSpec(PlayerClass currentClass, String mainSpec, String treeId) {
+        return isMainSpecCompatible(currentClass, mainSpec) && isSelectedMainSpec(mainSpec, treeId);
+    }
+
     public static boolean isMainSpecCompatible(PlayerClass currentClass, String mainSpec) {
         if (currentClass == null) {
             return false;
