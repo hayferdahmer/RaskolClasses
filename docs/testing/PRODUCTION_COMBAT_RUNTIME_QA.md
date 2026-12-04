@@ -95,18 +95,17 @@ The helper asserts each scenario's event identity, cancellation state, final dam
 
 The final marker is `[RASKOL-COMBAT-QA] PATH_A_SETTLEMENT_MATRIX_PASS`. Any failed assertion emits `PATH_A_SETTLEMENT_MATRIX_FAIL`.
 
-## Lethal ability damage indicator probe
+## Damage Indicators — production path matrix
 
-После успешной Path A settlement matrix Watchtower запускает дополнительную проверку на том же изолированном Paper 26.2 сервере.
+После успешной Path A settlement matrix Watchtower проверяет все три production entry points на том же изолированном Paper 26.2 сервере. `damage-indicators.enabled` временно включается только в памяти тестового сервера; исходное значение восстанавливается в общем cleanup.
 
-1. Временно включает `damage-indicators.enabled` только в памяти тестового сервера и сохраняет исходное значение для cleanup.
-2. Создаёт отдельного zombie с 1 HP и наносит ему lethal-hit через production `CombatService.dealDamage` от реального тестового Player.
-3. Проверяет, что фактически применённый урон положительный, цель умерла, а после удара появился новый Paper `TextDisplay`.
-4. Проверяет, что текст индикатора состоит только из цифр и десятичной точки, без значков, критических маркеров и других символов.
-5. Проверяет, что TextDisplay не является passenger цели, удаляет цель и убеждается, что индикатор остаётся valid ещё минимум два тика.
-6. Cleanup восстанавливает исходное значение `damage-indicators.enabled`; тестовый zombie удаляется.
+1. **Path B / lethal-hit:** создаётся zombie с 1 HP, затем выполняется production `CombatService.dealDamage` от реального тестового Player. Проверяются положительный применённый урон, смерть цели, новый независимый `TextDisplay` и сохранение отображения после удаления цели.
+2. **Path A / vanilla event:** создаётся отдельный zombie и наносится обычный Bukkit hit от тестового Player. Проверяется, что production `VanillaDamageListener` создаёт новый индикатор после MONITOR.
+3. **DoT:** создаётся отдельная цель, вызывается production `CombatService.applyDotDamage` со школой FIRE и проверяется отдельный индикатор DoT-пути.
+4. Для каждого из трёх индикаторов проверяется numeric-only текст, ожидаемый цвет школы, отсутствие vehicle/passenger-привязки и положительная величина `Display#getTeleportDuration()` для плавного перемещения.
+5. После каждого сценария проверяется появление именно нового `TextDisplay` по UUID-снимку до удара; старые активные индикаторы не могут удовлетворить проверку.
 
-Успешная проверка выводит `[RASKOL-COMBAT-QA] LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`. Workflow `build.yml` ждёт этот маркер до 30 секунд и завершает Watchtower с FAIL при маркере `LETHAL_ABILITY_DAMAGE_INDICATOR_FAIL`, `ERROR`/`SEVERE`, остановке Paper или тайм-ауте. Этот probe подтверждает именно жизненный цикл отображения lethal ability hit, а не боевые формулы.
+Успешные маркеры: `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`, `PATH_A_DAMAGE_INDICATOR_PASS`, `DOT_DAMAGE_INDICATOR_PASS` and `DAMAGE_INDICATOR_MATRIX_PASS`, `PATH_A_DAMAGE_INDICATOR_PASS`, `DOT_DAMAGE_INDICATOR_PASS` и итоговый `DAMAGE_INDICATOR_MATRIX_PASS`. Workflow `build.yml` ждёт итоговый маркер до 30 секунд и завершает Watchtower с FAIL при `DAMAGE_INDICATOR_MATRIX_FAIL`, `LETHAL_ABILITY_DAMAGE_INDICATOR_FAIL`, `ERROR`/`SEVERE`, остановке Paper или тайм-ауте. Матрица проверяет presentation lifecycle на каждом entry point, но не заявляет проверку боевых формул или клиентского визуального восприятия на production-сервере.
 
 ## Workflow acceptance criteria
 
