@@ -103,7 +103,7 @@ public final class SpecsTab implements BookTabView {
         }
     }
 
-    private static List<Spec> specsFor(PlayerClass pc) {
+    static List<Spec> specsFor(PlayerClass pc) {
         return Arrays.asList(Spec.forClass(pc));
     }
 

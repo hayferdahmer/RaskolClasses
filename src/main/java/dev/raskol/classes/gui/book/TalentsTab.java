@@ -95,6 +95,28 @@ public final class TalentsTab implements BookTabView {
         RESET_ALL_ARM.remove(uuid);
     }
 
+    /** Изменяет только дерево просмотра; основная специализация хранится отдельно в Spec2Storage. */
+    static void selectView(UUID uuid, String treeId) {
+        if (uuid == null || treeId == null) {
+            return;
+        }
+        VIEW_SPEC.put(uuid, treeId);
+        VIEW_ROW.put(uuid, 1);
+        NODE_RESET_ARM.remove(uuid);
+        RESET_ARM.remove(uuid);
+        RESET_ALL_ARM.remove(uuid);
+    }
+
+    /** Возвращает выбранное дерево просмотра или безопасно откатывается к основной специализации. */
+    static String resolveViewSpec(UUID uuid, String mainSpec, List<String> classTreeIds) {
+        String requested = VIEW_SPEC.get(uuid);
+        if (requested == null || !classTreeIds.contains(requested)) {
+            requested = mainSpec;
+        }
+        VIEW_SPEC.put(uuid, requested);
+        return requested;
+    }
+
     /** Сбрасывает временный выбор дерева после смены основной специализации. */
     static void resetView(UUID uuid) {
         if (uuid == null) {
@@ -166,12 +188,7 @@ public final class TalentsTab implements BookTabView {
                                     List.of("Проверь выбранный класс и основную специализацию")));
             return;
         }
-        String requestedSpec = VIEW_SPEC.get(uuid);
-        if (requestedSpec == null || !allSpecs.contains(requestedSpec)) {
-            requestedSpec = main;
-        }
-        final String currentSpec = requestedSpec;
-        VIEW_SPEC.put(uuid, currentSpec);
+        final String currentSpec = resolveViewSpec(uuid, main, allSpecs);
         int specIdx = allSpecs.indexOf(currentSpec);
         boolean secondaryUnlocked = svc.secondaryTreesUnlocked(uuid);
         boolean secondaryLocked = !currentSpec.equals(main) && !secondaryUnlocked;
@@ -464,11 +481,7 @@ public final class TalentsTab implements BookTabView {
         // Селектор меняет только просматриваемое дерево; mainSpec остаётся неизменным.
         int specSlotIndex = BookSlots.indexOf(BookSlots.SPEC_SLOTS, slot);
         if (left && specSlotIndex >= 0 && specSlotIndex < allSpecs.size()) {
-            VIEW_SPEC.put(uuid, allSpecs.get(specSlotIndex));
-            VIEW_ROW.put(uuid, 1);
-            NODE_RESET_ARM.remove(uuid);
-            RESET_ARM.remove(uuid);
-            RESET_ALL_ARM.remove(uuid);
+            selectView(uuid, allSpecs.get(specSlotIndex));
             ctx.refresh();
             return;
         }
