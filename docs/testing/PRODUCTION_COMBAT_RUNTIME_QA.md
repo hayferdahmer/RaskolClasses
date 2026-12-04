@@ -137,3 +137,33 @@ These tolerances apply only to QA assertions; no production formula, passive per
 - The QA plugin and protocol client are never included in the production artifact.
 - Path B validates real Paper damage calls, defensive-pool deltas (health + absorption) and burst settlement. Path A validates event-listener settlement. The Black Mass probe validates nested ability-source attribution and lifesteal. Together they do not claim full formula correctness, PvP balance, or full production combat parity.
 - This is an isolated GitHub Actions Paper 26.2 runtime, not a test performed on the production RASKOL server.
+
+## Forge #4738 — PR #112 live regression runtime evidence (2026-12-04)
+
+Run: [47384250391](https://github.com/hayferdahmer/RaskolClasses/actions/runs/47384250391). PR head SHA: `bdb1bd8051a81e6387db9f5de02a738ca9447192`. Paper 26.2, Java 25.
+
+Confirmed markers:
+- `SUPPRESS_SCOPE_PASS`
+- `LISTENER_ORDER_PASS`
+- `DAMAGE_CAP_ORDER_PASS`
+- `PATH_B_SETTLEMENT_MATRIX_PASS` — seven scenario records.
+- `BURST_CANCELLATION_MATRIX_PASS`
+- `BLACK_MASS_NESTED_CONTEXT_PASS`
+- `PATH_A_SETTLEMENT_MATRIX_PASS` — four scenario records.
+- `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS`
+- `PATH_A_DAMAGE_INDICATOR_PASS`
+- `DOT_DAMAGE_INDICATOR_PASS`
+- `DAMAGE_INDICATOR_MATRIX_PASS pathA=true pathB=true dot=true`
+
+The run completed Build & Test, Quality Gate and Watchtower successfully. The RIPS signing and release-publication jobs were skipped. Runtime log artifact ID: `15865119703`.
+
+### Characterization warnings retained
+
+The runtime log also records these non-failing characterization states:
+- `BLACK_MASS_DIRECT_NESTED_CHARACTERIZED`: direct nested delta included in parent.
+- `BLACK_MASS_CANCELLED_HIT_CHARACTERIZED`: no lifesteal on cancelled hit.
+- `BLACK_MASS_MULTI_COMPONENT_CHARACTERIZED`: one heal event per invocation.
+- `DOT_SUPPRESSION_CHARACTERIZED`: suppressed event still modified by ActiveEffectManager.
+- `PATH_A_MONITOR_PREAPPLICATION_CHARACTERIZED`: MONITOR observes event before health application.
+
+These are not marked PASS and were not fixed by this PR. Keep them visible as follow-up characterization; do not change production formulas or balance as part of this verification. This runtime evidence does not replace the owner's live smoke test.
