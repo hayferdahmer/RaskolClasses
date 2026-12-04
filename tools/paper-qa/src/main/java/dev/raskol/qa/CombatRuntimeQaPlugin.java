@@ -5,6 +5,7 @@ package dev.raskol.qa;
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.combat.CombatService;
 import dev.raskol.classes.combat.DamageProfile;
+import dev.raskol.classes.combat.school.School;
 import dev.raskol.classes.event.CustomHealEvent;
 import dev.raskol.classes.effect.ActiveEffectManager;
 import dev.raskol.classes.effect.EffectType;
