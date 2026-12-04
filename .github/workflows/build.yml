@@ -13,12 +13,6 @@ name: RASKOL Forge | Build & Release
 
 on:
   workflow_dispatch:
-    inputs:
-      format_only:
-        description: 'Apply Spotless to the six reviewed files and commit formatting only'
-        required: false
-        type: boolean
-        default: false
   # Feature branches are validated by their PR, avoiding a duplicate full build.
   # Main remains continuously validated; version tags retain the release pipeline.
   push:
@@ -37,59 +31,10 @@ permissions:
   contents: read
 
 jobs:
-  format-only:
-    name: Temporary Spotless formatting (PR #112 only)
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/1.16.0-live-smoke-regressions' && inputs.format_only
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout PR #112 branch
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ github.ref_name }}
-          persist-credentials: true
-      - name: Set up JDK 25
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-      - name: Apply Spotless formatting
-        run: mvn -Pdev -B spotless:apply
-      - name: Verify formatting scope and commit
-        shell: bash
-        run: |
-          set -euo pipefail
-          allowed=$(printf '%s\n' \
-            'src/main/java/dev/raskol/classes/gui/book/TalentsTab.java' \
-            'src/main/java/dev/raskol/classes/gui/book/BookSlots.java' \
-            'src/main/java/dev/raskol/classes/combat/VanillaDamageListener.java' \
-            'src/main/java/dev/raskol/classes/spec/model/Spec2ClassState.java' \
-            'src/main/java/dev/raskol/classes/spec/service/Spec2Service.java' \
-            'src/test/java/dev/raskol/classes/spec/model/Spec2ClassStateTest.java' | sort)
-          changed=$(git diff --name-only | sort)
-          if [[ -z "$changed" ]]; then
-            echo '::error::Spotless produced no changes; inspect the current formatter report.'
-            exit 1
-          fi
-          if [[ "$changed" != "$allowed" ]]; then
-            echo '::error::Unexpected formatting scope; refusing to commit.'
-            printf 'Changed files:\n%s\n' "$changed"
-            exit 1
-          fi
-          git diff --check
-          git diff --stat
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- src/main/java/dev/raskol/classes/gui/book/TalentsTab.java src/main/java/dev/raskol/classes/gui/book/BookSlots.java src/main/java/dev/raskol/classes/combat/VanillaDamageListener.java src/main/java/dev/raskol/classes/spec/model/Spec2ClassState.java src/main/java/dev/raskol/classes/spec/service/Spec2Service.java src/test/java/dev/raskol/classes/spec/model/Spec2ClassStateTest.java
-          git commit -m 'style: apply Spotless formatting'
-          git push origin "HEAD:${GITHUB_REF_NAME}"
   # -----------------------------------------------------------
   # Основной job: license gate + RIPS policy tests + build.
   # -----------------------------------------------------------
   build:
-    if: ${{ !inputs.format_only }}
     name: Build & Test (Java 25)
     runs-on: ubuntu-24.04
     steps:
@@ -223,7 +168,6 @@ jobs:
   # Блокирует PR, OFFICIAL signing verification и публикацию релиза.
   # -----------------------------------------------------------
   code-quality:
-    if: ${{ !inputs.format_only }}
     name: Quality Gate (Spotless + SpotBugs)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -289,7 +233,6 @@ jobs:
   # Uses an explicitly authorized DEVELOPMENT artifact; never a release key.
   # -----------------------------------------------------------
   paper-runtime-qa:
-    if: ${{ !inputs.format_only }}
     name: RASKOL Watchtower | Paper 26.2 Runtime
     needs: [build]
     runs-on: ubuntu-24.04
