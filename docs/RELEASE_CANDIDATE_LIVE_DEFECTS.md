@@ -150,3 +150,16 @@ Damage Indicators требуют проверки lethal-hit lifecycle: Path B �
 - Новые unit/storage и Paper Watchtower проверки добавлены; результат CI на feature branch ожидается.
 - PR #110 остаётся Draft. `main`, тег `v1.16.0`, GitHub Release и production publication не затрагиваются.
 - Новый verification artifact не создавался. Запуск Forge, который автоматически создаёт verification artifact, требует отдельного согласования.
+
+## Актуальный статус PR #112 — 2026-12-04
+
+- PR #112 остаётся Draft/open, base `release/1.16.0`; актуальная ветка — `fix/1.16.0-live-smoke-regressions`.
+- Forge #4738 на PR head SHA `bdb1bd8051a81e6387db9f5de02a738ca9447192`: Build & Test PASS, Quality Gate PASS, Paper 26.2 Watchtower PASS.
+- Watchtower подтвердил lethal Path B, vanilla Path A и DoT Damage Indicators; общий marker: `DAMAGE_INDICATOR_MATRIX_PASS pathA=true pathB=true dot=true`.
+- Path B settlement: 7/7; Path A settlement: 4/4; Black Mass main integration/nested-context probe PASS.
+- Characterization warnings по Black Mass nested/cancelled/multi-component, DoT suppression и Path A MONITOR-before-health-application сохранены как открытые наблюдения, а не устранённые дефекты.
+- Дополнительный storage regression test независимости сброса одного дерева добавлен коммитом `f8f1f145e2ff0126a417c5f8d33474645d22add7`; ожидает CI на новом SHA.
+- RIPS signing/publication jobs в Forge #4738 SKIPPED; новый verification artifact не создавался.
+- Следующие gates: повторный Forge на окончательном SHA, финальное ревью diff и повторный live smoke test владельца после отдельного решения по verification artifact.
+
+PR #112 не переводить в Ready и не сливать без отдельного разрешения. `main`, тег `v1.16.0`, GitHub Release, production JAR и серверный deploy не затрагивать.
