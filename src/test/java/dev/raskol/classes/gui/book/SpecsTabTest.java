@@ -18,7 +18,9 @@ class SpecsTabTest {
     void specializationTabKeepsAllThreeMageTreesVisibleRegardlessOfMainSpec() {
         List<Spec> visible = SpecsTab.specsFor(PlayerClass.MAGE);
 
-        assertEquals(List.of("arcane", "fire", "frost"), visible.stream().map(Spec::id).toList());
+        assertEquals(
+                List.of("arcane", "fire", "frost"),
+                visible.stream().map(Spec::id).toList());
         assertTrue(visible.contains(Spec.FIRE));
         assertTrue(visible.contains(Spec.ARCANE));
         assertTrue(visible.contains(Spec.FROST));
