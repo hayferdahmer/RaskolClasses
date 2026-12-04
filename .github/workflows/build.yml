@@ -12,14 +12,14 @@
 name: RASKOL Forge | Build & Release
 
 on:
+  workflow_dispatch:
   # Feature branches are validated by their PR, avoiding a duplicate full build.
   # Main remains continuously validated; version tags retain the release pipeline.
   push:
     branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ main ]
-  workflow_dispatch:
+    branches: [ main, release/1.16.0 ]
 
 # Cancel obsolete runs for the same PR/ref; tags remain isolated by their ref.
 concurrency:
@@ -491,7 +491,37 @@ jobs:
           fi
           echo "Paper 26.2 Path A settlement matrix and overage diagnostic: PASS"
           grep -E 'PATH_A_SETTLEMENT_SCENARIO_PASS|PATH_A_SETTLEMENT_MATRIX_PASS' server.log
-          echo "Paper 26.2 combined combat runtime QA (suppression + Path B + Black Mass + Path A): PASS"
+          DAMAGE_INDICATOR_READY=0
+          for attempt in $(seq 1 30); do
+            if grep -Fq "[RASKOL-COMBAT-QA] DAMAGE_INDICATOR_MATRIX_PASS" server.log; then
+              DAMAGE_INDICATOR_READY=1
+              break
+            fi
+            if grep -Fq "[RASKOL-COMBAT-QA] DAMAGE_INDICATOR_MATRIX_FAIL" server.log \
+              || grep -Fq "[RASKOL-COMBAT-QA] LETHAL_ABILITY_DAMAGE_INDICATOR_FAIL" server.log \
+              || grep -Eq 'ERROR|SEVERE' server.log; then
+              cat server.log
+              cat bot.log
+              echo "::error::Paper lethal ability damage indicator probe failed."
+              exit 1
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat server.log
+              cat bot.log
+              echo "::error::Paper exited during lethal ability damage indicator probe."
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$DAMAGE_INDICATOR_READY" -ne 1 ]; then
+            cat server.log
+            cat bot.log
+            echo "::error::Paper lethal ability damage indicator probe did not complete."
+            exit 1
+          fi
+          echo "Paper 26.2 Path A settlement and complete damage indicator matrix: PASS"
+          grep -E 'PATH_A_SETTLEMENT_SCENARIO_PASS|PATH_A_SETTLEMENT_MATRIX_PASS|LETHAL_ABILITY_DAMAGE_INDICATOR_PASS|PATH_A_DAMAGE_INDICATOR_PASS|DOT_DAMAGE_INDICATOR_PASS|DAMAGE_INDICATOR_MATRIX_PASS' server.log
+          echo "Paper 26.2 combined combat runtime QA (suppression + Path B + Black Mass + Path A + lethal indicators): PASS"
           cat bot.log
 
       - name: Upload Paper runtime log

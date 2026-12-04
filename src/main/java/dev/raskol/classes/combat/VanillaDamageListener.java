@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.combat;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -57,7 +57,10 @@ public final class VanillaDamageListener implements Listener {
     private final DamageCaps caps;
     private final SchoolConfig schoolConfig;
     private final SchoolImmunity immunity;
-    private final Set<EntityDamageEvent> criticalEvents = Collections.newSetFromMap(new WeakHashMap<>());
+
+    private record HitLocation(UUID entityId, Location location) {}
+
+    private final Map<EntityDamageEvent, HitLocation> damageLocations = new WeakHashMap<>();
 
     private static final long BURST_HANDLE_TTL_MILLIS = 30_000L;
 
@@ -90,6 +93,11 @@ public final class VanillaDamageListener implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof LivingEntity living) {
+            damageLocations.put(
+                    event,
+                    new HitLocation(living.getUniqueId(), living.getLocation().clone()));
+        }
         boolean suppressed = CombatService.isSuppressed();
         if (event instanceof EntityDamageByEntityEvent by) {
             // Регистрируем конкретное событие до HIGH-обработчиков, чтобы вложенный damage не унаследовал scope.
@@ -349,15 +357,17 @@ public final class VanillaDamageListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDamageMonitor(EntityDamageEvent event) {
-        boolean critical = criticalEvents.remove(event);
+        HitLocation hitLocation = damageLocations.remove(event);
         if (event.getEntity() instanceof LivingEntity target) {
             double finalDamage = event.getFinalDamage();
             double scale = caps.scaleOf(target);
             double formulaDamage = scale > 0.0 ? finalDamage / scale : finalDamage;
             if (DamageIndicatorService.isEligible(formulaDamage, event.isCancelled(), CombatService.isSuppressed())) {
                 School school = indicatorSchool(event);
-                Entity source = event instanceof EntityDamageByEntityEvent by ? sourceEntity(by) : null;
-                combat.damageIndicators().show(target, source, formulaDamage, school, critical);
+                Location indicatorLocation =
+                        hitLocation == null ? target.getLocation().clone() : hitLocation.location();
+                UUID targetId = hitLocation == null ? target.getUniqueId() : hitLocation.entityId();
+                combat.damageIndicators().showAt(indicatorLocation, targetId, formulaDamage, school);
             }
         }
 
@@ -526,7 +536,6 @@ public final class VanillaDamageListener implements Listener {
         }
 
         if (crit) {
-            criticalEvents.add(event);
             double baseMult = type == DamageType.PHYSICAL ? meleeMult(attacker) : spellMult(attacker);
             total *= baseMult;
             combat.critFeedback(attacker, type == DamageType.PHYSICAL);

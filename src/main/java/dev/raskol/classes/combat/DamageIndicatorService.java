@@ -24,7 +24,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 
 /**
- * Отображает подтверждённый итоговый урон над целью.
+ * Отображает подтверждённый итоговый урон в точке попадания независимо от жизни цели.
  *
  * <p>Path B публикует результат после измерения фактически применённого урона;
  * Path A — из MONITOR после завершения обработки Paper damage event.
@@ -39,7 +39,7 @@ public final class DamageIndicatorService {
     private static final double DEFAULT_HEIGHT = 1.8;
     private static final int DEFAULT_MAX_ACTIVE = 256;
     private static final int DEFAULT_MAX_PER_TARGET = 6;
-    private static final long CLEANUP_PERIOD_TICKS = 5L;
+    private static final long CLEANUP_PERIOD_TICKS = 1L;
 
     private final RaskolClasses plugin;
     private final Map<TextDisplay, ActiveDisplay> activeDisplays = new LinkedHashMap<>();
@@ -55,9 +55,26 @@ public final class DamageIndicatorService {
         show(target, null, damage, school, critical);
     }
 
+    /**
+     * Совместимый фасад для старых вызывающих сторон. Индикатор не привязывается
+     * пассажиром к цели: это позволяет пережить lethal-hit и анимироваться в точке удара.
+     */
     public void show(
             LivingEntity target, org.bukkit.entity.Entity source, double damage, School school, boolean critical) {
-        if (target == null
+        if (target == null) {
+            return;
+        }
+        showAt(target.getLocation().clone(), target.getUniqueId(), damage, school);
+    }
+
+    /**
+     * Публикует подтверждённый урон по заранее сохранённой точке попадания.
+     * Не требует, чтобы цель оставалась valid/alive после применения урона.
+     */
+    public void showAt(Location hitLocation, UUID targetId, double damage, School school) {
+        if (hitLocation == null
+                || hitLocation.getWorld() == null
+                || targetId == null
                 || !isEligible(damage, false, false)
                 || !plugin.getConfig().getBoolean("damage-indicators.enabled", true)) {
             return;
@@ -68,9 +85,6 @@ public final class DamageIndicatorService {
             plugin.getLogger().fine("[DamageIndicators] Пропущен вызов вне основного потока");
             return;
         }
-        if (!target.isValid()) {
-            return;
-        }
 
         int duration = Math.max(
                 5, Math.min(60, plugin.getConfig().getInt("damage-indicators.duration-ticks", DEFAULT_DURATION_TICKS)));
@@ -79,8 +93,7 @@ public final class DamageIndicatorService {
                 Math.min(1024, plugin.getConfig().getInt("damage-indicators.max-active-displays", DEFAULT_MAX_ACTIVE)));
         int maxPerTarget = Math.max(
                 1, Math.min(16, plugin.getConfig().getInt("damage-indicators.max-per-target", DEFAULT_MAX_PER_TARGET)));
-        UUID targetId = target.getUniqueId();
-        expireDisplays();
+        expireDisplays(false);
         int targetCount = budget.countFor(targetId);
         ensureCleanupTask();
 
@@ -88,32 +101,38 @@ public final class DamageIndicatorService {
         double height =
                 Double.isFinite(configuredHeight) ? Math.max(0.8, Math.min(3.5, configuredHeight)) : DEFAULT_HEIGHT;
         double slotOffset = Math.min(targetCount, maxPerTarget - 1) * 0.18;
-        Location location = target.getLocation().clone().add(0.0, height + slotOffset, 0.0);
+        Location location = hitLocation.clone().add(0.0, height + slotOffset, 0.0);
         NamedTextColor color = colorFor(school);
-        String amount = formatDamage(damage);
-        String label = critical ? "✦ " + amount + "!" : amount;
-        Component text = Component.text(label, color).decorate(TextDecoration.BOLD);
+        // Только число и цвет школы. Криты не добавляют к цифре символы или суффиксы.
+        Component text = Component.text(formatDamage(damage), color).decorate(TextDecoration.BOLD);
 
         TextDisplay display = null;
         try {
-            display = target.getWorld().spawn(location, TextDisplay.class, hologram -> {
+            display = location.getWorld().spawn(location, TextDisplay.class, hologram -> {
                 hologram.text(text);
                 hologram.setBillboard(Display.Billboard.CENTER);
                 hologram.setSeeThrough(true);
+                hologram.setDefaultBackground(false);
                 hologram.setShadowed(true);
                 hologram.setPersistent(false);
                 hologram.setInvulnerable(true);
                 hologram.setSilent(true);
+                // Paper interpolates the teleport client-side: the number scrolls upward.
+                hologram.setTeleportDuration(Math.min(59, Math.max(0, duration - 1)));
             });
-            // Если конкретная сущность не допускает пассажира, display остаётся
-            // в точке удара и всё равно удаляется общим lifecycle owner.
-            target.addPassenger(display);
+            Location scrollDestination = location.clone().add(0.0, 0.65, 0.0);
             long displayId = nextDisplayId++;
             for (long evictedId : budget.register(displayId, targetId, maxActive, maxPerTarget)) {
                 removeById(evictedId);
             }
             activeDisplays.put(
-                    display, new ActiveDisplay(displayId, targetId, System.currentTimeMillis() + duration * 50L));
+                    display,
+                    new ActiveDisplay(
+                            displayId,
+                            targetId,
+                            System.currentTimeMillis() + duration * 50L,
+                            scrollDestination,
+                            false));
         } catch (RuntimeException failure) {
             if (display != null && display.isValid()) {
                 display.remove();
@@ -145,23 +164,34 @@ public final class DamageIndicatorService {
     private void ensureCleanupTask() {
         if (cleanupTask == null || cleanupTask.isCancelled()) {
             cleanupTask = Bukkit.getScheduler()
-                    .runTaskTimer(plugin, this::expireDisplays, CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);
+                    .runTaskTimer(plugin, (Runnable) this::expireDisplays, CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);
         }
     }
 
     private void expireDisplays() {
+        expireDisplays(true);
+    }
+
+    private void expireDisplays(boolean startPendingScroll) {
         long now = System.currentTimeMillis();
         Iterator<Map.Entry<TextDisplay, ActiveDisplay>> iterator =
                 activeDisplays.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<TextDisplay, ActiveDisplay> entry = iterator.next();
             TextDisplay display = entry.getKey();
-            if (entry.getValue().expiresAtMillis() <= now || !display.isValid()) {
+            ActiveDisplay active = entry.getValue();
+            if (active.expiresAtMillis() <= now || !display.isValid()) {
                 iterator.remove();
-                budget.remove(entry.getValue().id());
+                budget.remove(active.id());
                 if (display.isValid()) {
                     display.remove();
                 }
+            } else if (startPendingScroll && !active.scrollStarted()) {
+                // Spawn is sent in the current tick; start the interpolated move
+                // on the next tick so clients receive both positions.
+                display.teleport(active.scrollDestination());
+                entry.setValue(new ActiveDisplay(
+                        active.id(), active.targetId(), active.expiresAtMillis(), active.scrollDestination(), true));
             }
         }
         if (activeDisplays.isEmpty() && cleanupTask != null) {
@@ -211,8 +241,9 @@ public final class DamageIndicatorService {
 
     static String formatDamage(double damage) {
         BigDecimal rounded = BigDecimal.valueOf(damage).setScale(1, RoundingMode.HALF_UP);
-        return damage > 0.0 && rounded.signum() == 0 ? "<0.1" : rounded.toPlainString();
+        return damage > 0.0 && rounded.signum() == 0 ? "0.1" : rounded.toPlainString();
     }
 
-    private record ActiveDisplay(long id, UUID targetId, long expiresAtMillis) {}
+    private record ActiveDisplay(
+            long id, UUID targetId, long expiresAtMillis, Location scrollDestination, boolean scrollStarted) {}
 }

@@ -4,6 +4,8 @@ package dev.raskol.classes.character.profile;
 
 import java.io.File;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -422,6 +424,36 @@ public final class CharacterProfileStorage {
                 .computeIfAbsent(playerId, ignored -> new LinkedHashMap<>())
                 .put(treeId, cleanRanks);
         markDirty();
+    }
+
+    /**
+     * Удаляет ранги перечисленных деревьев под одной блокировкой и помечает
+     * единый snapshot грязным ровно один раз. Основную специализацию не меняет.
+     */
+    public synchronized void clearSpecializationRanks(UUID playerId, Collection<String> treeIds) {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(treeIds, "treeIds");
+        List<String> safeTreeIds = new ArrayList<>(treeIds.size());
+        for (String treeId : treeIds) {
+            if (!isValidStorageKey(treeId)) {
+                throw new IllegalArgumentException("Некорректный идентификатор дерева специализации");
+            }
+            safeTreeIds.add(treeId);
+        }
+        Map<String, Map<String, Integer>> existingTrees = specializationRanks.get(playerId);
+        if (existingTrees == null) {
+            return;
+        }
+        boolean changed = false;
+        for (String treeId : safeTreeIds) {
+            changed |= existingTrees.remove(treeId) != null;
+        }
+        if (changed) {
+            if (existingTrees.isEmpty()) {
+                specializationRanks.remove(playerId);
+            }
+            markDirty();
+        }
     }
 
     public synchronized List<String> storedSpecializationTreeIds(UUID playerId) {

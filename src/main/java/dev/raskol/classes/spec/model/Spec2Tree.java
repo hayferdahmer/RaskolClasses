@@ -81,6 +81,30 @@ public record Spec2Tree(String id, List<Spec2Node> nodes) {
     }
 
     /**
+     * Проверяет, полностью ли прокачан узел типа ultimate в этом дереве.
+     * Открытие шестого ряда само по себе не считается изучением ульты.
+     */
+    public boolean hasPurchasedUltimate(Map<String, Integer> ranks) {
+        return hasPurchasedUltimate(ranks, Set.of());
+    }
+
+    /** Стоп-лист учитывается: заблокированный узел не может открыть вторичные деревья. */
+    public boolean hasPurchasedUltimate(Map<String, Integer> ranks, Set<String> disabledNodes) {
+        if (ranks == null || ranks.isEmpty()) {
+            return false;
+        }
+        Set<String> disabled = disabledNodes == null ? Set.of() : disabledNodes;
+        for (Spec2Node node : nodes) {
+            if (node.isUltimate()
+                    && !disabled.contains(node.id())
+                    && ranks.getOrDefault(node.id(), 0) >= node.maxRank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * 1.14.8-fix (P0-6B): пререквизиты узла выполнены?
      * Пререквизит из стоп-листа (disabledNodes) считается выполненным —
      * он вырезан из дерева, а не «не куплен».

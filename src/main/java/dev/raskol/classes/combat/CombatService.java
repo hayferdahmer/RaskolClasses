@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.AbstractArrow;
@@ -597,6 +598,8 @@ public final class CombatService implements Listener {
                 || school == null) {
             return 0.0;
         }
+        Location indicatorLocation = target.getLocation().clone();
+        UUID indicatorTargetId = target.getUniqueId();
         double scale = scaleOf(target);
         if (!Double.isFinite(scale) || scale <= 0.0) {
             scale = 1.0;
@@ -639,7 +642,7 @@ public final class CombatService implements Listener {
             actualFormulaDamage = attribution.finish(target.getHealth(), target.getAbsorptionAmount()) / scale;
         }
         if (actualFormulaDamage > 0.0) {
-            damageIndicators.show(target, source, actualFormulaDamage, school, false);
+            damageIndicators.showAt(indicatorLocation, indicatorTargetId, actualFormulaDamage, school);
         }
         return actualFormulaDamage;
     }
@@ -688,6 +691,8 @@ public final class CombatService implements Listener {
         if (safe.isEmpty()) {
             return 0.0;
         }
+        Location indicatorLocation = target.getLocation().clone();
+        UUID indicatorTargetId = target.getUniqueId();
         if (target instanceof Player tp) {
             GameMode gm = tp.getGameMode();
             if (gm == GameMode.SPECTATOR || gm == GameMode.CREATIVE) {
@@ -1011,8 +1016,8 @@ public final class CombatService implements Listener {
             if (actualFormulaTaken <= 0.0 || actualTaken <= 0.0) {
                 return 0.0;
             }
-            damageIndicators.show(
-                    target, source, actualFormulaTaken, damageIndicatorSchool(safe, castSchool), physCrit || magicCrit);
+            damageIndicators.showAt(
+                    indicatorLocation, indicatorTargetId, actualFormulaTaken, damageIndicatorSchool(safe, castSchool));
 
             if (target instanceof Player victim && source instanceof LivingEntity) {
                 plugin.getPassives().onAbilityDamageTaken(victim, source, actualFormulaTaken);
