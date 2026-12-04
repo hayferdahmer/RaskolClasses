@@ -82,18 +82,19 @@ class Spec2ClassStateTest {
 
     @Test
     void onlyAFullRankUltimateNodeUnlocksTheSecondaryTrees() {
-        Spec2Tree tree = new Spec2Tree("fire", List.of(
-                new Spec2Node("fireball", "fire", 1, 1, 1, java.util.Map.of(),
-                        "passive_stat", "Fireball", "", null),
-                new Spec2Node("inferno", "fire", 6, 1, 2, java.util.Map.of(),
-                        "ultimate", "Inferno", "", null)));
+        Spec2Tree tree = new Spec2Tree(
+                "fire",
+                List.of(
+                        new Spec2Node(
+                                "fireball", "fire", 1, 1, 1, java.util.Map.of(), "passive_stat", "Fireball", "", null),
+                        new Spec2Node(
+                                "inferno", "fire", 6, 1, 2, java.util.Map.of(), "ultimate", "Inferno", "", null)));
 
         assertFalse(tree.hasPurchasedUltimate(java.util.Map.of()));
         assertFalse(tree.hasPurchasedUltimate(java.util.Map.of("fireball", 1)));
         assertFalse(tree.hasPurchasedUltimate(java.util.Map.of("inferno", 1)));
         assertTrue(tree.hasPurchasedUltimate(java.util.Map.of("inferno", 2)));
-        assertFalse(tree.hasPurchasedUltimate(
-                java.util.Map.of("inferno", 2), java.util.Set.of("inferno")));
+        assertFalse(tree.hasPurchasedUltimate(java.util.Map.of("inferno", 2), java.util.Set.of("inferno")));
     }
 
     @Test

@@ -279,8 +279,9 @@ public final class Spec2Service {
     public boolean secondaryTreesUnlocked(UUID uuid) {
         Player online = plugin.getServer().getPlayer(uuid);
         String main = storage.getMain(uuid);
-        if (online == null || !Spec2ClassState.isMainSpecCompatible(
-                plugin.getClassProvider().getClassOf(online), main)) {
+        if (online == null
+                || !Spec2ClassState.isMainSpecCompatible(
+                        plugin.getClassProvider().getClassOf(online), main)) {
             return false;
         }
         return mainUltimatePurchased(uuid);
@@ -370,8 +371,7 @@ public final class Spec2Service {
             return PurchaseResult.WRONG_CLASS_TREE;
         }
         String main = storage.getMain(uuid);
-        if (!mutationAllowed(
-                plugin.getClassProvider().getClassOf(player), main, treeId, mainUltimatePurchased(uuid))) {
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), main, treeId, mainUltimatePurchased(uuid))) {
             return PurchaseResult.WRONG_SPECIALIZATION;
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);
@@ -647,8 +647,7 @@ public final class Spec2Service {
             return new BuildApplyOutcome(BuildApplyResult.WRONG_CLASS_TREE, 0, 0, 0);
         }
         String main = storage.getMain(uuid);
-        if (!mutationAllowed(
-                plugin.getClassProvider().getClassOf(player), main, treeId, mainUltimatePurchased(uuid))) {
+        if (!mutationAllowed(plugin.getClassProvider().getClassOf(player), main, treeId, mainUltimatePurchased(uuid))) {
             return new BuildApplyOutcome(BuildApplyResult.WRONG_SPECIALIZATION, 0, 0, 0);
         }
         Spec2Tree tree = Spec2Registry.treeOf(treeId);

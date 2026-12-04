@@ -36,7 +36,8 @@ public final class Spec2ClassState {
      */
     public static boolean canPurchaseTree(
             PlayerClass currentClass, String mainSpec, String treeId, boolean mainUltimatePurchased) {
-        if (!isMainSpecCompatible(currentClass, mainSpec) || !treesOf(currentClass).contains(treeId)) {
+        if (!isMainSpecCompatible(currentClass, mainSpec)
+                || !treesOf(currentClass).contains(treeId)) {
             return false;
         }
         return mainSpec.equals(treeId) || mainUltimatePurchased;

@@ -57,6 +57,7 @@ public final class VanillaDamageListener implements Listener {
     private final DamageCaps caps;
     private final SchoolConfig schoolConfig;
     private final SchoolImmunity immunity;
+
     private record HitLocation(UUID entityId, Location location) {}
 
     private final Map<EntityDamageEvent, HitLocation> damageLocations = new WeakHashMap<>();
@@ -93,7 +94,9 @@ public final class VanillaDamageListener implements Listener {
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
         if (event.getEntity() instanceof LivingEntity living) {
-            damageLocations.put(event, new HitLocation(living.getUniqueId(), living.getLocation().clone()));
+            damageLocations.put(
+                    event,
+                    new HitLocation(living.getUniqueId(), living.getLocation().clone()));
         }
         boolean suppressed = CombatService.isSuppressed();
         if (event instanceof EntityDamageByEntityEvent by) {
@@ -361,9 +364,8 @@ public final class VanillaDamageListener implements Listener {
             double formulaDamage = scale > 0.0 ? finalDamage / scale : finalDamage;
             if (DamageIndicatorService.isEligible(formulaDamage, event.isCancelled(), CombatService.isSuppressed())) {
                 School school = indicatorSchool(event);
-                Location indicatorLocation = hitLocation == null
-                        ? target.getLocation().clone()
-                        : hitLocation.location();
+                Location indicatorLocation =
+                        hitLocation == null ? target.getLocation().clone() : hitLocation.location();
                 UUID targetId = hitLocation == null ? target.getUniqueId() : hitLocation.entityId();
                 combat.damageIndicators().showAt(indicatorLocation, targetId, formulaDamage, school);
             }
