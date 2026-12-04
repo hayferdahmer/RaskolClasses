@@ -19,7 +19,7 @@ on:
     branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, release/1.16.0 ]
 
 # Cancel obsolete runs for the same PR/ref; tags remain isolated by their ref.
 concurrency:
