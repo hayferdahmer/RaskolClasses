@@ -78,9 +78,11 @@ Damage Indicators — только presentation. Они не меняют damage
 
 - `Spec2ClassStateTest`: вторичная покупка закрыта до полного изучения доступной ульты и открывается после неё.
 - `Spec2ClassStateTest`: disabled ultimate не открывает вторичные деревья.
-- `Spec2ServiceTest`: purchase/build соблюдают gate; resetNode/resetTree не запрещают вторичные деревья; полный reset оплачивается до очистки.
-- `CharacterProfileStorageTest`: multi-tree reset атомарен и сохраняет mainSpec.
-- `DamageIndicatorServiceTest`: числовой формат не содержит декоративных символов.
+- `Spec2ClassStateTest` и `Spec2ServiceTest`: unit-проверки чистой policy-функции — основное дерево доступно, вторичные закрыты до полного ранга доступной ульты; неизвестное дерево/несовместимый класс отклоняются. Это не end-to-end вызов Bukkit-методов `purchase`/`applyBuild`.
+- `SpecsTabTest` и `TalentsTabTest`: проверяют список трёх деревьев и разделение временного выбора просмотра от `mainSpec`; это тесты GUI helper seams, не полный inventory click simulation.
+- `CharacterProfileStorageTest`: проверяет атомарную очистку нескольких деревьев, сохранение `mainSpec`, запись/reload и независимость рангов остальных деревьев при очистке одного дерева.
+- Отдельный Bukkit service integration test для реальных методов `resetTree`, `resetAllTrees`, `resetNode`, `purchase` и `applyBuild` в этом PR не заявляется; соответствующие сервисные пути проверены по исходнику и через policy/storage unit tests, но остаются возможным усилением покрытия.
+- `DamageIndicatorServiceTest`: проверяет eligibility, цвет школ и числовой формат; Paper runtime подтверждает фактический display lifecycle.
 - Paper 26.2 Watchtower: `LETHAL_ABILITY_DAMAGE_INDICATOR_PASS` подтверждает появление и независимый lifecycle TextDisplay после lethal ability hit.
 
 ## 4. Авторитетные источники Paper API
