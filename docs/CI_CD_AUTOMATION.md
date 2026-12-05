@@ -118,3 +118,19 @@ Bot-created PR через GITHUB_TOKEN могут не запускать обы
 - подтвердить результат на main и release/1.16.0, не меняя required checks без отдельного разрешения.
 
 Этот документ не вносит изменений в workflow YAML, branch protection, rulesets или открытые PR.
+
+## Implementation: release-branch coverage and bot PR verification
+
+The implementation in the dedicated workflow-reliability PR applies the following behavior:
+
+- Forge, Arena, Sentinel and Archivist respond to pull requests targeting `main` or `release/**`.
+- Forge and Arena also record pushes to `main` and `release/**`; Sentinel and Archivist retain their targeted push path filters while covering every PR.
+- Arena's `workflow_dispatch` accepts an explicit `base_ref`, fetches that branch and calculates the diff against its merge base. A manual run without a base branch fails closed.
+- Chronicle uses one stable `bot/live-badges` branch and updates one PR instead of creating a run-ID branch for every execution.
+- Steward uses one stable maintenance branch per target branch.
+- Both bot workflows call the shared `.github/actions/verify-bot-pr-checks` action. It verifies the open PR's exact head/base refs, dispatches Forge, Arena, Sentinel and Archivist, waits for all four `workflow_dispatch` runs to complete successfully on the same head SHA, and verifies that the PR head did not move while checks ran.
+- A failed or timed-out workflow blocks the bot job; dispatch acceptance alone is never reported as CI success.
+- Arena's diff auditor inventories all tracked tests at the checked-out HEAD and uses explicit production-contract mappings for `Spec2Tree` and `Spec2Storage`. It still fails when mapped test evidence is absent; deleted combat paths remain audited.
+- Arena remains outside the five required branch-protection contexts. The required-check set, branch protection and rulesets are not changed by this implementation.
+- Existing historical bot PRs and branches are intentionally not auto-closed or deleted; they require a separate ancestry/PR review before cleanup.
+
