@@ -70,7 +70,7 @@ def test_paths_at_head() -> list[str]:
 def matching_test_exists(source_path: str, test_paths: set[str]) -> bool:
     mapped_tests = CONTRACT_TEST_MAP.get(source_path)
     if mapped_tests is not None:
-        return any(path in test_paths for path in mapped_tests)
+        return all(path in test_paths for path in mapped_tests)
 
     if source_path.startswith(SELFTEST_PREFIX):
         return any(path.startswith(SELFTEST_PREFIX) or path.startswith(TEST_PREFIX) for path in test_paths)
