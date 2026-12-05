@@ -40,8 +40,8 @@ class CombatDiffAuditTests(unittest.TestCase):
 
     def test_test_inventory_comes_from_all_tracked_tests_at_head(self):
         output = (
-            "src/test/java/dev/raskol/classes/combat/DamageServiceTest.java\\n"
-            "src/test/java/dev/raskol/classes/spec/model/Spec2TreeTest.java\\n"
+            "src/test/java/dev/raskol/classes/combat/DamageServiceTest.java\n"
+            "src/test/java/dev/raskol/classes/spec/model/Spec2TreeTest.java\n"
         )
         with patch(
             "check_combat_diff.subprocess.run",
