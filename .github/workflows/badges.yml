@@ -30,7 +30,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: raskol-chronicle-${{ github.ref }}
+  group: raskol-chronicle-live-badges
   cancel-in-progress: true
 
 jobs:
