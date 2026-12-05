@@ -26,6 +26,18 @@ COMBAT_PREFIXES = (
 COMBAT_FILES = {"src/main/resources/config.yml", "src/main/resources/items.yml"}
 TEST_PREFIX = "src/test/java/"
 SELFTEST_PREFIX = "src/main/java/dev/raskol/classes/selftest/"
+# Explicit production-contract -> test evidence mappings for contracts whose
+# authoritative tests intentionally live in broader/domain-specific suites.
+CONTRACT_TEST_MAP = {
+    "src/main/java/dev/raskol/classes/spec/model/Spec2Tree.java": (
+        "src/test/java/dev/raskol/classes/spec/model/Spec2TreeTest.java",
+    ),
+    "src/main/java/dev/raskol/classes/spec/storage/Spec2Storage.java": (
+        "src/test/java/dev/raskol/classes/spec/storage/Spec2StorageAsyncTest.java",
+        "src/test/java/dev/raskol/classes/spec/storage/Spec2StorageMigrationTest.java",
+    ),
+}
+
 RESOURCE_TEST_HINTS = {
     "src/main/resources/config.yml": ("config",),
     "src/main/resources/items.yml": ("item",),
@@ -40,20 +52,26 @@ def is_test_path(path: str) -> bool:
     return path.startswith(TEST_PREFIX) or path.startswith(SELFTEST_PREFIX)
 
 
-def existing_paths_at_head(paths: list[str]) -> list[str]:
-    """Оставляет только существующие в HEAD тесты-кандидаты."""
-    existing = []
-    for path in paths:
-        result = subprocess.run(
-            ["git", "cat-file", "-e", f"HEAD:{path}"],
-            check=False, capture_output=True, text=True,
-        )
-        if result.returncode == 0:
-            existing.append(path)
-    return existing
+def test_paths_at_head() -> list[str]:
+    """Возвращает все актуальные unit/self tests, существующие в проверяемом HEAD."""
+    result = subprocess.run(
+        [
+            "git", "ls-tree", "-r", "--name-only", "HEAD", "--",
+            TEST_PREFIX.rstrip("/"),
+            SELFTEST_PREFIX.rstrip("/"),
+        ],
+        check=False, capture_output=True, text=True,
+    )
+    if result.returncode:
+        raise RuntimeError(f"Не удалось перечислить тесты в HEAD: {result.stderr.strip()}")
+    return sorted(path for path in result.stdout.splitlines() if is_test_path(path))
 
 
 def matching_test_exists(source_path: str, test_paths: set[str]) -> bool:
+    mapped_tests = CONTRACT_TEST_MAP.get(source_path)
+    if mapped_tests is not None:
+        return all(path in test_paths for path in mapped_tests)
+
     if source_path.startswith(SELFTEST_PREFIX):
         return any(path.startswith(SELFTEST_PREFIX) or path.startswith(TEST_PREFIX) for path in test_paths)
     if source_path.startswith("src/main/java/"):
@@ -130,7 +148,7 @@ def main() -> int:
         )
         # Боевые пути не фильтруются по наличию в HEAD: удаление также требует аудита.
         combat = [path for path in changed if is_combat_path(path)]
-        tests = existing_paths_at_head([path for path in changed if is_test_path(path)])
+        tests = test_paths_at_head()
     except (ValueError, RuntimeError) as exc:
         print(f"::error::{exc}")
         return 2

@@ -1,0 +1,119 @@
+# © 2026 hayferdahmer. All rights reserved. RASKOL Proprietary License v2.0, see LICENSE.
+# SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
+name: Verify bot-created pull request checks
+description: Dispatches all CI workflows for a GITHUB_TOKEN-created PR and waits for successful runs on its exact head SHA.
+inputs:
+  pr-number:
+    description: Pull request number created or updated by the caller.
+    required: true
+  expected-branch:
+    description: Expected PR head branch.
+    required: true
+  expected-base:
+    description: Expected PR base branch.
+    required: true
+  github-token:
+    description: Token with actions:write and pull-requests:read permissions.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Dispatch CI for the exact PR head
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        EXPECTED_BRANCH: ${{ inputs.expected-branch }}
+        EXPECTED_BASE: ${{ inputs.expected-base }}
+      run: |
+        set -euo pipefail
+        PR_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+        PR_STATE="$(jq -r '.state' <<< "${PR_JSON}")"
+        PR_BRANCH="$(jq -r '.head.ref' <<< "${PR_JSON}")"
+        PR_BASE="$(jq -r '.base.ref' <<< "${PR_JSON}")"
+        HEAD_SHA="$(jq -r '.head.sha' <<< "${PR_JSON}")"
+
+        if [[ "${PR_STATE}" != "open" ]]; then
+          echo "::error::Bot PR #${PR_NUMBER} is not open."
+          exit 1
+        fi
+        if [[ "${PR_BRANCH}" != "${EXPECTED_BRANCH}" || "${PR_BASE}" != "${EXPECTED_BASE}" ]]; then
+          echo "::error::Unexpected bot PR refs: ${PR_BRANCH} -> ${PR_BASE}."
+          exit 1
+        fi
+        if [[ ! "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::Could not resolve an exact 40-character PR head SHA."
+          exit 1
+        fi
+
+        echo "BOT_HEAD_SHA=${HEAD_SHA}" >> "${GITHUB_ENV}"
+        echo "DISPATCH_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_ENV}"
+        echo "Dispatching CI for PR #${PR_NUMBER} at ${HEAD_SHA} (${PR_BRANCH} -> ${PR_BASE})."
+
+        gh workflow run build.yml --ref "${PR_BRANCH}"
+        gh workflow run combat-ci.yml --ref "${PR_BRANCH}" -f base_ref="${PR_BASE}"
+        gh workflow run rips-security-auditor.yml --ref "${PR_BRANCH}"
+        gh workflow run archivist-storage.yml --ref "${PR_BRANCH}"
+
+    - name: Wait for all workflow_dispatch runs on the same SHA
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        HEAD_SHA: ${{ env.BOT_HEAD_SHA }}
+        DISPATCH_STARTED_AT: ${{ env.DISPATCH_STARTED_AT }}
+      run: |
+        set -euo pipefail
+        workflows=(build.yml combat-ci.yml rips-security-auditor.yml archivist-storage.yml)
+
+        for attempt in $(seq 1 60); do
+          all_success=1
+          any_failure=0
+
+          for workflow in "${workflows[@]}"; do
+            response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${HEAD_SHA}&event=workflow_dispatch&per_page=20")"
+            run_json="$(jq -c --arg sha "${HEAD_SHA}" --arg since "${DISPATCH_STARTED_AT}" '
+              [.workflow_runs[]
+                | select(.head_sha == $sha and .event == "workflow_dispatch" and .created_at >= $since)]
+              | sort_by(.created_at)
+              | last // empty
+            ' <<< "${response}")"
+
+            if [[ -z "${run_json}" ]]; then
+              echo "PENDING: ${workflow} has not reported a run for ${HEAD_SHA} yet."
+              all_success=0
+              continue
+            fi
+
+            status="$(jq -r '.status' <<< "${run_json}")"
+            conclusion="$(jq -r '.conclusion // ""' <<< "${run_json}")"
+            run_url="$(jq -r '.html_url' <<< "${run_json}")"
+
+            if [[ "${status}" != "completed" ]]; then
+              echo "PENDING: ${workflow} status=${status} (${run_url})"
+              all_success=0
+            elif [[ "${conclusion}" != "success" ]]; then
+              echo "::error::${workflow} concluded ${conclusion} for ${HEAD_SHA}: ${run_url}"
+              any_failure=1
+            else
+              echo "PASS: ${workflow} (${run_url})"
+            fi
+          done
+
+          if [[ "${any_failure}" -eq 1 ]]; then
+            exit 1
+          fi
+          if [[ "${all_success}" -eq 1 ]]; then
+            CURRENT_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${{ inputs.pr-number }}" --jq '.head.sha')"
+            if [[ "${CURRENT_SHA}" != "${HEAD_SHA}" ]]; then
+              echo "::error::PR head moved during CI verification: expected ${HEAD_SHA}, found ${CURRENT_SHA}."
+              exit 1
+            fi
+            echo "All four CI workflows passed on the unchanged PR head ${HEAD_SHA}."
+            exit 0
+          fi
+
+          sleep 10
+        done
+
+        echo "::error::Timed out waiting for all four CI workflows on ${HEAD_SHA}."
+        exit 1
