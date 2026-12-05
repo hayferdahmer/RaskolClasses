@@ -30,13 +30,14 @@ permissions:
   actions: write
 
 concurrency:
-  group: badges
+  group: raskol-chronicle-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   badges:
     name: Badge Refresh (PR only)
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -74,7 +75,7 @@ jobs:
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          branch: bot/live-badges-${{ github.run_id }}
+          branch: bot/live-badges
           base: main
           delete-branch: true
           commit-message: "chore(badges): refresh live badges"
@@ -85,14 +86,11 @@ jobs:
           add-paths: |
             .github/badges/*.json
 
-      - name: Запустить обязательные проверки для PR с бейджами
-        if: steps.cpr.outputs.pull-request-number != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BOT_BRANCH: bot/live-badges-${{ github.run_id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh workflow run build.yml --ref "${BOT_BRANCH}"
-          gh workflow run rips-security-auditor.yml --ref "${BOT_BRANCH}"
-          gh workflow run archivist-storage.yml --ref "${BOT_BRANCH}"
+      - name: Dispatch and verify CI for the exact PR head
+        if: ${{ steps.cpr.outputs.pull-request-number != '' && (steps.cpr.outputs.pull-request-operation == 'created' || steps.cpr.outputs.pull-request-operation == 'updated') }}
+        uses: ./.github/actions/verify-bot-pr-checks
+        with:
+          pr-number: ${{ steps.cpr.outputs.pull-request-number }}
+          expected-branch: bot/live-badges
+          expected-base: main
+          github-token: ${{ secrets.GITHUB_TOKEN }}
