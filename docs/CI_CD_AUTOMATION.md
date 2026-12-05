@@ -67,7 +67,7 @@ Development artifact не равен OFFICIAL artifact. Успешная под�
 - Integrity & Tamper Audit;
 - Storage Integrity Tests (Java 25).
 
-На момент этого аудита нельзя считать branch protection доказанно включённой: доступная интеграция не подтвердила активный ruleset для main. Требуется отдельная проверка владельцем в GitHub Settings → Rules → Rulesets и последующее чтение фактических настроек. Не добавлять Arena в required set без отдельного решения.
+На 2026-12-05 GitHub API для `main` вернул `protected=false`, `protection.enabled=false`, `required_status_checks.enforcement_level=off` и пустой список contexts: branch protection для `main` не включена. Состояние repository-level rulesets и защита `release/1.16.0` через доступный API подтвердить не удалось, поэтому наличие дополнительного enforcement исключать нельзя. Перед релизом владелец должен проверить GitHub Settings → Rules → Rulesets и фактическую защиту обеих веток. Не добавлять Arena в required set без отдельного решения.
 
 Bot-created PR через GITHUB_TOKEN могут не запускать обычные pull_request workflows автоматически. Для Chronicle/Steward требуется гарантировать Forge, Sentinel и Archivist checks на точном head SHA. Сам факт успешного dispatch request не доказывает завершение checks.
 
