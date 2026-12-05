@@ -77,6 +77,13 @@ class CombatDiffAuditTests(unittest.TestCase):
             "src/test/java/dev/raskol/classes/spec/storage/Spec2StorageMigrationTest.java",
         }
         self.assertTrue(matching_test_exists(source, tests))
+        self.assertFalse(
+            matching_test_exists(
+                source,
+                {"src/test/java/dev/raskol/classes/spec/storage/Spec2StorageAsyncTest.java"},
+            ),
+            "both async-storage and migration evidence are required",
+        )
         self.assertFalse(matching_test_exists(source, {"src/test/java/dev/raskol/classes/spec/storage/OtherTest.java"}))
 
     def test_deleted_combat_source_remains_in_audit(self):
