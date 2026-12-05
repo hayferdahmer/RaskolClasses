@@ -1,159 +1,151 @@
-# Дорожная карта RaskolClasses
+# Дорожная карта RaskolClasses 1.16.x
 
-**Срез:** 2026-12-03 · **main:** `85685f27f134a1b5d39ab683f7491bf1cd52236b` · **Платформа:** Paper 26.2 + Java 25  
-**Версия разработки:** `1.16.0-SNAPSHOT` · **Последний официальный релиз:** `v1.15.8`
+**Срез:** 2026-12-05 · **Платформа:** Paper 26.2 + Java 25  
+**Основная ветка:** `main` · **Проверенный HEAD на момент аудита:** `21d713793adbbd15e6e223ba000542c4c339def2`  
+**Релизная ветка:** `release/1.16.0` · **HEAD:** `8e687e4a4ebf7feabcc9460591ed990b5666d78b`
 
-Документ связывает существующие спецификации, PR и тестовые контракты. Открытый PR не считается частью main до фактического merge.
+Этот документ описывает весь согласованный объём серии **1.16.x**. Ни одно из требований, перечисленных здесь, не переносится на 1.17 только из-за размера работ. Разбиение по патчам — план реализации и проверки, а не утверждение, что функции уже готовы.
 
-## Правила движения
+## Правила релизного поезда
 
-1. Сначала архитектурная надёжность и контракты, затем расширение игрового функционала.
-2. Production-код определяет фактическое поведение; документация описывает решения, цели и ограничения.
-3. Этап закрывается доказательствами: тесты, статический анализ, подходящий runtime QA и актуальные документы.
-4. PR checks и post-merge checks — разные доказательства. Paper Watchtower — изолированный CI runtime, не production-сервер.
-5. Не менять базы, ancestry и содержимое зависимых PR без отдельного аудита и разрешения.
+1. Все перечисленные ниже игровые, интерфейсные, боевые, Plus- и community-функции относятся к 1.16.x.
+2. Каждый патч — отдельный законченный scope с отдельными PR, тестами, документацией, changelog и CI-доказательствами.
+3. Открытый PR, Draft, ветка или CI run не считаются интегрированной реализацией.
+4. Не менять формулы, коэффициенты, caps, passive-эффекты и баланс без отдельного явного разрешения. Исключение — конкретно утверждённая новая механика Black Mass в 1.16.4; она заменяет старую механику, а не суммируется с ней.
+5. Не сливать PR, не менять ancestry/base зависимых веток, не создавать публичный тег/release и не развёртывать на production без отдельного разрешения.
+6. Не работать с репозиторием RaskolNPC.
+7. Поддерживаемая платформа — Paper 26.2 + Java 25. Не вводить обязательную клиентскую модификацию без отдельного решения.
+8. Источники истины: production-код для фактического поведения; `DECISIONS.md` для принятых решений; архитектурные документы для контрактов; эта карта — для релизной последовательности.
 
-## Этап 0 — Инфраструктура разработки
+## Текущая точка
 
-**Статус: основа действует; сопровождение продолжается.**
+### 1.16.0 — RPG Foundation
 
-- **RASKOL Forge:** Java 25 Maven Build/Test, Spotless/SpotBugs, release pipeline.
-- **RASKOL Sentinel:** RIPS security/integrity audit.
-- **RASKOL Steward:** лицензионные заголовки через отдельные PR.
-- **RASKOL Chronicle:** live badges через PR.
-- **RASKOL Watchtower:** Paper 26.2 runtime QA в изолированном GitHub Actions окружении.
+**Статус: verification candidate подготовлен; публичный релиз не опубликован.**
 
-Подробности: [CI/CD Automation](CI_CD_AUTOMATION.md), [RIPS Operations](RIPS-OPERATIONS.md), [Runbook](RUNBOOK.md).
+В текущей реализации уже присутствуют:
+- собственная прогрессия персонажа 1–60 и PvE XP;
+- квестовый reward ledger с идемпотентной выдачей;
+- XP placeholders;
+- отказ от AuraSkills как источника уровня/опыта;
+- unified character profile storage, `characters.yml`, schema v3;
+- базовый Class Lock через подтверждённую primary-группу LuckPerms;
+- базовая Spec 2.0;
+- боевые исправления и базовые Paper TextDisplay Damage Indicators.
 
-## Этап 1 — Стабилизация боевого ядра
+PR #112 объединён **в `release/1.16.0`**, а не в `main`. Merge commit: `8e687e4a4ebf7feabcc9460591ed990b5666d78b`. На этой ревизии Forge run #4744, attempt 2, прошёл Build & Test, Quality Gate, Watchtower и RIPS Official Signing Check. Подписанный verification artifact проверен: `build.type=OFFICIAL`, Ed25519 signature valid, 639 manifest entries verified. Публичный GitHub Release, тег и deployment не выполнялись. Перед публичным выпуском повторно сверить состояние ветки, required checks, artifact и release approval.
 
-**Статус: продолжается.**
+### План патчей 1.16.x
 
-Цель — надёжная атрибуция вложенных событий, корректная отмена и точное урегулирование burst reservations.
-
-Согласованная последовательность:
-- #76 — интегрирован;
-- #77 — интегрирован;
-- #79 — интегрирован;
-- #80 — интегрирован, merge commit `0d9b17ac6b42ceb11ac7c17430f6b6eb9dcae2b3`;
-- #81 — следующий PR, Draft, требует отдельного review и проверки актуальности относительно нового main.
-
-Post-merge Build & Release для #80: run `45712784817`, success. Live Badges: `45712784819`, success. Paper 26.2 Watchtower прошёл на PR HEAD до merge; это не live-тест production-сервера.
-
-PR #81 создан от прежнего HEAD #79 и не содержит merge commit #80. Перед любым sync/rebase проверить ancestry и diff; автоматически ветку не переписывать.
-
-Тестовые контракты: [Burst Reservation Transactions](testing/BURST_RESERVATION_TRANSACTIONS.md), [Production Combat Runtime QA](testing/PRODUCTION_COMBAT_RUNTIME_QA.md).
-
-## Этап 2 — Архитектура и жизненный цикл
-
-**Статус: аудит и адресная стабилизация продолжаются.**
-
-- bootstrap и порядок enable/disable;
-- владение scheduler tasks, listeners, callbacks и FX;
-- player session и pet runtime;
-- async storage writer и completion callbacks;
-- runtime integrity monitor;
-- контролируемый shutdown при ошибках и выключении.
-
-Существующие специализированные аудиты находятся в [docs/architecture](architecture/). Не заменять их одним монолитом: общий обзор должен ссылаться на доказательные документы.
-
-## Этап 3 — Хранилище и целостность данных
-
-**Статус: реализация unified storage интегрирована в main; финальная релизная верификация обязательна.**
-
-`characters.yml` schema v3 является единым активным YAML-хранилищем прогрессии, specialization state и quest reward ledger. `Spec2Storage` сохранён как совместимый фасад. `Spec2StorageMigration` переносит текущий `spec2-storage.yml` и legacy `spec2.yml`, учитывает `.tmp`/`.bak`, сохраняет приоритеты источников, подтверждает запись и backup до архивации исходников. При отсутствии безопасно читаемого источника или ошибке записи миграция останавливает запуск без уничтожения оригиналов.
-
-Открытые задачи этапа — не повторная реализация миграции, а проверка полного migration matrix на актуальном SHA, восстановление из backup, отказ записи, подтверждение storage integrity workflow и эксплуатационная документация.
-
-См. [Character Profile Storage](architecture/V160_CHARACTER_PROFILE_STORAGE.md) и [Runbook](RUNBOOK.md).
-
-## Этап 4 — RASKOL Arena | Combat CI Guard
-
-**Статус: архитектура и Arena-01 подготовлены в отдельных Draft PR; в main не интегрированы.**
-
-Arena проверяет боевые регрессии, воспроизводимые сценарии и статистический баланс, используя production Combat Core. Это не второй боевой движок.
-
-Границы ответственности:
-- Forge — общий Maven Build/Test и quality gates;
-- Arena — combat diff audit, report/schema contracts, validators, headless deterministic scenarios и статистические сравнения после утверждения baseline;
-- Watchtower — Paper 26.2 runtime QA.
-
-История:
-- [PR #72](https://github.com/hayferdahmer/RaskolClasses/pull/72) — docs-only спецификация `RASKOL_ARENA_V1_SPEC.md`, Draft, не влит;
-- [PR #73](https://github.com/hayferdahmer/RaskolClasses/pull/73) — Arena-01 / консолидация Combat CI, Draft, не влит; CI на последнем зафиксированном HEAD не подтверждён;
-- PR #53–#58 — историческая Combat Lab цепочка; их базы, ветки и содержимое не менять в рамках Arena-01.
-
-Согласованные ограничения:
-- не дублировать Forge и Watchtower;
-- не менять пять действующих required checks и не добавлять Arena в required checks до отдельного решения;
-- не менять, не rebase и не merge PR #54–#58 без отдельного разрешения;
-- все 20 talent nodes остаются disabled; таланты не входят в Arena-01;
-- pending baseline не является утверждённым эталоном и не допускает статистический PASS.
-
-## Этап 5 — RPG Core 1.16.x
-
-**Статус: базовая прогрессия, XP placeholders и unified storage реализованы в main; релизные gates 1.16.0 проходят финальную проверку. Spec 2.0 как игровая система продолжает развитие в следующих патчах.**
-
-Цель и принятые параметры:
-- собственная прогрессия персонажа 1–60; AuraSkills удалён из интеграций;
-- PvE XP, анти-фарм и идемпотентные квестовые награды;
-- Class Lock через единственную подтверждённую primary-группу `class_<NAME>`;
-- Spec 2.0: три специализации на класс, выбор с 15 уровня, 46 очков;
-- specialization `v160`, class fixation `group`; Soul Tome `replace` вынесен в релиз 1.16.4;
-- целевая модель хранения `yaml-single` реализована в main (storage schema v3), остаётся закрыть релизную верификацию.
-
-Релизные gates распределяются по патчам: для 1.16.0 — проверка уже реализованной миграции `yaml-single`, сохранность данных и интеграционные проверки RPG Foundation; для 1.16.1 — live-проверка и окончательная валидация Class Lock на реальной конфигурации LuckPerms; для 1.16.4 — завершение и проверка Soul Tome `replace`. Каждый патч также требует собственных регрессионных тестов и готового артефакта.
-
-100–150 часов для пути 1–60 — балансировочная гипотеза, которую нужно проверить телеметрией, а не гарантия.
-
-Подробности: [Class Lock](architecture/V160_CLASS_LOCK.md), [Experience Progression](architecture/V160_EXPERIENCE_PROGRESSION.md), [Character Profile Storage](architecture/V160_CHARACTER_PROFILE_STORAGE.md).
-
-
-## Release train — версия 1.16.x
-
-**Статус: согласованная дорожная карта релизов; состав патчей является планом, а не заявлением о готовности функций.** Цель — выпускать небольшие законченные изменения, не объединяя всю RPG-перестройку в один 1.16.0.
-
-| Версия | Назначение | Состав релиза |
+| Патч | Назначение | Основной объём |
 |---|---|---|
-| **1.16.0** | RPG Foundation | Закрепить уже присутствующие в main уровни 1–60, PvE XP, квестовый reward ledger, XP placeholders и отказ от AuraSkills; подтвердить миграцию профиля + Spec 2.0 к yaml-single (schema v3), backup/rollback, интеграционные контракты и release gate. Новую систему уровней с нуля не дублировать. |
-| **1.16.1** | Class System | Закрыть live-валидацию уже интегрированного Class Lock на реальной конфигурации LuckPerms; укрепить обработку неоднозначных групп, защиту от обхода, смену класса и административную диагностику. Не считать базовую реализацию Class Lock новой функцией этого патча. |
-| **1.16.2** | Specialization | Завершить частично интегрированную Spec 2.0: выбор с 15 уровня, три специализации на класс, бюджет 46 очков, формат v160, проверка совместимости с классом, сохранение/загрузка и тесты полного lifecycle. |
-| **1.16.3** | Talents | Деревья талантов; разблокировка узлов и распределение очков; зависимости и ограничения; взаимодействие талантов со специализацией; тесты комбинаций билдов. |
-| **1.16.4** | Soul Tome & Equipment | Механика Soul Tome по стратегии replace; интеграция экипировки с классом и специализацией; предметные характеристики и правила совместимости. |
-| **1.16.5** | Combat & Attributes | Сквозная связь характеристик персонажа, экипировки и талантов с production Combat Core; проверка PvE/PvP; баланс классов и специализаций. |
-| **1.16.6** | Character Interface | Игровой интерфейс персонажа: уровень, опыт, класс, специализация и характеристики; просмотр билда и распределение очков через поддерживаемые сервером интерфейсы. Не вводить обязательную клиентскую модификацию без отдельного решения. |
-| **1.16.7** | Progression Content | Источники опыта и PvE-прогрессия; квестовые и иные игровые циклы; защита от фарма; настройка темпа и проверка маршрута 1–60. |
-| **1.16.8** | RPG Core Stabilization | Полная интеграционная регрессия; производительность; миграции и сохранения; Paper 26.2 runtime smoke; документация, changelog и подготовка стабильного релиза. |
+| **1.16.0** | RPG Foundation | Уже реализованная основа прогрессии, XP, storage и первичной Spec 2.0; финальная release-проверка и выпуск отдельным разрешением |
+| **1.16.1** | Class System & Class Book | Live validation Class Lock; специализации как основной раздел книги; открытие дерева выбранной специализации; перенос управления специализацией и сбросами; аудит всех GUI-действий; класс и пассивы |
+| **1.16.2** | Specialization & Talent Completion | Полный lifecycle специализаций; все 20 отключённых узлов — только после полной реализации эффектов и тестов; требования, зависимости, покупка, сброс и secondary-tree gates |
+| **1.16.3** | Ability & Talent Presentation | Единый источник описаний; полные тексты в книге и короткие на хотбаре; итоговые значения персонажа; связи способностей/талантов; требования, ранги, cooldown, стоимость, дальность, область, длительность, школа, контроль, защита, лечение и модификаторы |
+| **1.16.4** | Class Mechanics & Soul Tome | Новая Black Mass для Warlock; замена старого эффекта; Path A/Path B/DoT/reflect/absorb regression; Soul Tome replace и его release validation |
+| **1.16.5** | Damage Indicators & Combat Statistics | MSBT-подобная кастомизация; отображение расчётного и применённого урона; 60-минутная статистика; Plus gating; optional DecentHolograms adapter для статистических holograms |
+| **1.16.6** | Equipment & Specialization Sets | Полный аудит экипировки, требований, атрибутов и порогов комплектов; 18 специализационных комплектов; отображение комплектов и их активных бонусов в книге |
+| **1.16.7** | RaskolClasses Plus & Personal Build Library | Публичное имя RaskolClasses Plus; единый entitlement service; личная история, снимки, папки, избранное, сравнение, экспорт/импорт и передача снимков |
+| **1.16.8** | Public Build Community | SQLite-каталог внутри Minecraft; публикации, версии, модерация, комментарии, голоса, жалобы, профили, коллекции, уведомления, сезоны и статистика |
+| **1.16.9** | Arena, Integration & Stabilization | Production-backed Arena runner и baseline; сквозные PvE/PvP регрессии; миграции, производительность, lifecycle, runtime QA, документация и финальная стабилизация 1.16.x |
 
-### Правила выпуска 1.16.x
+### Критерии закрытия патчей
 
-1. Каждый патч должен давать законченную, проверяемую функциональность и сохранять совместимость с уже выпущенными патчами серии.
-2. Для каждого патча создаются отдельные PR, CI-доказательства, тесты новых функций и регрессии, документация и changelog.
-3. Следующий патч не считается готовым только потому, что предыдущий смержен: он проходит собственные quality, integrity, storage и применимые runtime-проверки.
-4. Внутренние итерации разработки (например, v160.x) не являются автоматически публичными версиями.
-5. Фактическое распределение может быть уточнено при декомпозиции задач, но перенос функциональности между патчами фиксируется в ROADMAP и DECISIONS.
-6. Ориентир 100–150 часов на путь 1–60 остаётся гипотезой баланса и проверяется на реальном игровом процессе.
+**1.16.1 — Class System & Class Book**
+- Class Lock проверен на реальной конфигурации LuckPerms, включая неоднозначные группы, смену класса и отказоустойчивость.
+- Все специализации видны; ограничения прокачки вторичной специализации объяснены, но не скрывают её.
+- Выбор специализации открывает соответствующее дерево талантов.
+- Сброс специализации и узлов расположен в соответствующих контекстах; глобальные кнопки полного сброса удалены из GUI.
+- Проверены все кнопки, навигация, состояния пустых/заблокированных экранов и обработчики.
 
-### Границы релизов
+**1.16.2 — Specialization & Talent Completion**
+- Каждый из 20 отключённых узлов получил конкретный эффект, server-side handler, требования и тесты; неиспользуемые/неполные узлы остаются disabled.
+- Валидация покупки выполняется сервером; UI не является источником истины.
+- Проверены очки, ранги, зависимости, ultimate requirements, primary/secondary spec, reset и atomic apply/rollback.
+- Проверены реальные service integration paths, не только isolated policy/storage tests.
 
-- 1.16.0 создаёт основу персонажа и прогрессии; он не должен включать сразу все будущие подсистемы.
-- 1.16.1–1.16.5 последовательно добавляют идентичность класса, специализацию, таланты, экипировку и глубокую боевую интеграцию.
-- 1.16.6–1.16.7 добавляют удобство и игровое наполнение поверх устойчивого RPG Core.
-- 1.16.8 закрывает стабилизацию всей серии. RASKOL Arena остаётся отдельным CI/validation потоком и не становится обязательной проверкой без отдельного решения.
+**1.16.3 — Ability & Talent Presentation**
+- Единая модель данных/эффектов обслуживает книгу классов и хотбар, исключая расхождение описаний.
+- Игрок видит итоговые значения текущего персонажа, а не базовые коэффициенты/формулы.
+- Для многократных рангов показаны текущий и следующий ранг.
+- Требования талантов и связи между узлами визуально понятны.
+- Ability↔talent связи двусторонние; отображаются только реально влияющие эффекты.
+- Отображаются релевантные игроку cooldown, стоимость, цель/дальность/область, финальная длительность, школа урона, контроль, защитные эффекты, лечение/ресурсы и усиления/ослабления.
+- Технический порядок взаимодействий и формулы остаются в документации боевой системы, а не перегружают книгу классов.
 
+**1.16.4 — Class Mechanics & Soul Tome**
+- Black Mass: при HP Warlock ≤50% увеличивает урон всех способностей на 20% и уменьшает весь входящий урон на 20%.
+- Старые 6,66% ability lifesteal и 6,66% damage reflection Black Mass удалены/заменены; не допускается двойное применение.
+- Проверены граница 50%, изменение HP в момент события, Path A, Path B, DoT, reflect, absorption, cancellation, nested events и attribution.
+- Soul Tome replace проходит тесты отказа LuckPerms, rollback и повторного применения.
 
-## Этап 6 — Игровая валидация и выпуск
+**1.16.5 — Damage Indicators & Combat Statistics**
+- Событие урона имеет различимые calculated amount и actual applied amount; UI не выдаёт capped lethal damage за полный расчёт способности.
+- Presentation-only слой не меняет combat result.
+- Кастомизация стиля не создаёт независимый рендерер или второй damage pipeline.
+- 60-minute statistics имеют ограниченное хранение, корректную агрегацию, очистку и защиту от double attribution.
+- Plus проверяется централизованным entitlement service.
+- DecentHolograms — optional integration; отсутствие плагина не ломает combat text или RaskolClasses.
 
-**Статус: будущая интеграционная фаза.**
+**1.16.6 — Equipment & Sets**
+- Проверены предметные требования, экипированные слоты, атрибуты, set thresholds, снятие/замена предмета и пересчёт.
+- Комплекты не дублируют источники характеристик.
+- Книга классов объясняет активные и недостающие пороги комплектов.
 
-- закрыть недостающие production combat contracts;
-- расширять Arena только после подтверждения единого production pipeline;
-- проверять PvE/PvP и 18 специализаций на согласованных сценариях;
-- утверждать baseline только по воспроизводимым production-generated reports;
-- пройти unit, quality, integrity, storage и Paper runtime gates;
-- провести live smoke test на сервере владельца;
-- только затем снять SNAPSHOT, создать тег и опубликовать релиз.
+**1.16.7 — Plus & Personal Build Library**
+- Публичное название — RaskolClasses Plus; внутренние идентификаторы/хранилище меняются только при необходимости и с миграцией.
+- Plus entitlement проверяется единообразно во всех функциях.
+- Личные снимки account-wide; automatic history отделена от quota.
+- Сохранены правила квот после истечения Plus, provenance, immutable received snapshots, private notes, folders, favorites, filters, sorting, search, full comparison, transfer privacy и duplicate detection.
+- Import/transfer проходят единый versioned JSON schema validator и серверную валидацию.
 
-## Обновление дорожной карты
+**1.16.8 — Public Build Community**
+- Весь пользовательский workflow находится в Minecraft; внешний сайт не обязателен.
+- SQLite: `plugins/RaskolClasses/community/community.db`; асинхронный доступ, транзакции, миграции, индексы, backup/restore.
+- UUID — авторская идентичность; ник — только отображение.
+- Public catalog, moderated publication lifecycle, revision history, voting, flat comments, reports, profiles, collections, notifications и seasonal stats.
+- Применение опубликованного билда бесплатно; Plus требуется для публикации/управления публикациями по принятому решению.
+- Санкции сообщества не влияют на игровые права или подписку.
+- Удаление профиля/публикаций соблюдает принятые правила подтверждения и минимального audit trail.
 
-После значимого PR обновлять [Development Status](DEVELOPMENT_STATUS.md): commit SHA, PR state, CI run/conclusion, фактически вошедшие в main изменения и оставшиеся блокеры. Исторические факты не переписывать задним числом.
+**1.16.9 — Final Integration**
+- Arena использует production Combat Core; не создаёт копию формул или второй Paper runtime.
+- Statistical PASS невозможен без production-generated reports и approved baseline.
+- Проверены 18 специализаций, PvE/PvP, миграции, storage recovery, shutdown, async callbacks, memory bounds и Paper 26.2 runtime.
+- Для release candidate есть один SHA, на котором зафиксированы все применимые CI checks и artifact provenance.
+
+## Архитектурные границы и защита от дублей
+
+- **Descriptions:** один source of truth; full Class Book / short hotbar.
+- **Damage:** единый canonical combat result/event используется индикаторами и статистикой; calculated и applied damage — разные поля/понятия.
+- **Builds:** curated templates, personal snapshots и public community publications — разные доменные сущности; формат/validator могут быть общими.
+- **Plus:** один entitlement service; GUI gating не заменяет server-side authorization.
+- **Damage rendering:** Paper TextDisplay остаётся floating combat text; DecentHolograms — отдельный необязательный адаптер для статистических holograms.
+- **Class Book:** не создавать параллельный GUI; перестроить существующие вкладки и маршрутизацию.
+- **Combat:** не менять формулы/коэффициенты вне явно утверждённого scope.
+- **Storage:** миграции versioned; YAML character profile и SQLite community store имеют разные bounded contexts.
+
+## Зависимости и порядок работ
+
+1. Class Book/spec navigation — основа пользовательского доступа к талантам и описаниям.
+2. Talent handlers и server-side validation — основа достоверных эффектов.
+3. Unified effect/description model — зависит от фактических talent/ability handlers.
+4. Black Mass — отдельный combat change с регрессией всех путей.
+5. Damage statistics — зависят от canonical damage attribution и разделения calculated/applied damage.
+6. Equipment — интегрируется с уже стабильным attribute/effect aggregation.
+7. Plus entitlement — общий gate для Damage customization и build publishing/library entitlements.
+8. Personal snapshots и public community — используют общие versioned build schemas, но разные lifecycle/storage.
+9. Arena finalization — проверяет готовую production-систему; не заменяет unit/integration tests.
+
+## Что не входит в эту дорожную карту
+
+- RaskolNPC.
+- Прямые изменения RaskolCore/RaskolVault без отдельного разрешения.
+- Публичный релиз, tag, deployment и live-server actions без отдельного разрешения.
+- Изменения баланса, не перечисленные в явно утверждённом scope.
+- Перенос согласованных функций на 1.17 без отдельного решения владельца.
+
+## Обновление статуса
+
+После каждого значимого PR фиксировать: target patch, фактически вошедшие изменения, commit SHA, PR state, workflow run/conclusion, runtime environment, tests, миграции, известные ограничения и следующий release gate. Не менять статус на Implemented до проверки source + tests + CI evidence.
