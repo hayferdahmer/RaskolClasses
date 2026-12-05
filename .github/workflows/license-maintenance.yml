@@ -25,6 +25,7 @@ jobs:
   prepare-license-pr:
     name: License Repair (PR only)
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Validate target branch
         env:
@@ -57,7 +58,7 @@ jobs:
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          branch: bot/license-maintenance-${{ github.run_id }}
+          branch: bot/license-maintenance-${{ inputs.target_branch }}
           base: ${{ inputs.target_branch }}
           delete-branch: true
           commit-message: "chore(license): apply verified v2.0 headers"
@@ -75,14 +76,11 @@ jobs:
             **/*.yaml
             **/*.xml
 
-      - name: Dispatch required CI for the maintenance branch
-        if: steps.cpr.outputs.pull-request-number != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BOT_BRANCH: bot/license-maintenance-${{ github.run_id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh workflow run build.yml --ref "${BOT_BRANCH}"
-          gh workflow run rips-security-auditor.yml --ref "${BOT_BRANCH}"
-          gh workflow run archivist-storage.yml --ref "${BOT_BRANCH}"
+      - name: Dispatch and verify CI for the exact PR head
+        if: ${{ steps.cpr.outputs.pull-request-number != '' && (steps.cpr.outputs.pull-request-operation == 'created' || steps.cpr.outputs.pull-request-operation == 'updated') }}
+        uses: ./.github/actions/verify-bot-pr-checks
+        with:
+          pr-number: ${{ steps.cpr.outputs.pull-request-number }}
+          expected-branch: bot/license-maintenance-${{ inputs.target_branch }}
+          expected-base: ${{ inputs.target_branch }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
