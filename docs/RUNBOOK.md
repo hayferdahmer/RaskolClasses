@@ -4,26 +4,29 @@
 
 # Runbook
 
-## 1.16.0. Текущий статус разработки и релизные ограничения
+## 1.16.0. Выпущенная версия и эксплуатационный статус
 
-**Статус main:** `1.16.0-SNAPSHOT`. Отдельная ветка `release/1.16.0` содержит кандидат `1.16.0`; PR #110 остаётся Draft и не слит. Последний официальный GitHub Release — [v1.15.8](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.15.8). Кандидат не является опубликованным релизом: тег `v1.16.0`, GitHub Release и публикация production-артефакта не выполнялись.
+<badge> </badge>
 
-**Проверенный кандидат:** HEAD `b1141411a8ab0bf0511f1cdc12844a06dfd62650`. Целевая платформа — Paper 26.2, Java 25; Maven compiler release 25, Paper API `26.2.build.135-stable`, `api-version: '26.2'`.
+**Статус:** `1.16.0 RELEASED`. Официальный GitHub Release: [v1.16.0](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.16.0). Тег указывает на `main` commit `a6e309d3e77c64968d83f16b8213e95525edb32f`; PR #110 объединён. Платформа — Paper 26.2 + Java 25.
 
-**Что уже подтверждено для кандидата:** Maven-версия и packaged `plugin.yml` равны `1.16.0`; Maven verify и все применимые release-branch CI контуры прошли; RIPS Official Signing Check завершился PASS и сформировал подписанный OFFICIAL verification JAR. Forge run `47060595081`, signing job `144101040884`; verification artifact ID `15698525535`. SHA-256 JAR: `376bf659401c7bfc3c7a6da884f7fd4b3806a9ddb5bbd5e569c9643a3e253d95`. Эти сведения относятся только к указанному HEAD и артефакту.
+**Официальный production artifact:** [raskol-classes-1.16.0.jar](https://github.com/hayferdahmer/RaskolClasses/releases/download/v1.16.0/raskol-classes-1.16.0.jar). SHA-256: `47139e55bbe452225351ad65e0f29a001c78c91b706a2ecc55b672d156c014ad`. Release pipeline выполнил RIPS signing policy и Ed25519 signing; независимая проверка подписи, build identity и всех 639 manifest entries завершилась PASS. Build type — `OFFICIAL`.
 
-**Состояние RPG Foundation:** собственная прогрессия персонажа 1–60, `characters.yml` storage schema v3, PvE XP, квестовый reward ledger, административные команды `/rc xp`, XP placeholders и единое хранилище профиля + Spec 2.0 уже входят в кандидат. AuraSkills больше не является источником уровня и удалён из интеграций. Старые `spec2-storage.yml` и `spec2.yml` мигрируются с backup и fail-closed поведением.
+**CI на release commit:** Forge #47688208556 — Build & Test, Quality Gate, Paper 26.2 Watchtower и Signed Release Publication — PASS; Arena #47687170609, Sentinel #47687170635, Archivist #47687170552 и Chronicle #47687170537 — PASS. Первичный Maven Central HTTP 429 был transient dependency-resolution failure; повторный запуск завершился успешно.
 
-**Оставшийся технический gate 1.16.0:** live smoke test подписанного OFFICIAL verification JAR на реальном Paper 26.2 + Java 25 сервере владельца. Необходимо подтвердить стартовый RIPS `VERIFIED` и runtime-переход `RUNNING → VERIFIED`. Изолированный CI Watchtower и signing-verification не заменяют этот тест. После него всё ещё требуется отдельное разрешение владельца на дальнейшую публикацию.
+**Live validation:** владелец подтвердил smoke test подписанного verification JAR на Paper 26.2 + Java 25. Это подтверждение не следует путать с отдельным независимым запуском финального release asset на production; ассистент не подключается к production-серверу.
 
-**Границы следующих версий:** live-валидация Class Lock на фактической конфигурации LuckPerms относится к 1.16.1; Soul Tome `replace` и Equipment — к 1.16.4. Эти задачи не следует включать в объём 1.16.0.
+**RPG Foundation 1.16.0:** собственная прогрессия персонажа 1–60, `characters.yml` storage schema v3, PvE XP, quest reward ledger, административные команды `/rc xp`, XP placeholders и единое хранилище профиля + Spec 2.0 входят в выпуск. AuraSkills больше не является источником уровня/опыта и удалён из интеграций плагина. Старые `spec2-storage.yml` и `spec2.yml` мигрируются с backup и fail-closed поведением.
 
-**Нумерация:** `1.16.0`–`1.16.8` — последовательные SemVer-релизы одной серии, каждый со своим законченным объёмом работ и отдельным CI/release gate. Внутренние идентификаторы разработки (например, `v160.x`) не являются публичными версиями, Git-тегами или релизами.
+**Следующий патч — 1.16.1 Class System & Class Book:** live-валидация Class Lock на фактической конфигурации LuckPerms, развитие книги класса, специализаций и GUI. Soul Tome `replace` и Equipment остаются в 1.16.4. Согласованный scope всей серии остаётся в 1.16.x.
 
-**Class Lock / LuckPerms:** у каждого игрока должна быть ровно одна эффективная группа `class_<NAME>`, и она должна быть primary group. При нескольких class-группах, неизвестной `class_*` или class-группе не в primary плагин не выбирает класс произвольно; нужно исправить членство/веса групп через LuckPerms. Фолиант выполняет смену группы только через API с проверкой итоговой primary-группы и откатом при неуспехе. Для `parents-by-weight` вес class-группы должен позволять ей стать primary; `User#setPrimaryGroup` само по себе не гарантирует итоговую primary-группу при любой настройке расчёта.
+**Production installation:** устанавливайте только официальный OFFICIAL JAR из GitHub Releases. Обычный `mvn verify` создаёт DEVELOPMENT-сборку и не предназначен для production. Не включайте `-Draskol.rips.development=true` на production; после замены JAR выполняйте полный перезапуск, не используйте `/reload` или PlugMan. Не изменяйте подписанный JAR и встроенные RIPS-ресурсы.
+
+**RIPS:** при старте ожидается `VERIFIED`; runtime integrity monitor должен перейти `NOT_STARTED → RUNNING → VERIFIED`. Значение `checkedFiles` зависит от состава конкретного JAR; сверяйте его с manifest соответствующей сборки.
+
+**Class Lock / LuckPerms:** у каждого игрока должна быть ровно одна эффективная группа `class_<NAME>`, и она должна быть primary group. При нескольких class-группах, неизвестной `class_*` или class-группе не в primary плагин не выбирает класс произвольно; нужно исправить членство/веса групп через LuckPerms. Фолиант выполняет смену группы только через API с проверкой итоговой primary-группы и откатом при неуспехе.
 
 **Spec 2.0 при конфликте класса:** сохранённая основная специализация и ранги не удаляются, пока LuckPerms не вернёт однозначный класс. В этот период ролевые пассивки не применяются. Когда класс подтверждён, несовместимая основная спека сбрасывается, а ранги деревьев чужих классов очищаются.
-
 ---
 ---
 
