@@ -67,7 +67,7 @@ Development artifact не равен OFFICIAL artifact. Успешная под�
 - Integrity & Tamper Audit;
 - Storage Integrity Tests (Java 25).
 
-На момент этого аудита нельзя считать branch protection доказанно включённой: доступная интеграция не подтвердила активный ruleset для main. Требуется отдельная проверка владельцем в GitHub Settings → Rules → Rulesets и последующее чтение фактических настроек. Не добавлять Arena в required set без отдельного решения.
+На 2026-12-05 GitHub API для `main` вернул `protected=false`, `protection.enabled=false`, `required_status_checks.enforcement_level=off` и пустой список contexts: branch protection для `main` не включена. Состояние repository-level rulesets и защита `release/1.16.0` через доступный API подтвердить не удалось, поэтому наличие дополнительного enforcement исключать нельзя. Перед релизом владелец должен проверить GitHub Settings → Rules → Rulesets и фактическую защиту обеих веток. Не добавлять Arena в required set без отдельного решения.
 
 Bot-created PR через GITHUB_TOKEN могут не запускать обычные pull_request workflows автоматически. Для Chronicle/Steward требуется гарантировать Forge, Sentinel и Archivist checks на точном head SHA. Сам факт успешного dispatch request не доказывает завершение checks.
 
@@ -117,4 +117,20 @@ Bot-created PR через GITHUB_TOKEN могут не запускать обы
 - добавить workflow-level tests или fixture validation для триггеров/ветвей;
 - подтвердить результат на main и release/1.16.0, не меняя required checks без отдельного разрешения.
 
-Этот документ не вносит изменений в workflow YAML, branch protection, rulesets или открытые PR.
+Документ фиксирует архитектурные требования. Изменения workflow YAML находятся в отдельном implementation PR; branch protection, rulesets и открытые исторические PR этим этапом не меняются.
+
+## Реализация: release-ветки и проверка bot PR
+
+В отдельном implementation PR вносятся следующие изменения:
+
+- Forge, Arena, Sentinel и Archivist запускаются на pull request в `main` и `release/**`.
+- Forge и Arena также проверяют push в `main` и `release/**`. Sentinel и Archivist сохраняют целевые path filters на push, но запускаются для каждого PR.
+- Ручной запуск Arena требует явный `base_ref`, загружает целевую ветку и вычисляет diff от merge-base. Без базовой ветки workflow завершается ошибкой.
+- Chronicle использует одну стабильную ветку `bot/live-badges` и обновляет один PR вместо создания новой ветки с run ID при каждом запуске.
+- Steward использует одну стабильную maintenance-ветку для каждой целевой ветки.
+- Оба bot workflow вызывают общий action `.github/actions/verify-bot-pr-checks`. Он проверяет точные head/base refs открытого PR, запускает Forge, Arena, Sentinel и Archivist, ожидает успешного завершения всех четырёх `workflow_dispatch` runs на одном head SHA и повторно проверяет, что SHA PR не изменился во время проверок.
+- Ошибка или timeout любого workflow блокирует bot job. Сам факт принятия команды dispatch не считается успешной проверкой.
+- Arena diff auditor перечисляет все tracked tests в проверяемом HEAD и использует явную карту production contract → test evidence для `Spec2Tree` и `Spec2Storage`. Если сопоставленный тест отсутствует, аудит по-прежнему завершается ошибкой; удалённые combat paths также остаются под аудитом.
+- Arena не добавляется в пять обязательных branch-protection contexts. Набор required checks, branch protection и rulesets этим PR не меняются.
+- Старые bot PR и ветки автоматически не закрываются и не удаляются: перед очисткой для них отдельно проверяются история, ancestry и связи с PR.
+

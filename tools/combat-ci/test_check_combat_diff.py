@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from check_combat_diff import (
-    audit, changed_files, existing_paths_at_head, is_combat_path, is_test_path, matching_test_exists,
+    audit, changed_files, is_combat_path, is_test_path, matching_test_exists, test_paths_at_head,
 )
 
 
@@ -38,16 +38,53 @@ class CombatDiffAuditTests(unittest.TestCase):
         tests = ["src/test/java/dev/raskol/classes/gui/MenuTest.java"]
         self.assertEqual(1, len(audit([source], tests)))
 
-    def test_deleted_test_is_not_counted_as_coverage(self):
-        with patch("check_combat_diff.subprocess.run", return_value=subprocess.CompletedProcess([], 1)):
-            self.assertEqual([], existing_paths_at_head(["src/test/java/dev/raskol/classes/combat/DeletedTest.java"]))
-
-    def test_existing_test_is_kept_as_coverage_candidate(self):
-        with patch("check_combat_diff.subprocess.run", return_value=subprocess.CompletedProcess([], 0)):
+    def test_test_inventory_comes_from_all_tracked_tests_at_head(self):
+        output = (
+            "src/test/java/dev/raskol/classes/combat/DamageServiceTest.java\n"
+            "src/test/java/dev/raskol/classes/spec/model/Spec2TreeTest.java\n"
+        )
+        with patch(
+            "check_combat_diff.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, stdout=output, stderr=""),
+        ) as run:
             self.assertEqual(
-                ["src/test/java/dev/raskol/classes/combat/DamageServiceTest.java"],
-                existing_paths_at_head(["src/test/java/dev/raskol/classes/combat/DamageServiceTest.java"]),
+                [
+                    "src/test/java/dev/raskol/classes/combat/DamageServiceTest.java",
+                    "src/test/java/dev/raskol/classes/spec/model/Spec2TreeTest.java",
+                ],
+                test_paths_at_head(),
             )
+        self.assertIn("ls-tree", run.call_args.args[0])
+
+    def test_test_inventory_failure_blocks_audit(self):
+        with patch(
+            "check_combat_diff.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 1, stdout="", stderr="git failure"),
+        ):
+            with self.assertRaises(RuntimeError):
+                test_paths_at_head()
+
+    def test_spec2_tree_uses_explicit_existing_contract_test(self):
+        source = "src/main/java/dev/raskol/classes/spec/model/Spec2Tree.java"
+        tests = {"src/test/java/dev/raskol/classes/spec/model/Spec2TreeTest.java"}
+        self.assertTrue(matching_test_exists(source, tests))
+        self.assertEqual([], audit([source], list(tests)))
+
+    def test_spec2_storage_uses_async_and_migration_test_evidence(self):
+        source = "src/main/java/dev/raskol/classes/spec/storage/Spec2Storage.java"
+        tests = {
+            "src/test/java/dev/raskol/classes/spec/storage/Spec2StorageAsyncTest.java",
+            "src/test/java/dev/raskol/classes/spec/storage/Spec2StorageMigrationTest.java",
+        }
+        self.assertTrue(matching_test_exists(source, tests))
+        self.assertFalse(
+            matching_test_exists(
+                source,
+                {"src/test/java/dev/raskol/classes/spec/storage/Spec2StorageAsyncTest.java"},
+            ),
+            "both async-storage and migration evidence are required",
+        )
+        self.assertFalse(matching_test_exists(source, {"src/test/java/dev/raskol/classes/spec/storage/OtherTest.java"}))
 
     def test_deleted_combat_source_remains_in_audit(self):
         deleted = "src/main/java/dev/raskol/classes/combat/DamageService.java"
