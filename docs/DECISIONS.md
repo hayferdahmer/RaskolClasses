@@ -258,3 +258,19 @@ Guard uses purposeful, tactical mobility to protect allies and control positioni
 Guard receives a strong tactical CC toolkit (eligible stuns/knockdowns, interrupts, knockback/displacement, short immobilization and movement restriction) primarily to protect allies, hold enemies and control positioning. This is defensive/positional control, not a Mage-like dedicated lockdown role.
 
 All CC uses shared contracts and respects diminishing returns, boss/target immunities, encounter and PvP rules. No indefinite hard control or guaranteed stun chains. Exact abilities and numeric balance remain undecided.
+
+### Guard — tactical crowd control
+
+**Status: Accepted**
+
+Guard has a strong tactical CC toolkit, used to protect allies, hold enemies, interrupt dangerous actions and shape battlefield positioning. Potential control categories include stun/knockdown, eligible interrupts, knockback/displacement, short immobilization and movement restriction. This is defensive/positional control, not a dedicated Mage-like lockdown role.
+
+All control must use shared CC contracts and respect diminishing returns, target/boss immunities, encounter rules, PvP policy and Combat Core phase/cancellation semantics. No indefinite hard control or guaranteed stun chains. Exact abilities, durations, DR categories, cooldowns and numeric values remain undecided.
+
+### Guard — damage identity
+
+**Status: Accepted**
+
+Guard's damage profile is **moderate damage with sustained pressure**. It has meaningful counterattacks and attack sequences, and must remain independently viable for solo content. In group play, its primary contribution remains tanking: protecting allies, controlling threats and positioning, rather than competing with Berserker or Weaponmaster for the main damage role.
+
+Damage should emerge coherently from Guard's defensive/tactical decisions and confirmed openings. Exact abilities, damage values, coefficients, rotations, cooldowns and balance targets remain undecided.
