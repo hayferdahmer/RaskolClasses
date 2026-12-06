@@ -1,6 +1,6 @@
 # Релизный контрольный список — RaskolClasses 1.16.0
 
-**Статус:** <badge> </badge> RELEASED · 2026-12-06  
+**Статус:** RELEASED · 2026-12-06  
 **Платформа:** Paper 26.2 + Java 25  
 **main:** `a6e309d3e77c64968d83f16b8213e95525edb32f`  
 **PR #110:** [Merged](https://github.com/hayferdahmer/RaskolClasses/pull/110)  
