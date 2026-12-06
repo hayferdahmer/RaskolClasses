@@ -3,7 +3,8 @@ import unittest
 from validate_equipment_report import (
     EXPECTED,
     SPEC_IDS,
-    SPEC_WEAPONS,
+    CLASS_WEAPONS,
+    SPEC_CLASSES,
     EquipmentReportError,
     validate_report,
 )

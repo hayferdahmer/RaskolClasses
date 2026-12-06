@@ -68,7 +68,7 @@ public final class ItemConfigLoader {
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         int maxLevel = ItemValidator.validateSchema(yaml);
         List<ItemDefinition> defs = new ArrayList<>(parseExplicitItems(yaml, maxLevel, warning, materialValidator));
-        defs.addAll(parseAndExpandTemplates(yaml, maxLevel, materialValidator, expandedMaterialValidator));
+        defs.addAll(parseAndExpandTemplates(yaml, maxLevel, expandedMaterialValidator));
         Map<String, SetDefinition> sets = parseSets(yaml);
         List<ItemDefinition> filtered = filterUnknownRefs(defs, sets, yaml, warning);
         return new ItemRegistry(filtered, sets);
@@ -166,10 +166,7 @@ public final class ItemConfigLoader {
     /* ------------------------------ шаг 2: шаблоны и генерация ------------------------------ */
 
     private static List<ItemDefinition> parseAndExpandTemplates(
-            YamlConfiguration yaml,
-            int maxLevel,
-            Consumer<String> materialValidator,
-            Consumer<ItemDefinition> expandedMaterialValidator) {
+            YamlConfiguration yaml, int maxLevel, Consumer<ItemDefinition> expandedMaterialValidator) {
         ConfigurationSection templates = yaml.getConfigurationSection("templates");
         List<ItemTemplateExpander.Template> ts = new ArrayList<>();
         Map<String, String> materials = new HashMap<>();
