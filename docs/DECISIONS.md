@@ -320,3 +320,19 @@ This avoids three mostly independent ability bars and avoids turning every skill
 Decision: **C — shared Rage with stance-specific spending options**. Guard retains one shared Warrior Rage resource rather than separate bars per stance. Stances provide different tactical ways to spend accumulated Rage: conceptually, defensive actions, counter-pressure, or control/positioning. These are illustrative directions only, not final ability names or locked effects.
 
 The shared Warrior Resource Core and Guard's accepted hybrid generation policy remain authoritative. Exact spenders, costs, thresholds, generation weights, caps, decay and numeric tuning remain undecided.
+
+### Guard — approved combat arsenal foundation
+
+**Status: Accepted as the design foundation for 1.17.1**
+
+The user approved the overall Guard combat-arsenal model as the basis for detailed design. This approves the direction, not a final ability specification or balance changes.
+
+Guard is a tactical defender with three manually selected tactical stances (working concepts: Bastion — defense/protection; Onslaught — counterattacks/pressure; Dominance — control/positioning). Stance switching is available in combat but carries deliberate constraints; exact switching rules remain open. The specialization keeps a shared core ability kit whose selected properties or tactical applications may change by stance, rather than three independent ability bars.
+
+Guard uses the shared Warrior Rage resource with stance-specific spending options and the previously accepted hybrid generation model. Its equal combat pillars are reactive defense and eligible interception, team protection, battlefield control/positioning, and counterattacks. Its primary role is TANK, while solo viability and meaningful sustained pressure remain requirements. Weapon identity remains shield plus any supported one-handed weapon.
+
+The proposed arsenal direction includes threat/taunt management, shield strike/interruption, ally interception, group protection, tactical mobility, positional control, counterattack and a major defensive cooldown. Talent development should offer meaningful choices across protection, counter-pressure and control/positioning. Existing `shield_bash`, `taunt`, `last_stand` and talent nodes are audit inputs, not requirements to preserve unchanged.
+
+All implementation must use shared Combat Core, Resource, Threat, CC, attribution and lifecycle contracts and preserve encounter/PvP counterplay.
+
+**Still undecided:** final ability list and names, detailed effects and stance variants, talent layout, resource numbers, cooldowns, ranges, durations, target limits, coefficients and all balance values. No implementation or balance change is authorized by this approval alone.
