@@ -363,3 +363,15 @@ Guard can designate an ally in advance for planned protection and can also manua
 Both selection methods use the accepted full-interception and partial-protection modes and obey the same attack-type, direction, range, visibility, execution-stage, encounter and PvP constraints. They do not alter Combat Core damage settlement or attribution requirements.
 
 The targeting interface, designation lifecycle/expiry, target restrictions, input windows, costs, cooldowns and numeric tuning remain undecided.
+
+### Guard — lifecycle of the designated ally
+
+**Status: Accepted**
+
+Decision: **C — persistent primary protection target plus temporary emergency override**.
+
+Guard can keep one ally designated as the primary protection priority until the designation is changed or cleared, while manually selecting another eligible ally for an immediate emergency response. Ending the emergency response returns the primary designation as the default priority; it does not automatically trigger another defensive action.
+
+The designation is targeting context only: it does not passively redirect damage, intercept attacks, grant mitigation/immunity, or generate Rage/Threat. Both paths use the accepted full-interception and partial-protection modes and remain subject to the same eligibility, Combat Core, encounter and PvP contracts.
+
+Invalidation conditions (including death, logout, group changes, world/distance changes), UI, override duration/clearing behavior and input restrictions remain undecided.
