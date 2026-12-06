@@ -6,8 +6,6 @@
 
 ## 1.16.0. Выпущенная версия и эксплуатационный статус
 
-<badge> </badge>
-
 **Статус:** `1.16.0 RELEASED`. Официальный GitHub Release: [v1.16.0](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.16.0). Тег указывает на `main` commit `a6e309d3e77c64968d83f16b8213e95525edb32f`; PR #110 объединён. Платформа — Paper 26.2 + Java 25.
 
 **Официальный production artifact:** [raskol-classes-1.16.0.jar](https://github.com/hayferdahmer/RaskolClasses/releases/download/v1.16.0/raskol-classes-1.16.0.jar). SHA-256: `47139e55bbe452225351ad65e0f29a001c78c91b706a2ecc55b672d156c014ad`. Release pipeline выполнил RIPS signing policy и Ed25519 signing; независимая проверка подписи, build identity и всех 639 manifest entries завершилась PASS. Build type — `OFFICIAL`.
