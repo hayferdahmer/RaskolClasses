@@ -351,3 +351,15 @@ Eligibility depends on attack type and context, including direction, range, visi
 Both modes require explicit damage and attribution semantics through Combat Core; no bypass of settlement, DamageCaps, HpPool, cancellation/commit boundaries or exactly-once processing. Rage/Threat contribution is based only on confirmed, deduplicated outcomes.
 
 The exact ability split, eligible attack classes, transfer/reduction amounts, costs, cooldowns, range, duration and numerical tuning remain undecided.
+
+### Guard — selecting an ally for interception
+
+**Status: Accepted**
+
+Decision: **C — both preassigned protection and reactive ally selection**.
+
+Guard can designate an ally in advance for planned protection and can also manually react to a specific dangerous attack against any eligible ally, including one not previously designated. Preassignment is not passive interception: it does not automatically redirect attacks or grant immunity. A valid defensive ability/action must still be activated and all eligibility conditions must pass.
+
+Both selection methods use the accepted full-interception and partial-protection modes and obey the same attack-type, direction, range, visibility, execution-stage, encounter and PvP constraints. They do not alter Combat Core damage settlement or attribution requirements.
+
+The targeting interface, designation lifecycle/expiry, target restrictions, input windows, costs, cooldowns and numeric tuning remain undecided.
