@@ -225,3 +225,14 @@
 Guard's combat identity combines reactive defense, battlefield control and counterattacks as equal pillars. The intended loop is: read the threat; choose a legal defensive/tactical response; shape positioning and protect group formation; exploit a confirmed opening with a counterattack; continue through the shared Warrior Rage resource using Guard's own policy.
 
 This is a player-directed, situation-dependent decision loop, not an automatic response to every attack or a fixed rotation. Actions must respect Combat Core state and encounter constraints. Specific abilities, timings, costs, cooldowns and numeric balance remain undecided.
+
+### Guard — hybrid threat control
+
+**Status: Accepted**
+
+- Guard builds and maintains threat through confirmed actions integrated with the shared Threat Domain.
+- Dedicated taunt/forced-target abilities may temporarily force an eligible enemy to target Guard, subject to encounter and target rules.
+- Taunt is an emergency/group-protection tool, not a substitute for sustained threat management.
+- Threat generation, threat transfer/redirect, target-priority modification and forced targeting are distinct contracts and must not be conflated.
+- Forced targeting requires explicit duration, eligibility, override/priority, expiry and counterplay semantics.
+- Numeric values and balance remain undecided.
