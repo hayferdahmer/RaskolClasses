@@ -16,10 +16,10 @@ on:
   # Feature branches are validated by their PR, avoiding a duplicate full build.
   # Main remains continuously validated; version tags retain the release pipeline.
   push:
-    branches: [ main ]
+    branches: [ main, 'release/**' ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ main, release/1.16.0 ]
+    branches: [ main, 'release/**' ]
 
 # Cancel obsolete runs for the same PR/ref; tags remain isolated by their ref.
 concurrency:

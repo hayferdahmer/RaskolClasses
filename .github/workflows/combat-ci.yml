@@ -3,17 +3,17 @@
 name: RASKOL Arena | Combat CI Guard
 
 on:
+  pull_request:
+    branches: [main, 'release/**']
+  push:
+    branches: [main, 'release/**']
   workflow_dispatch:
     inputs:
       base_ref:
-        description: 'Ветка, относительно которой проверяется diff (для PR #111 — release/1.16.0)'
+        description: "Target base branch used to calculate the combat diff"
         required: true
-        default: 'release/1.16.0'
+        default: "main"
         type: string
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -59,39 +59,47 @@ jobs:
       - name: Validate pending statistical baseline contract
         run: python tools/combat-lab/compare_reports.py --baseline tools/combat-lab/baselines/v1.16.0.json --validate-only
 
-      - name: Resolve diff base
+      - name: Resolve combat diff base
+        shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
           PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
           BASE_REF: ${{ inputs.base_ref || '' }}
         run: |
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            BASE_SHA="$PR_BASE_SHA"
-          elif [ "$EVENT_NAME" = "push" ]; then
-            BASE_SHA="$PUSH_BEFORE_SHA"
-          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            if [ -z "$BASE_REF" ]; then
-              echo '::error::Для ручного запуска необходимо указать base_ref.'
+          set -euo pipefail
+          case "${EVENT_NAME}" in
+            pull_request)
+              BASE_SHA="${PR_BASE_SHA}"
+              ;;
+            push)
+              BASE_SHA="${PUSH_BEFORE_SHA}"
+              ;;
+            workflow_dispatch)
+              if [[ -z "${BASE_REF}" ]]; then
+                echo "::error::workflow_dispatch requires the base_ref input."
+                exit 1
+              fi
+              git fetch --no-tags origin "${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+              BASE_SHA="$(git merge-base HEAD "refs/remotes/origin/${BASE_REF}")"
+              ;;
+            *)
+              echo "::error::Unsupported event: ${EVENT_NAME}"
               exit 1
-            fi
-            git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
-            BASE_SHA="$(git merge-base HEAD "refs/remotes/origin/$BASE_REF")"
-          else
-            echo "::error::Неподдерживаемое событие: $EVENT_NAME"
+              ;;
+          esac
+          if [[ -z "${BASE_SHA}" ]]; then
+            echo "::error::Could not resolve the combat diff base SHA."
             exit 1
           fi
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            echo '::error::Не удалось определить базовый SHA для diff.'
-            exit 1
-          fi
-          echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
-          echo "Arena diff base: $BASE_SHA"
+          echo "BASE_SHA=${BASE_SHA}" >> "${GITHUB_ENV}"
+          echo "Arena diff base: ${BASE_SHA}"
 
       - name: Audit changed combat contracts
         id: audit
         env:
           EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ env.BASE_SHA }}
           HEAD_SHA: ${{ github.sha }}
         run: python tools/combat-ci/check_combat_diff.py
 

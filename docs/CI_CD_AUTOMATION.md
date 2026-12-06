@@ -1,94 +1,136 @@
 # RASKOL CI/CD — карта автоматизации
 
-**Актуальность:** 2026-11-29, после слияния PR #90, #91 и #93. Документ разделяет фактическое состояние `main`, открытые PR и целевую архитектуру. Наличие workflow в истории Actions или отдельной ветке не означает, что он активен на `main`.
+**Актуальность:** 2026-12-05 · **Платформа:** Paper 26.2 + Java 25  
+Документ разделяет фактические workflow, их обязанности, известные проблемы и целевую цепочку. Описание целевой архитектуры не означает, что соответствующие изменения уже внедрены.
 
-## Целевая архитектура
+## Контуры и единственная ответственность
 
-| Контур | Workflow | Ответственность |
+| Контур | Workflow | Единственная ответственность |
 |---|---|---|
-| **RASKOL Forge | Build & Release** | `.github/workflows/build.yml` | Java 25, Maven Build/Test, Spotless/SpotBugs, JaCoCo, Watchtower job, защищённые signing/release jobs |
-| **RASKOL Arena | Combat CI Guard** | Отдельный `.github/workflows/combat-ci.yml` | Combat diff audit, JSON Schema validation, domain validators, baseline contract, будущие deterministic headless scenarios и statistical regression |
-| **RASKOL Sentinel | RIPS Security** | `.github/workflows/rips-security-auditor.yml` | RIPS security/integrity/tamper policy |
-| **RASKOL Archivist | Storage Integrity CI** | `.github/workflows/archivist-storage.yml` | Storage Integrity, SafeStorage invariants, проверки хранилища |
-| **RASKOL Chronicle | Live Badges** | `.github/workflows/badges.yml` | Актуальные JSON-бейджи через ограниченный PR workflow |
-| **RASKOL Steward | License Maintenance** | `.github/workflows/license-maintenance.yml` | Лицензионные заголовки через отдельные ветки и PR |
+| **RASKOL Forge | Build & Release** | `.github/workflows/build.yml` | Maven Build/Test, Spotless/SpotBugs, JaCoCo, Watchtower Paper runtime, защищённые signing/release jobs |
+| **RASKOL Arena | Combat CI Guard** | `.github/workflows/combat-ci.yml` | Combat diff audit, report/schema contracts, validators; будущий production-backed deterministic runner и statistical regression |
+| **RASKOL Sentinel | RIPS Security** | `.github/workflows/rips-security-auditor.yml` | RIPS source/security/integrity/tamper policy |
+| **RASKOL Archivist | Storage Integrity** | `.github/workflows/archivist-storage.yml` | SafeStorage invariants, migration matrix, storage writer lifecycle и integrity |
+| **RASKOL Chronicle | Live Badges** | `.github/workflows/badges.yml` | Обновление JSON badges через ограниченный bot PR |
+| **RASKOL Steward | License Maintenance** | `.github/workflows/license-maintenance.yml` | Лицензионные заголовки через отдельный maintenance PR |
 
-**Watchtower не отдельный workflow.** `RASKOL Watchtower | Paper 26.2 Runtime` — job внутри Forge: изолированный Paper 26.2 на Java 25, DEVELOPMENT artifact, QA harness и runtime markers. Arena не заменяет Watchtower: она проверяет боевые diff/contracts и report contracts, а в будущем — headless/statistical regression.
+**Watchtower — job внутри Forge**, а не отдельный workflow. Он запускает изолированный Paper 26.2 runtime QA и не является production server smoke test. Arena не запускает второй Paper runtime и не копирует Combat Core.
 
-## Фактическое состояние main на 2026-11-29
+## Триггеры: наблюдаемое состояние и пробелы
 
-На проверенном `main` SHA `f5cbe540e2239c8feaeb6a808b775d793833ee78` находятся шесть workflow-файлов:
+Аудит workflow YAML на `main` выявил, что основная PR/push схема исторически ориентирована на `main`; release branch `release/1.16.0` не была последовательно включена во все нужные PR/push triggers. Перед изменением каждого файла нужно повторно проверить точный YAML и run history.
 
-- `.github/workflows/build.yml` — Forge + Watchtower job.
-- `.github/workflows/combat-ci.yml` — Arena, отдельный workflow.
-- `.github/workflows/rips-security-auditor.yml` — Sentinel.
-- `.github/workflows/archivist-storage.yml` — Archivist.
-- `.github/workflows/badges.yml` — Chronicle.
-- `.github/workflows/license-maintenance.yml` — Steward.
+| Workflow | Назначение запуска | Выявленный вопрос/проблема |
+|---|---|---|
+| Forge | Каждый PR в целевую защищаемую ветку; push после merge; ручной запуск для диагностики | Добавить post-merge push coverage для `release/1.16.0`; сохранить release/signing jobs условными |
+| Arena | Каждый PR должен получить явный PASS или успешный no-combat-changes; push для post-merge evidence | Добавить release PR/push coverage; исправить diff auditor mapping, который сейчас может требовать тест с совпадающим именем класса вместо допустимого contract/integration test |
+| Sentinel | Каждый PR должен получать стабильный integrity check context; push audit после merge | Обеспечить release PR/push coverage; не допускать path filter, из-за которого required check отсутствует |
+| Archivist | Каждый PR должен получать стабильный storage check context; push evidence после merge | Обеспечить release PR/push coverage; сохранить PR check без path-filter gaps |
+| Chronicle | По расписанию/ручному запуску, когда badges действительно нужно обновить | Идемпотентность: одна стабильная bot branch и один обновляемый PR; не создавать branch/PR на каждый run |
+| Steward | Ручной/обоснованный maintenance запуск при необходимости обновить license headers | Не dispatch-ить проверки повторно, если PR-trigger уже гарантирован; для bot-created PR явно обеспечить все required checks на одном head SHA |
 
-Arena интегрирована в `main` через controlled port PR #93 (merge commit `f5cbe540e2239c8feaeb6a808b775d793833ee78`). PR #72 и #73 остались нетронутыми; они сохраняют историческую спецификацию и исходную diverged-ветку.
+Path filters допустимы только там, где workflow не является required check либо workflow всегда создаёт явный no-op status. Иначе GitHub может оставить required context в Pending.
 
-## Разделение ответственности
+## Arena: текущая зрелость
 
-- Forge — единственный владелец общего Maven Build/Test и Spotless/SpotBugs.
-- Arena — отдельный постоянный GitHub Actions workflow со своими запусками, логами, summary и артефактами. Не повторяет общий Maven verify, quality gate или запуск Paper.
-- Watchtower — реальный Paper runtime job внутри Forge.
-- Sentinel — безопасность и целостность.
-- Archivist — storage integrity.
-- Chronicle и Steward — вспомогательные workflow.
+Arena-01 controlled port интегрирован в main через PR #93. Интегрированы отдельный workflow, diff auditor, JSON schemas, validators, report contracts и pending baseline.
 
-Arena запускается на PR, включая небоевые PR с явным успешным `not applicable / no combat changes`. Не использовать path filters, оставляющие check context в Pending. На дату актуализации Arena ещё не добавлена в required checks; её статус required check не менялся этим переносом.
+Не считать готовыми:
+- production-backed headless deterministic execution;
+- approved statistical baseline;
+- полную PvP/PvE matrix;
+- Arena required-check status.
 
-## Arena v1 и controlled port Arena-01
+В аудите release candidate SHA `8e687e4a4ebf7feabcc9460591ed990b5666d78b` Arena выявила ложноположительный/избыточный failure для Spec2 production classes, когда тест сопоставлялся преимущественно по имени класса. Правильное исправление — явная карта production contract → unit/integration test evidence и поддержка допустимых тестовых владельцев. Не отключать аудит Spec2 и не подменять отсутствие теста бездоказательным PASS.
 
-Arena — единый контур проверки боевых регрессий, воспроизводимых headless-сценариев, статистического баланса и report contracts. Она использует production Combat Core; независимую копию формул урона, атрибутов, сопротивлений, мастерства и эффектов создавать нельзя.
+Arena не становится required check до отдельного решения владельца и успешной проверки стабильности контекста.
 
-История переноса:
+## Forge и release pipeline
 
-- **PR #72** — исходная спецификация `RASKOL_ARENA_V1_SPEC.md`, Draft, не объединён.
-- **PR #73** — исходная Arena-01 consolidation, Draft, не объединён. Его ветка diverged относительно main: merge-base `dbbccdee`, 15 commits ahead / 186 behind на 2026-11-28. Прямой merge/rebase не выполнялся.
-- **PR #93** — controlled port Arena-01 из 17 файлов, объединён в `main` 2026-11-29 merge-коммитом `f5cbe540e2239c8feaeb6a808b775d793833ee78`. Включает отдельный workflow `RASKOL Arena | Combat CI Guard`, спецификацию, diff auditor, statistical comparator, JSON schemas, validators, regression tests и pending baseline. PR #72/#73 не изменялись.
+Целевая последовательность:
+1. Build & Test (Java 25).
+2. Quality Gate (Spotless + SpotBugs).
+3. Watchtower Paper 26.2 Runtime после успешной сборки.
+4. RIPS Official Signing Check после всех применимых проверок.
+5. Signed Release Publication — только при разрешённом release trigger/tag/environment.
 
-### Что интегрировано и проверено в Arena-01
+Development artifact не равен OFFICIAL artifact. Успешная подпись verification artifact не означает публичную публикацию. Signing private key доступен только защищённым signing/release jobs через GitHub Environment.
 
-- Отдельный workflow запускает diff auditor и Python test suites; не дублирует Forge Build/Test, Quality Gate или Watchtower.
-- JSON Schema Draft 2020-12 definitions проверяются на корректность; probe и equipment report validators выполняют JSON Schema validation с format checking, после чего применяются дополнительные доменные проверки сценарной матрицы и игровых инвариантов.
-- Statistical comparator проверяет baseline contract. Baseline v1.16.0 остаётся `pending`, поэтому statistical comparison не может объявлять PASS.
-- Workflow не запускает второй Paper server и не заявляет production headless execution готовым.
-- Не-боевые PR должны получать явный успешный no-op результат; Arena пока не добавляется в required checks.
+Повтор Maven Central 429 — инфраструктурная ошибка загрузки зависимостей; повторять только упавшую job, если предыдущие успешные jobs остаются валидны для того же SHA.
 
-**Финальная проверка PR #93:** на точном PR HEAD `20cf7481a1c53cc6bce1dd00409ddc3acd62ce03` Arena run `46312892699` завершился success; Forge `46312892710`, Sentinel `46312892749` и Archivist `46312892695` также завершились success. После merge Arena run `46313295194` и Forge run `46313295167` на `main` SHA `f5cbe540e2239c8feaeb6a808b775d793833ee78` завершились success. Forge включал Build & Test, Quality Gate и Watchtower; signing/release jobs были штатно skipped.
+## Required checks и branch protection
 
-## Ограничения игрового баланса
+Документ [RASKOL_REQUIRED_CHECKS.md](architecture/RASKOL_REQUIRED_CHECKS.md) содержит целевую политику пяти checks для main:
+- Build & Test (Java 25);
+- Quality Gate (Spotless + SpotBugs);
+- RASKOL Watchtower | Paper 26.2 Runtime;
+- Integrity & Tamper Audit;
+- Storage Integrity Tests (Java 25).
 
-- Baseline v1.16.0 имеет статус `pending`, это не approved baseline.
-- Statistical comparison остаётся BLOCKED/PENDING без production-generated report и утверждённого baseline.
-- Production headless execution ещё не интегрирован в main.
-- Paper runtime принадлежит Watchtower.
-- Все 20 talent nodes остаются disabled; Arena-01 не включает их и не меняет баланс.
+На 2026-12-05 GitHub API для `main` вернул `protected=false`, `protection.enabled=false`, `required_status_checks.enforcement_level=off` и пустой список contexts: branch protection для `main` не включена. Состояние repository-level rulesets и защита `release/1.16.0` через доступный API подтвердить не удалось, поэтому наличие дополнительного enforcement исключать нельзя. Перед релизом владелец должен проверить GitHub Settings → Rules → Rulesets и фактическую защиту обеих веток. Не добавлять Arena в required set без отдельного решения.
 
-Дальнейшие этапы: production-backed deterministic runner, единый версионированный report, reproducible scenario/seed metadata, approved baseline workflow, PvP/PvE scenario matrix и статистические регрессии. Пороговые значения утверждать только после валидного baseline.
+Bot-created PR через GITHUB_TOKEN могут не запускать обычные pull_request workflows автоматически. Для Chronicle/Steward требуется гарантировать Forge, Sentinel и Archivist checks на точном head SHA. Сам факт успешного dispatch request не доказывает завершение checks.
 
-## Общие правила GitHub Actions
+## Целевая release readiness orchestration
 
-1. Никаких прямых коммитов автоматизации в `main`; только отдельные PR.
+Целевая схема для PR в `main` и `release/1.16.0`:
+1. Forge, Arena, Sentinel и Archivist запускаются независимо на один и тот же PR head.
+2. Не применимые проверки возвращают явный успешный no-op с объяснением, а не пропадают из check list.
+3. Readiness aggregator читает результаты по конкретному commit SHA и проверяет только применимые контуры.
+4. Для release candidate aggregator дополнительно требует успешный Watchtower, signing verification и актуальную storage/security evidence.
+5. Aggregator не делает merge, не создаёт tag, не публикует artifact и не deploy-ит. Это только доказательство готовности и блокирующие статусы.
+
+Пока aggregator не реализован и не проверен, release readiness собирается вручную по точным SHA/run IDs. Не объявлять единый gate действующим раньше его внедрения.
+
+## Chronicle idempotency
+
+Требуемое поведение:
+- одна стабильная bot branch (например, `bot/live-badges`);
+- один PR на целевую ветку;
+- последующий запуск обновляет ту же ветку/PR;
+- если generated files не изменились — PR не создаётся и пустой commit не делается;
+- concurrency group предотвращает параллельные гонки;
+- минимальные permissions; bot PR не имеет права обходить required checks;
+- закрытые/устаревшие badge PR рассматриваются отдельно, автоматическая массовая очистка не выполняется.
+
+## Общие правила безопасности
+
+1. Никаких прямых коммитов автоматизации в `main` или `release/*`; только отдельные PR.
 2. Минимальные `permissions`, явные `timeout-minutes`, `concurrency` и стабильные job names.
 3. Автоматические исправления — только отдельная ветка и PR с ограниченным diff.
-4. Signing private key доступен только защищённым signing/release jobs через GitHub Environment.
-5. Не дублировать проверки между Forge, Arena и Watchtower.
-6. Не удалять workflow, пока не перенесены уникальные проверки и не проверены ссылки/триггеры.
-7. Не менять required checks без отдельного решения и подтверждения стабильности нового контекста.
-8. Не объявлять statistical PASS при pending baseline.
-9. Сохранять историю запусков; очистка исторических записей не является задачей консолидации.
+4. Не дублировать Maven/quality/Paper runtime между Forge, Arena и Watchtower.
+5. Не удалять workflow, пока не перенесены уникальные проверки и не проверены ссылки/triggers.
+6. Не менять required checks без отдельного решения и подтверждения стабильности новых contexts.
+7. Не объявлять statistical PASS при pending baseline.
+8. Сохранять историю запусков; очистка исторических записей не является задачей консолидации.
+9. Все release gates должны ссылаться на SHA, а не только на название ветки или PR.
 
-## Порядок работ и текущий статус
+## Следующий технический этап
 
-1. PR #90 (Stage 4 Canonical Modifier Order) и PR #91 (Runtime Characterization) объединены в `main`. Они фиксируют characterization, а не утверждение окончательного canonical order и не production fix.
-2. PR #93 (Arena-01 controlled port) объединён в `main`; Arena теперь отдельный workflow рядом с Forge, Watchtower, Sentinel и Archivist.
-3. PR #92 актуализирует эту карту и RUNBOOK после интеграции #90, #91 и #93. Его проверки выполняются на текущем HEAD PR и должны быть подтверждены перед решением о merge.
-4. PR #72/#73 не менялись; не выполнять их merge/rebase в рамках этой документационной работы.
-5. Только отдельными PR приводить Actions к целевой структуре; не удалять и не переименовывать действующие workflow вслепую.
+Отдельный implementation PR должен:
+- включить release branch в нужные PR/push triggers;
+- проверить, что все required contexts появляются на обычных и bot-created PR;
+- исправить Arena production-to-test mapping с тестами самого auditor;
+- сделать Chronicle idempotent;
+- устранить дублирующие dispatches Steward без потери bot PR coverage;
+- добавить readiness aggregator после стабилизации отдельных контуров;
+- добавить workflow-level tests или fixture validation для триггеров/ветвей;
+- подтвердить результат на main и release/1.16.0, не меняя required checks без отдельного разрешения.
 
-## Stage 4 runtime evidence (2026-11-28)
+Документ фиксирует архитектурные требования. Изменения workflow YAML находятся в отдельном implementation PR; branch protection, rulesets и открытые исторические PR этим этапом не меняются.
 
-Forge run `46180862428` на QA HEAD `b20cec62c879722ebf32747fb3af8a15360db390` подтвердил Path A MONITOR probe и Paper 26.2 runtime. Forge run `46181438024` на PR #90 updated merge ref `32ebf81edb5a1e92980142e700d728bb347489b0` завершился success: Build & Test, Quality Gate и Watchtower — PASS. Same-instance ActiveEffectManager order дал конфликтующие результаты между запусками; reflect marker не depth-safe; DoT/suppression и Black Mass edge cases зафиксированы в PR #90/#91. Это characterization, не production fix и не разрешение на merge.
+## Реализация: release-ветки и проверка bot PR
+
+В отдельном implementation PR вносятся следующие изменения:
+
+- Forge, Arena, Sentinel и Archivist запускаются на pull request в `main` и `release/**`.
+- Forge и Arena также проверяют push в `main` и `release/**`. Sentinel и Archivist сохраняют целевые path filters на push, но запускаются для каждого PR.
+- Ручной запуск Arena требует явный `base_ref`, загружает целевую ветку и вычисляет diff от merge-base. Без базовой ветки workflow завершается ошибкой.
+- Chronicle использует одну стабильную ветку `bot/live-badges` и обновляет один PR вместо создания новой ветки с run ID при каждом запуске.
+- Steward использует одну стабильную maintenance-ветку для каждой целевой ветки.
+- Оба bot workflow вызывают общий action `.github/actions/verify-bot-pr-checks`. Он проверяет точные head/base refs открытого PR, запускает Forge, Arena, Sentinel и Archivist, ожидает успешного завершения всех четырёх `workflow_dispatch` runs на одном head SHA и повторно проверяет, что SHA PR не изменился во время проверок.
+- Ошибка или timeout любого workflow блокирует bot job. Сам факт принятия команды dispatch не считается успешной проверкой.
+- Arena diff auditor перечисляет все tracked tests в проверяемом HEAD и использует явную карту production contract → test evidence для `Spec2Tree` и `Spec2Storage`. Если сопоставленный тест отсутствует, аудит по-прежнему завершается ошибкой; удалённые combat paths также остаются под аудитом.
+- Arena не добавляется в пять обязательных branch-protection contexts. Набор required checks, branch protection и rulesets этим PR не меняются.
+- Старые bot PR и ветки автоматически не закрываются и не удаляются: перед очисткой для них отдельно проверяются история, ancestry и связи с PR.
+
