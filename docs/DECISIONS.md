@@ -244,3 +244,9 @@ This is a player-directed, situation-dependent decision loop, not an automatic r
 Guard protects both individual allies and the group as a whole. Its design may include ally interception/bodyguard actions, group-protection zones or formations, tactical repositioning and responses to group-wide threats.
 
 Protection is conditional and encounter-aware, not blanket immunity or unconditional damage sharing. Interception, redirect/transfer, mitigation, prevention, positioning and forced targeting must remain distinct mechanics with explicit contracts. Exact abilities, target counts, ranges, durations, resource/cooldown costs and numeric balance remain undecided.
+
+### Guard — tactical mobility
+
+**Status: Accepted**
+
+Guard uses purposeful, tactical mobility to protect allies and control positioning, not high sustained pursuit mobility. Its toolkit may include short movement toward endangered allies, controlled engagement/repositioning toward enemies, rapid occupation of defensive positions and limited disengage/return tools. Mobility does not guarantee interception of attacks that are otherwise ineligible. Exact abilities and numeric balance remain undecided.
