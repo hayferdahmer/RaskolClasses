@@ -217,3 +217,11 @@
 - Guard's accepted hybrid generation model is retained: confirmed defensive and tactical outcomes contribute; passive damage intake is not an optimal primary source.
 - Berserker and Weaponmaster will have distinct generation/spending loops, to be designed separately.
 - No Rage formula, coefficient, cap, decay, cost or threshold is approved by this decision.
+
+### Guard — tactical combat loop
+
+**Status: Accepted**
+
+Guard's combat identity combines reactive defense, battlefield control and counterattacks as equal pillars. The intended loop is: read the threat; choose a legal defensive/tactical response; shape positioning and protect group formation; exploit a confirmed opening with a counterattack; continue through the shared Warrior Rage resource using Guard's own policy.
+
+This is a player-directed, situation-dependent decision loop, not an automatic response to every attack or a fixed rotation. Actions must respect Combat Core state and encounter constraints. Specific abilities, timings, costs, cooldowns and numeric balance remain undecided.
