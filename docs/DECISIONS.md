@@ -207,3 +207,13 @@
 - Guard may use a shield with any supported one-handed weapon type, rather than being locked to sword-and-shield.
 - The shield remains the defining defensive instrument; weapon choice may shape attack/counterattack style without fragmenting Guard into separate specializations.
 - Supported weapon families and weapon-specific effects require a source/registry compatibility audit; no balance values are approved.
+
+### Warrior — shared Rage resource; Guard application
+
+**Status: Accepted**
+
+- All Warrior specializations share the Rage resource; Guard does not receive a separate resource bar or parallel resource.
+- Resource generation/spending remains specialization-specific through each specialization's Resource Policy over the shared Resource Core.
+- Guard's accepted hybrid generation model is retained: confirmed defensive and tactical outcomes contribute; passive damage intake is not an optimal primary source.
+- Berserker and Weaponmaster will have distinct generation/spending loops, to be designed separately.
+- No Rage formula, coefficient, cap, decay, cost or threshold is approved by this decision.
