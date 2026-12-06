@@ -166,3 +166,14 @@
 - Specializations retained: Guard (Tank), Berserker (Melee DPS), Weaponmaster (technical Melee DPS).
 - This decision approves class fantasy direction and specialization roster only. Detailed mechanics, resources, abilities, talents, values and balance remain open for subsequent design and approval.
 
+## 1.17.1 Warrior — Guard specialization direction
+
+**Status: Accepted**
+
+- Guard's gameplay direction is **C — Tactical Defender**: active defense combined with deliberate aggression.
+- Its four pillars are active defense, protection/interception for allies, battlefield positioning/control, and threat generation through confirmed tactical/defensive actions.
+- Guard uses the shared Threat Domain; it does not own a parallel threat table and is not defined by a permanent arbitrary threat multiplier.
+- Tank is its primary group role, while solo viability remains a design requirement.
+- Combat Core remains authoritative for damage, healing, mitigation, HpPool, DamageCaps, DoT, CC and attribution.
+- Interception, redirect, bodyguard, taunt, forced target and threat transfer must receive distinct explicit semantics; none is implicitly approved by this direction decision.
+- Ability kit, resource loop, talents, exact mechanics, names, values, coefficients, cooldowns and balance remain open. No production implementation or balance change is authorized by this decision.
