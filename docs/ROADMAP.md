@@ -33,7 +33,7 @@
 - базовая Spec 2.0;
 - боевые исправления и базовые Paper TextDisplay Damage Indicators.
 
-Изменения PR #112 вошли в релиз через PR #110. Итоговый merge commit `a6e309d3e77c64968d83f16b8213e95525edb32f`; [релиз опубликован]( https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.16.0 ). Тег `v1.16.0` указывает на `main`. Live smoke test подписанного verification JAR на Paper 26.2 + Java 25 подтверждён владельцем. Deployment на production выполняется владельцем сервера отдельно.
+Изменения PR #112 вошли в релиз через PR #110. Итоговый merge commit `a6e309d3e77c64968d83f16b8213e95525edb32f`; [релиз опубликован](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.16.0). Тег `v1.16.0` указывает на `main`. Live smoke test подписанного verification JAR на Paper 26.2 + Java 25 подтверждён владельцем. Deployment на production выполняется владельцем сервера отдельно.
 
 ### План патчей 1.16.x
 
