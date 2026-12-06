@@ -286,3 +286,13 @@ Guard is designed as a tactically demanding specialization with a high mastery c
 - Mistakes have understandable consequences and reduce efficiency or expose tactical openings; a single missed reaction should not automatically doom the group.
 - The specialization should reward encounter knowledge, anticipation and prioritization more than raw button speed or simultaneous management of excessive unrelated timers.
 - Exact ability complexity, input windows, costs, cooldowns and numeric tuning remain undecided.
+
+### Guard — tactical battle stances
+
+**Status: Accepted**
+
+Decision: **B — multiple manually selected tactical stances**.
+
+Guard's stance is a deliberate tactical choice, not an automatically changing state. Different stances should represent distinct approaches (illustratively: defense, aggressive counter-pressure, and control/positioning) and change meaningful combat decisions or tactical responses rather than functioning as simple passive-stat presets. Switching stance is part of adapting to threats, ally danger and battlefield position.
+
+The examples do not lock final stance names or count. Exact stance effects, switching rules/costs, cooldowns and numeric values remain undecided. All stance behavior must respect shared domain contracts and Combat Core authority.
