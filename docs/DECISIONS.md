@@ -199,3 +199,11 @@
 - Only confirmed Combat Core outcomes count; canceled/rejected/failed actions do not.
 - Logical results must be deduplicated and preserve causal attribution.
 - Resource name, generation weights/formulas, caps, decay, costs and thresholds remain undecided.
+
+### Guard — shield and one-handed weapon
+
+**Status: Accepted**
+
+- Guard may use a shield with any supported one-handed weapon type, rather than being locked to sword-and-shield.
+- The shield remains the defining defensive instrument; weapon choice may shape attack/counterattack style without fragmenting Guard into separate specializations.
+- Supported weapon families and weapon-specific effects require a source/registry compatibility audit; no balance values are approved.
