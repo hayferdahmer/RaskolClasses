@@ -1,60 +1,60 @@
 # Релизный контрольный список — RaskolClasses 1.16.0
 
-**Актуальный срез:** 2026-12-06  
+**Статус:** <badge> </badge> RELEASED · 2026-12-06  
 **Платформа:** Paper 26.2 + Java 25  
-**main:** `8f9ccfa16da1a5b3db0f8f055d4a9b9d752c2381`  
-**release/1.16.0:** `76d49881b300b9c628c497dd4cfb11fa3934d561`  
-**PR #110:** [Draft, open](https://github.com/hayferdahmer/RaskolClasses/pull/110), base `main`, head `release/1.16.0`, GitHub `mergeable=true`.  
-**PR #112:** [Merged](https://github.com/hayferdahmer/RaskolClasses/pull/112) в `release/1.16.0`, merge commit `8e687e4a4ebf7feabcc9460591ed990b5666d78b`.  
-**PR #114:** [Merged](https://github.com/hayferdahmer/RaskolClasses/pull/114) в `main`; workflow fixes перенесены в release merge commit `76d49881`.
+**main:** `a6e309d3e77c64968d83f16b8213e95525edb32f`  
+**PR #110:** [Merged](https://github.com/hayferdahmer/RaskolClasses/pull/110)  
+**Tag:** [v1.16.0](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.16.0) — target `a6e309d3e77c64968d83f16b8213e95525edb32f`
 
-## 1. Исправления live smoke test
+## 1. Live smoke test и исправления
 
-- [x] Все три дерева специализаций видимы; просмотр вторичного дерева не меняет `mainSpec`.
-- [x] Покупка талантов и применение билдов во вторичных деревьях закрыты до полного изучения доступной ульты основной специализации.
-- [x] Существующие вторичные ранги остаются видимыми; отдельное дерево/узел можно сбросить.
-- [x] Полный сброс очищает ранги всех деревьев одной storage batch-операцией и сохраняет `mainSpec`.
-- [x] Damage Indicators для Path A, Path B и DoT используют независимый numeric-only Paper TextDisplay; lethal-hit lifecycle покрыт Watchtower probe.
-- [x] Standard HUD ранее подтверждён владельцем как PASS; в PR #112 его логика не менялась.
+- [x] Владелец подтвердил smoke test подписанного OFFICIAL verification JAR на Paper 26.2 + Java 25.
+- [x] Исправления специализаций и Damage Indicators из PR #112 вошли в release branch и затем в main через PR #110.
+- [x] Standard HUD ранее подтверждён владельцем как PASS; отдельная логика keepalive не менялась.
 - [x] Боевые формулы, коэффициенты, caps и баланс в этих исправлениях не менялись.
 
-## 2. CI на актуальном PR HEAD
+Примечание: live smoke test владельца относится к verification JAR на release branch SHA `9ab1108f11a1d4f61e20ae24adc387f81bcf6b38`. Ассистент не подключался к production-серверу и не утверждает, что финальный release asset был там отдельно установлен.
 
-Проверяемый SHA: `76d49881b300b9c628c497dd4cfb11fa3934d561`.
+## 2. Merge и tag
+
+- [x] PR #110 объединён в `main`.
+- [x] Merge commit: `a6e309d3e77c64968d83f16b8213e95525edb32f`.
+- [x] Tag `v1.16.0` создан на том же commit.
+- [x] GitHub Release опубликован; `draft=false`, `prerelease=false`.
+- [x] Release asset `raskol-classes-1.16.0.jar` загружен из Signed Release Publication job.
+
+## 3. CI на release commit
 
 | Контур | Run | Результат |
 |---|---:|---|
-| Forge — Build & Test (Java 25) | 47620558735 | PASS |
-| Forge — Quality Gate (Spotless + SpotBugs) | 47620558735 | PASS |
-| Forge — Paper 26.2 Watchtower | 47620558735 | PASS |
-| Arena — Combat CI Guard | 47620558702 | PASS |
-| Sentinel — Integrity & Tamper Audit | 47620558746 | PASS |
-| Archivist — Storage Integrity Tests (Java 25) | 47620558715 | PASS |
-| RIPS Official Signing Check на PR event | 47620558735 | SKIPPED штатно |
-| Signed Release Publication | 47620558735 | SKIPPED штатно |
+| Forge — Build & Test Java 25 | 47688208556 | PASS |
+| Forge — Quality Gate (Spotless + SpotBugs) | 47688208556 | PASS |
+| Forge — Paper 26.2 Watchtower | 47688208556 | PASS |
+| Forge — Signed Release Publication | 47688208556 | PASS |
+| Arena — Combat CI Guard | 47687170609 | PASS |
+| Sentinel — Integrity & Tamper Audit | 47687170635 | PASS |
+| Archivist — Storage Integrity | 47687170552 | PASS |
+| Chronicle | 47687170537 | PASS |
+| RIPS Official Signing Check отдельным job | 47688208556 | SKIPPED штатно на tag event; подпись выполнялась в Signed Release Publication |
 
-Предыдущий signing verification:
-- Forge #4744, attempt 2, на SHA `8e687e4a4ebf7feabcc9460591ed990b5666d78b`.
-- Artifact: `raskol-classes-1.16.0-official-verification`, ID `15880832667`.
-- ZIP SHA-256: `c417296e460a2b5ad8074fcb92de1f003415b4afc69604191cf811e8b20e12f2`.
-- JAR SHA-256: `eb0f5c208da37948998ca0895f8ee9521deb2109ab7e093d3aa8fd4732619a31`.
-- Подпись Ed25519 действительна; 639 manifest entries проверены; `build.type=OFFICIAL`; version `1.16.0`.
+Первичная ошибка Maven Central HTTP 429 была transient dependency-resolution failure; повторный запуск Forge завершился успешно. Не трактовать первый сбой как дефект исходников.
 
-Этот артефакт относится к предыдущему candidate SHA `8e687e4`. Он остаётся подтверждением подписи и содержимого того кандидата, но не заменяет signing run для текущего SHA `76d49881`.
+## 4. Официальный JAR и криптографическая проверка
 
-## 3. Оставшиеся gates
+- [x] Asset: `raskol-classes-1.16.0.jar`, 1,570,671 bytes.
+- [x] SHA-256: `47139e55bbe452225351ad65e0f29a001c78c91b706a2ecc55b672d156c014ad`.
+- [x] Build identity: product `RaskolClasses`, version `1.16.0`, build type `OFFICIAL`.
+- [x] Build ID: `47688208556-1`; source commit `a6e309d3e77c64968d83f16b8213e95525edb32f`.
+- [x] RIPS release signing policy: PASS.
+- [x] Ed25519 signature valid; active public key fingerprint `274ed8b8a8c6dd094a1a42f44a32fe734203d85f101b39e68dd8ddb0cc485cfd`.
+- [x] Все 639 manifest entries проверены: 0 missing, 0 size mismatch, 0 hash mismatch.
+- [x] ZIP integrity, packaged plugin metadata и release digest проверены.
+- [x] SHA-256 JAR совпадает с GitHub Release asset digest.
 
-- [ ] Запустить RIPS Official Signing Check на текущем `release/1.16.0` HEAD `76d49881` и получить новый verification artifact.
-- [ ] Проверить подпись, manifest и SHA-256 нового JAR.
-- [ ] Провести повторный live smoke test владельца на Paper 26.2 + Java 25 именно с новым JAR.
-- [ ] Завершить финальное ревью diff PR #110 (45 изменённых файлов после синхронизации с main).
-- [ ] Проверить фактические GitHub Rulesets/branch protection для `main` и `release/1.16.0`: API подтвердил `main protected=false` и enforcement required checks выключен; repository-level rulesets и защита release branch пока не подтверждены.
-- [ ] После закрытия gates отдельно решить перевод PR #110 в Ready и его merge.
+## 5. Итог
 
-## 4. Публикация и запреты
+**1.16.0 закрыта и выпущена.** Все release gates, подтверждённые в этом документе, привязаны к фактическим run IDs, commit и опубликованному asset. Старые verification artifacts из candidate runs не заменяют финальный JAR.
 
-- [ ] Тег `v1.16.0` — только по отдельному разрешению.
-- [ ] GitHub Release и Signed Release Publication — только после закрытия gates и отдельного разрешения.
-- [ ] Production JAR и серверный deploy — только по отдельному разрешению.
+Следующий рабочий этап — **1.16.1 Class System & Class Book**. Production deployment остаётся операцией владельца сервера и не выполнялся ассистентом.
 
-PR #110 остаётся Draft. Никакого публичного тега, GitHub Release или production deployment не выполнялось. RaskolNPC не затрагивался.
+RaskolNPC не затрагивался.
