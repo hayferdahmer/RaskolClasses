@@ -274,3 +274,15 @@ All control must use shared CC contracts and respect diminishing returns, target
 Guard's damage profile is **moderate damage with sustained pressure**. It has meaningful counterattacks and attack sequences, and must remain independently viable for solo content. In group play, its primary contribution remains tanking: protecting allies, controlling threats and positioning, rather than competing with Berserker or Weaponmaster for the main damage role.
 
 Damage should emerge coherently from Guard's defensive/tactical decisions and confirmed openings. Exact abilities, damage values, coefficients, rotations, cooldowns and balance targets remain undecided.
+
+### Guard — tactical mastery and complexity
+
+**Status: Accepted**
+
+Guard is designed as a tactically demanding specialization with a high mastery ceiling, but not an execution test built around unrealistically short reaction windows.
+
+- Skill expression comes from threat assessment, choosing whom/what to protect, selecting a legal response, positioning, control and converting successful defense into counter-pressure.
+- Defensive actions and Rage spending should create meaningful situational choices and coherent combinations rather than a rigid fixed rotation.
+- Mistakes have understandable consequences and reduce efficiency or expose tactical openings; a single missed reaction should not automatically doom the group.
+- The specialization should reward encounter knowledge, anticipation and prioritization more than raw button speed or simultaneous management of excessive unrelated timers.
+- Exact ability complexity, input windows, costs, cooldowns and numeric tuning remain undecided.
