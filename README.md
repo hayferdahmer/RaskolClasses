@@ -42,7 +42,7 @@
   <a href="#trees">⚜ Глава III · Деревья путей</a><br/>
   <a href="#progression">⚜ Глава IV · Путь восхождения</a> ·
   <a href="#combat">⚜ Глава V · Боевые системы</a> ·
-  <a href="#plus">⚜ Глава VI · Свиток мастера — raskolspec+</a><br/>
+  <a href="#plus">⚜ Глава VI · Свиток мастера</a><br/>
   <a href="#architecture">⚜ Глава VII · Устройство замка</a> ·
   <a href="#commands">⚜ Глава VIII · Заклинания оператора</a> ·
   <a href="#placeholders">⚜ Глава IX · Руны-подстановки</a><br/>
@@ -390,7 +390,7 @@ Amplifier следующего удара ставится на защищавш
 <a id="plus"></a>
 
 <details>
-<summary><b>⚜ Глава VI · Свиток мастера — raskolspec+</b></summary>
+<summary><b>⚜ Глава VI · Свиток мастера</b></summary>
 
 <sub><i>Курируемые билды по подписке: совет бывалых, запечатанный в один клик.</i></sub>
 
@@ -479,7 +479,7 @@ Pure-модули (`*Math`, `WeaponMastery`) не касаются Bukkit — н
 | `/rc xp view <ник>` | `raskolclasses.admin.progression` | Просмотр уровня и XP персонажа онлайн-игрока |
 | `/rc xp add <ник> <XP>` | `raskolclasses.admin.progression` | Начисление XP с аудитом действия |
 | `/rc xp set <ник> <уровень> <XP-в-уровне>` | `raskolclasses.admin.progression` | Установка прогресса с проверкой порога уровня и аудитом |
-| `/rc plus` | `raskolclasses.plus.use` | GUI raskolspec+: каталог шаблонов текущей спеки |
+| `/rc plus` | `raskolclasses.plus.use` | GUI RaskolClasses Plus: каталог шаблонов текущей спеки |
 | `/rc plus status [ник]` | `raskolclasses.plus.use` | Статус подписки: дни до истечения или «истёк» |
 | `/rc plus buy <периоды>` | `raskolclasses.plus.use` | Купить или продлить подписку за PlayerPoints |
 | `/rc plus gift <ник> <n>` | `raskolclasses.plus.use` | Подарить n периодов (списание империалов) |
