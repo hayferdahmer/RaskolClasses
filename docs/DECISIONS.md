@@ -312,3 +312,11 @@ The exact mechanism (for example, a transition lockout, action commitment, or re
 Decision: **B — stances modify selected properties of shared abilities**. Guard keeps a coherent core ability kit across stances. A stance can change an ability's effect, secondary action, tactical emphasis or interaction while preserving its recognizable identity. Not every ability needs a stance-dependent variant; only changes that create meaningful tactical decisions should be used.
 
 This avoids three mostly independent ability bars and avoids turning every skill into a completely different ability in each stance. The exact affected abilities, modifications, exceptions and numerical values remain undecided.
+
+### Guard — stance interaction with shared Rage
+
+**Status: Accepted**
+
+Decision: **C — shared Rage with stance-specific spending options**. Guard retains one shared Warrior Rage resource rather than separate bars per stance. Stances provide different tactical ways to spend accumulated Rage: conceptually, defensive actions, counter-pressure, or control/positioning. These are illustrative directions only, not final ability names or locked effects.
+
+The shared Warrior Resource Core and Guard's accepted hybrid generation policy remain authoritative. Exact spenders, costs, thresholds, generation weights, caps, decay and numeric tuning remain undecided.
