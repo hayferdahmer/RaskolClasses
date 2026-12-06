@@ -12,7 +12,11 @@
 
 ## [Unreleased]
 
-## [1.16.0]
+## [1.16.0] — 2026-12-06
+
+**Статус: RELEASED.** Опубликован [GitHub Release v1.16.0](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.16.0) с официальным JAR `raskol-classes-1.16.0.jar`. Тег `v1.16.0` указывает на `main` commit `a6e309d3e77c64968d83f16b8213e95525edb32f`. Tag-triggered Forge run `47688208556`: Build & Test, Quality Gate, Paper 26.2 Watchtower и Signed Release Publication — PASS; Arena, Sentinel, Archivist и Chronicle на том же release commit — PASS. Maven Central HTTP 429 был временным и устранён успешным повторным запуском.
+
+**Официальный артефакт:** SHA-256 `47139e55bbe452225351ad65e0f29a001c78c91b706a2ecc55b672d156c014ad`; Ed25519 signature valid; все 639 записей RIPS manifest проверены; build type `OFFICIAL`. Live smoke test verification JAR на Paper 26.2 + Java 25 подтверждён владельцем. Исторические проверки release candidate ниже не следует трактовать как текущий статус релиза.
 
 ### Исправления live smoke test кандидата
 
@@ -25,7 +29,7 @@
 - Числа плавно перемещаются вверх через Paper Display teleport interpolation. Жизненным циклом управляет одна общая задача, работающая только пока есть активные отображения; отдельная scheduler task на каждый hit не создаётся. Лимиты остаются 256 глобально и 6 на цель.
 - Paper 26.2 Watchtower получает отдельный lethal-ability probe: проверяет появление независимого числового TextDisplay после убийства цели способностью.
 - Standard HUD: пользователь подтвердил PASS на live smoke test; keepalive-исправление не менять без отдельного дефекта.
-- Live smoke test 2026-12-03 выявил несоответствия в специализациях и Damage Indicators. Исправления объединены в `release/1.16.0` через [PR #112](https://github.com/hayferdahmer/RaskolClasses/pull/112), merge commit `8e687e4a4ebf7feabcc9460591ed990b5666d78b`. Forge #4744 (attempt 2) подтвердил Build & Test, Quality Gate, Paper 26.2 Watchtower и RIPS Official Signing Check; подписанный verification artifact `15880832667` проверен (Ed25519, 639 manifest entries). После синхронизации с актуальным `main` PR #110 имеет mergeable=true; на текущем SHA `76d49881b300b9c628c497dd4cfb11fa3934d561` Forge, Arena, Sentinel и Archivist прошли PR checks. Signing job на pull_request штатно SKIPPED: требуется отдельный verification run для текущего SHA и повторный live smoke test владельца. PR #110 остаётся Draft; тег, GitHub Release и deployment не создавались.
+- Live smoke test 2026-12-03 выявил несоответствия в специализациях и Damage Indicators. Исправления объединены в `release/1.16.0` через [PR #112](https://github.com/hayferdahmer/RaskolClasses/pull/112), затем вся release-ветка интегрирована в `main` через [PR #110](https://github.com/hayferdahmer/RaskolClasses/pull/110). Исторические candidate signing artifacts и PR checks зафиксированы в `docs/RELEASE_CANDIDATE_LIVE_DEFECTS.md`; итоговая подпись и публикация подтверждены release pipeline на теге `v1.16.0`.
 
 ### Class Lock — базовая реализация LuckPerms primary group
 
