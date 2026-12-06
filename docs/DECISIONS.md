@@ -157,3 +157,12 @@
 - Не менять production combat formulas/caps/balance без отдельного согласования.
 - Не считать Warrior/Mage концепты, стартовые проценты и пороги принятыми значениями.
 - Не считать запись в ADR подтверждением реализации.
+
+## 1.17.1 Warrior — class identity and specialization roster
+
+**Status: Accepted**
+
+- Class identity: classical martial foundation combined with deep tactical gameplay.
+- Specializations retained: Guard (Tank), Berserker (Melee DPS), Weaponmaster (technical Melee DPS).
+- This decision approves class fantasy direction and specialization roster only. Detailed mechanics, resources, abilities, talents, values and balance remain open for subsequent design and approval.
+
