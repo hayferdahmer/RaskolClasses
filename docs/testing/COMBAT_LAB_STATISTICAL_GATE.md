@@ -1,12 +1,19 @@
 # Combat Lab Statistical Gate — RaskolClasses 1.16
 
-## Назначение
+## Назначение и текущая граница
 
-Статистический gate сравнивает результаты воспроизводимых PvP/PvE-сценариев с утверждённым baseline. Он дополняет, но не заменяет Java unit tests, Combat CI Guard, Spotless, SpotBugs и Paper Runtime Smoke.
+Статистический gate предназначен для сравнения воспроизводимых PvP/PvE-сценариев с утверждённым baseline. Он дополняет, но не заменяет Java unit tests, Combat CI Guard, Spotless, SpotBugs и Paper Runtime Smoke.
 
-Текущий этап добавляет формат отчёта, валидатор, baseline-контракт и регрессионные тесты анализатора. **Полноценный игровой gate пока не включён:** существующий `BalanceSimulator` — упрощённая модель дуэли, а не источник достоверных значений по всем требуемым метрикам. До подключения headless runner к production combat math baseline намеренно имеет статус `pending`.
+В `main` существуют два ограниченных Java CLI runner:
 
-## Контракт отчёта
+- `CombatLabRunner` — unarmed physical auto-attack probe без предметов, активных способностей, талантов, proc, питомцев, CC, расхода ресурсов и school effects.
+- `CombatLabEquipmentRunner` — equipment-aware auto-attack профиль, использующий production `items.yml`, `ItemRegistry`, affix roller и set bonuses; 18 специализаций, 1 530 направленных сценариев, минимум 1 200 дуэлей на сценарий.
+
+Оба runner используют production-derived snapshots и ограниченный `CombatLabDuelEngine`. Это не полный production combat event pipeline и не полная модель PvP/PvE. Их отдельные probe/equipment report schemas и validators не являются входом общего comparator `compare_reports.py`.
+
+**Важно:** наличие CLI runner в main не означает, что он выполняется в CI. Текущий `.github/workflows/combat-ci.yml` проверяет schemas, validators, comparator tests, diff auditor и pending-baseline contract, но не запускает эти Java runner и не сравнивает свежие отчёты. Paper 26.2 cadence runtime QA выполняется отдельно через Watchtower.
+
+## Контракт общего statistical report
 
 JSON Schema: `tools/combat-lab/schemas/combat-lab-report.schema.json`.
 
@@ -18,7 +25,7 @@ JSON Schema: `tools/combat-lab/schemas/combat-lab-report.schema.json`.
 - время генерации;
 - полный набор сценариев, ожидаемый baseline.
 
-Обязательные метрики каждого сценария:
+Обязательные метрики общего отчёта:
 - win rate с 95% доверительным интервалом;
 - медиана TTK;
 - средний DPS и HPS;
@@ -31,7 +38,7 @@ JSON Schema: `tools/combat-lab/schemas/combat-lab-report.schema.json`.
 - `win_rate`, `proc_rate`: Wilson interval;
 - `pet_damage_share`, `resource_waste_pct`, TTK, DPS и HPS: bootstrap percentile interval.
 
-CI95 должен содержать точечную оценку и целиком помещаться в допустимый диапазон отклонения от baseline. Если интервал пересекает границу допуска, результат не считается доказанно стабильным и gate завершается ошибкой. Для каждого сценария требуется не менее 1200 прогонов: меньшая выборка не обеспечивает достаточную точность для заданных допусков win rate и proc rate. Не допускаются NaN, Infinity, отрицательные значения, неполная матрица сценариев или несовместимые версии симулятора.
+CI95 должен содержать точечную оценку и целиком помещаться в допустимый диапазон отклонения от baseline. Если интервал пересекает границу допуска, результат не считается доказанно стабильным и gate завершается ошибкой. Для каждого сценария требуется не менее 1 200 прогонов. Не допускаются NaN, Infinity, отрицательные значения, неполная матрица сценариев или несовместимые версии симулятора.
 
 ## Начальные пороги сравнения
 
@@ -47,7 +54,7 @@ CI95 должен содержать точечную оценку и целик
 | Mean DPS | 10% |
 | Mean HPS | 10% |
 
-Любое нарушение инварианта — FAIL независимо от среднего значения. В дальнейшем пороги должны уточняться по дисперсии и мощности выборки, а не расширяться ради зелёного CI.
+Любое нарушение инварианта — FAIL независимо от среднего значения. Пороги уточняются по дисперсии и мощности выборки, а не расширяются ради зелёного CI.
 
 ## Правила baseline
 
@@ -60,17 +67,21 @@ CI95 должен содержать точечную оценку и целик
 
 ## Статус интеграции
 
-- [x] Формат отчёта и JSON Schema.
-- [x] Версионированный baseline placeholder со статусом pending.
+- [x] Общий report schema и comparator.
+- [x] Версионированный baseline placeholder `v1.16.0.json` со статусом `pending`.
 - [x] Comparator с проверкой полного набора сценариев, версии, выборки, CI и инвариантов.
-- [x] Регрессионные тесты анализатора.
-- [ ] Headless runner, использующий production pure math и реальные игровые конфиги.
-- [ ] Утверждённый baseline по PvP/PvE матрицам.
-- [ ] Обязательное сравнение в Combat CI Guard для combat-related PR.
+- [x] Регрессионные тесты comparator.
+- [x] Ограниченный unarmed Java CLI runner и отдельная probe schema/validator.
+- [x] Ограниченный equipment-aware Java CLI runner и отдельная equipment schema/validator.
+- [x] Paper 26.2 cadence runtime check в Watchtower; подтверждён маркер `PAPER_WEAPON_CADENCE_PASS materials=5`.
+- [ ] Подключение Java CLI runners к CI с публикацией отчётов.
+- [ ] Преобразование/согласование ограниченных probe reports с общим statistical report contract.
+- [ ] Утверждённый baseline по полной PvP/PvE матрице.
+- [ ] Обязательное statistical comparison в Combat CI Guard для combat-related PR.
 - [ ] Расширенный nightly/manual профиль с тысячами прогонов.
-- [ ] Paper 26.2 runtime smoke отдельно от headless результата.
+- [ ] Полная production event-pipeline симуляция и отдельная интеграционная проверка способностей, талантов, питомцев, DoT, CC и ресурсов.
 
-Команда сравнения после утверждения baseline:
+Команда общего comparator после утверждения baseline:
 
 ```bash
 python3 tools/combat-lab/compare_reports.py \
@@ -88,4 +99,9 @@ python3 tools/combat-lab/compare_reports.py \
 
 ## Безопасность интерпретации
 
-Headless PASS означает только отсутствие регрессий в покрытых сценариях симулятора. Он не доказывает live PvP-баланс и не заменяет тесты событий Paper 26.2. Runtime Smoke публикуется отдельным статусом; отсутствие runtime окружения не превращается в PASS.
+- PASS общего comparator означает только отсутствие регрессий в сценариях и метриках, которые реально покрыты и представлены в отчёте.
+- PASS unarmed probe не доказывает поведение экипировки, активных способностей, талантов, питомцев или PvE.
+- PASS Equipment Lab не доказывает полный production event ordering, сторонние listeners или live PvP balance.
+- PASS Paper cadence check подтверждает только проверенные material cadence contracts на Paper 26.2.
+- Pending baseline означает, что статистическое сравнение ещё не может быть принято как balance gate.
+- Runtime Smoke и headless reports публикуются как разные виды доказательств; отсутствие одного не превращается в PASS другого.
