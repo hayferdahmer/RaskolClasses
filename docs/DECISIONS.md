@@ -304,3 +304,11 @@ The examples do not lock final stance names or count. Exact stance effects, swit
 Decision: **B — tactical stance switching**. Guard can change stances during combat, but switching must carry deliberate constraints so the player retains adaptability without freely cherry-picking stance effects for every individual action. The switch is player-directed and should respond to changing threats, ally danger and battlefield position.
 
 The exact mechanism (for example, a transition lockout, action commitment, or resource/cooldown cost) is not yet chosen. No exact switching window, cost, cooldown or numeric value is approved.
+
+### Guard — stance interaction with abilities
+
+**Status: Accepted**
+
+Decision: **B — stances modify selected properties of shared abilities**. Guard keeps a coherent core ability kit across stances. A stance can change an ability's effect, secondary action, tactical emphasis or interaction while preserving its recognizable identity. Not every ability needs a stance-dependent variant; only changes that create meaningful tactical decisions should be used.
+
+This avoids three mostly independent ability bars and avoids turning every skill into a completely different ability in each stance. The exact affected abilities, modifications, exceptions and numerical values remain undecided.
