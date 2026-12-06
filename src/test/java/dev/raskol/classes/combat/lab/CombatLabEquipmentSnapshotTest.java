@@ -76,8 +76,8 @@ class CombatLabEquipmentSnapshotTest {
         assertEquals(5, levelSixty.equippedItemIds().size());
         assertTrue(levelThirty.equippedItemIds().stream().allMatch(id -> id.contains("_20_rare")));
         assertTrue(levelSixty.equippedItemIds().stream().allMatch(id -> id.contains("_60_rare")));
-        assertTrue(levelThirty.equippedItemIds().stream()
-                .allMatch(id -> registry.get(id).itemLevel() == 20),
+        assertTrue(
+                levelThirty.equippedItemIds().stream().allMatch(id -> registry.get(id).itemLevel() == 20),
                 "Combat Lab must retain production item levels instead of scaling gear to character level");
     }
 
@@ -158,10 +158,13 @@ class CombatLabEquipmentSnapshotTest {
             var snapshot = CombatLabEquipmentSnapshot.from(
                     production, spec.playerClass(), 60, ItemRarity.EPIC, spec.id(), 20261123L);
             assertEquals(5, snapshot.equippedItemIds().size(), spec.id());
-            assertTrue(snapshot.mainHandItemId().contains("spec_" + spec.id() + "_main_hand"));
-            assertTrue(snapshot.activeSetIds().contains(spec.id() + "_regalia"));
+            String classId = spec.playerClass().name().toLowerCase(java.util.Locale.ROOT);
+            assertTrue(snapshot.mainHandItemId().startsWith(classId + "_"));
+            assertTrue(snapshot.activeSetIds().contains(classId + "_regalia"));
             for (String itemId : snapshot.equippedItemIds()) {
-                assertEquals(spec.id(), production.get(itemId).spec(), itemId);
+                assertEquals(spec.playerClass(), production.get(itemId).playerClass(), itemId);
+                assertTrue(production.get(itemId).spec() == null
+                        || spec.id().equals(production.get(itemId).spec()), itemId);
             }
         }
     }

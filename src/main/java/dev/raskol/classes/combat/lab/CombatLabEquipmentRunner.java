@@ -97,7 +97,7 @@ public final class CombatLabEquipmentRunner {
                 + "  \"report_type\": \"combat-lab-equipment-report\",\n"
                 + "  \"simulator_version\": \"headless-equipment-duel-0.3.0\",\n"
                 + "  \"scenario_set\": \"" + CombatLabDuelEngine.EQUIPMENT_PROFILE_ID + "\",\n"
-                + "  \"simulation_scope\": \"production items.yml; 18 specialization-locked five-piece sets, Paper 26.2 material attack-speed reference profiles, full-draw bow and crossbow reload cadence, production affix roller and set bonuses; physical/magic auto-attacks and WeaponMastery only\",\n"
+                + "  \"simulation_scope\": \"production items.yml; 18 specialization pairings using current class-level five-slot equipment, Paper 26.2 material attack-speed reference profiles, full-draw bow and crossbow reload cadence, production affix roller and set bonuses; physical/magic auto-attacks and WeaponMastery only\",\n"
                 + "  \"source_commit\": \"" + sourceCommit + "\",\n"
                 + "  \"seed\": " + seed + ",\n"
                 + "  \"iterations_per_scenario\": " + iterations + ",\n"

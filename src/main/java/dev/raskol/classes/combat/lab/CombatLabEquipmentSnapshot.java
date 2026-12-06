@@ -120,8 +120,7 @@ public record CombatLabEquipmentSnapshot(
                 .orElse(null);
         WeaponType weaponType = mainHand == null ? null : mainHand.weaponType();
         String attackType = weaponType == WeaponType.STAFF || weaponType == WeaponType.WAND ? "MAGIC" : "PHYSICAL";
-        double mastery =
-                mainHand == null ? 1.0 : WeaponMastery.masteryMultiplier(playerClass, weaponType);
+        double mastery = mainHand == null ? 1.0 : WeaponMastery.masteryMultiplier(playerClass, weaponType);
         WeaponCadence.Profile cadence = mainHand == null
                 ? WeaponCadence.unarmed()
                 : WeaponCadence.forWeapon(

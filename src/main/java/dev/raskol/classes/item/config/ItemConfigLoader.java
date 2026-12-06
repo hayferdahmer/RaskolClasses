@@ -52,7 +52,10 @@ public final class ItemConfigLoader {
     }
 
     public static ItemRegistry loadHeadless(File file, Consumer<String> warning) throws Exception {
-        return load(file, warning, ItemValidator::validateMaterialSyntax,
+        return load(
+                file,
+                warning,
+                ItemValidator::validateMaterialSyntax,
                 def -> ItemValidator.validateMaterialSyntax(def.material()));
     }
 
@@ -60,11 +63,11 @@ public final class ItemConfigLoader {
             File file,
             Consumer<String> warning,
             Consumer<String> materialValidator,
-            Consumer<ItemDefinition> expandedMaterialValidator) throws Exception {
+            Consumer<ItemDefinition> expandedMaterialValidator)
+            throws Exception {
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         int maxLevel = ItemValidator.validateSchema(yaml);
-        List<ItemDefinition> defs =
-                new ArrayList<>(parseExplicitItems(yaml, maxLevel, warning, materialValidator));
+        List<ItemDefinition> defs = new ArrayList<>(parseExplicitItems(yaml, maxLevel, warning, materialValidator));
         defs.addAll(parseAndExpandTemplates(yaml, maxLevel, materialValidator, expandedMaterialValidator));
         Map<String, SetDefinition> sets = parseSets(yaml);
         List<ItemDefinition> filtered = filterUnknownRefs(defs, sets, yaml, warning);
@@ -163,7 +166,9 @@ public final class ItemConfigLoader {
     /* ------------------------------ шаг 2: шаблоны и генерация ------------------------------ */
 
     private static List<ItemDefinition> parseAndExpandTemplates(
-            YamlConfiguration yaml, int maxLevel, Consumer<String> materialValidator,
+            YamlConfiguration yaml,
+            int maxLevel,
+            Consumer<String> materialValidator,
             Consumer<ItemDefinition> expandedMaterialValidator) {
         ConfigurationSection templates = yaml.getConfigurationSection("templates");
         List<ItemTemplateExpander.Template> ts = new ArrayList<>();

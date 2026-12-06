@@ -16,18 +16,19 @@ def valid_report():
         level = int(scenario_id.rsplit("_", 1)[1])
         equipment = {}
         for side, spec_id in (("first", first_spec), ("second", second_spec)):
-            weapon = SPEC_WEAPONS[spec_id] if level >= 30 else "NONE"
+            class_id = SPEC_CLASSES[spec_id]
+            weapon = CLASS_WEAPONS[class_id] if level >= 30 else "NONE"
             attack_type = "MAGIC" if weapon in {"STAFF", "WAND"} else "PHYSICAL"
             items = [
-                f"spec_{spec_id}_{slot}_{level}_epic"
+                f"{class_id}_{slot}_{level}_epic"
                 for slot in ("main_hand", "head", "chest", "legs", "feet")
             ] if level >= 30 else []
             equipment[f"{side}_spec"] = spec_id
             equipment[f"{side}_items"] = items
-            equipment[f"{side}_active_sets"] = [f"{spec_id}_regalia"] if level >= 30 else []
+            equipment[f"{side}_active_sets"] = [f"{class_id}_regalia"] if level >= 30 else []
             equipment[f"{side}_weapon_type"] = weapon
             equipment[f"{side}_attack_type"] = attack_type
-            equipment[f"{side}_mastery"] = 1.0 if level >= 30 else 0.5
+            equipment[f"{side}_mastery"] = 1.0
             equipment[f"{side}_attack_interval_seconds"] = 0.625 if level >= 30 else 0.25
             equipment[f"{side}_cadence_model"] = (
                 "PAPER_26_2_MATERIAL_ATTACK_SPEED"

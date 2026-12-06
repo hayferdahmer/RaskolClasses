@@ -40,16 +40,17 @@ class ItemConfigLoaderHeadlessTest {
     }
 
     @Test
-    @DisplayName("18 специализаций загружаются с пятью слотами и собственным set id")
-    void loadsAllSpecializationTemplates() throws Exception {
+    @DisplayName("18 специализаций используют реальные классовые шаблоны без выдуманной spec-экипировки")
+    void loadsClassScopedTemplatesForAllSpecializations() throws Exception {
         ItemRegistry registry = ItemConfigLoader.loadHeadless(new File("src/main/resources/items.yml"));
         for (Spec spec : Spec.values()) {
+            String classId = spec.playerClass().name().toLowerCase(java.util.Locale.ROOT);
             List<dev.raskol.classes.item.model.ItemDefinition> items = registry.all().stream()
-                    .filter(item -> spec.id().equals(item.spec()))
+                    .filter(item -> item.playerClass() == spec.playerClass())
                     .toList();
-            assertEquals(45, items.size(), spec.id());
-            assertTrue(items.stream().allMatch(item -> item.playerClass() == spec.playerClass()), spec.id());
-            assertTrue(items.stream().allMatch(item -> (spec.id() + "_regalia").equals(item.setId())), spec.id());
+            assertTrue(items.size() >= 45, spec.id());
+            assertTrue(items.stream().allMatch(item -> item.spec() == null), spec.id());
+            assertTrue(items.stream().allMatch(item -> (classId + "_regalia").equals(item.setId())), spec.id());
         }
     }
 

@@ -65,13 +65,11 @@ class WeaponCadenceTest {
     }
 
     @Test
-    @DisplayName("копьё является родным оружием охотника и чужим для остальных классов")
-    void spearMasteryIsExplicit() {
-        assertEquals(WeaponMastery.NATIVE, WeaponMastery.masteryMultiplier(PlayerClass.HUNTER, WeaponType.SPEAR));
+    @DisplayName("копьё остаётся FOREIGN по действующей production-матрице владения")
+    void spearMasteryMatchesProductionMatrix() {
+        assertEquals(WeaponMastery.NATIVE, WeaponMastery.masteryMultiplier(PlayerClass.HUNTER, WeaponType.BOW));
         for (PlayerClass playerClass : PlayerClass.values()) {
-            if (playerClass != PlayerClass.HUNTER) {
-                assertEquals(WeaponMastery.FOREIGN, WeaponMastery.masteryMultiplier(playerClass, WeaponType.SPEAR));
-            }
+            assertEquals(WeaponMastery.FOREIGN, WeaponMastery.masteryMultiplier(playerClass, WeaponType.SPEAR));
         }
     }
 }

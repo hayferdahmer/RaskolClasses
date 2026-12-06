@@ -14,13 +14,17 @@ SPEC_IDS = {
     "discipline", "holy", "shadow", "arcane", "fire", "frost",
     "assassination", "outlaw", "subtlety", "affliction", "destruction", "demonology",
 }
-SPEC_WEAPONS = {
-    "arms": "SWORD", "fury": "AXE", "guard": "MACE",
-    "marksmanship": "BOW", "survival": "SPEAR", "beastmaster": "BOW",
-    "discipline": "MACE", "holy": "MACE", "shadow": "STAFF",
-    "arcane": "STAFF", "fire": "WAND", "frost": "STAFF",
-    "assassination": "DAGGER", "outlaw": "SWORD", "subtlety": "DAGGER",
-    "affliction": "WAND", "destruction": "STAFF", "demonology": "WAND",
+SPEC_CLASSES = {
+    "arms": "warrior", "fury": "warrior", "guard": "warrior",
+    "marksmanship": "hunter", "survival": "hunter", "beastmaster": "hunter",
+    "discipline": "priest", "holy": "priest", "shadow": "priest",
+    "arcane": "mage", "fire": "mage", "frost": "mage",
+    "assassination": "rogue", "outlaw": "rogue", "subtlety": "rogue",
+    "affliction": "warlock", "destruction": "warlock", "demonology": "warlock",
+}
+CLASS_WEAPONS = {
+    "warrior": "AXE", "hunter": "BOW", "priest": "MACE",
+    "mage": "STAFF", "rogue": "DAGGER", "warlock": "WAND",
 }
 LEVELS = {1, 15, 30, 45, 60}
 RATE_METRICS = {"win_rate", "crit_rate", "avoidance_rate"}
@@ -96,18 +100,19 @@ def validate_report(report: dict) -> None:
         require(equipment["first_spec"] == first_spec and equipment["second_spec"] == second_spec,
                 f"{scenario_id}: specialization metadata does not match scenario id")
         for side, spec_id in (("first", first_spec), ("second", second_spec)):
+            class_id = SPEC_CLASSES[spec_id]
             items = equipment[f"{side}_items"]
             active_sets = equipment[f"{side}_active_sets"]
             if level >= 30:
-                require(len(items) == 5 and f"{spec_id}_regalia" in active_sets,
-                        f"{scenario_id}: неполный специализационный комплект")
-                require(all(f"spec_{spec_id}_" in item_id for item_id in items),
-                        f"{scenario_id}: найдены предметы чужой специализации")
+                require(len(items) == 5 and f"{class_id}_regalia" in active_sets,
+                        f"{scenario_id}: неполный классовый комплект")
+                require(all(item_id.startswith(f"{class_id}_") for item_id in items),
+                        f"{scenario_id}: найдены предметы чужого класса")
             else:
                 require(items == [] and active_sets == [], f"{scenario_id}: экипировка появилась до 20 уровня")
             weapon = equipment[f"{side}_weapon_type"]
-            expected_weapon = SPEC_WEAPONS[spec_id] if level >= 30 else "NONE"
-            require(weapon == expected_weapon, f"{scenario_id}: неверный тип оружия специализации")
+            expected_weapon = CLASS_WEAPONS[class_id] if level >= 30 else "NONE"
+            require(weapon == expected_weapon, f"{scenario_id}: неверный тип классового оружия")
             attack_type = equipment[f"{side}_attack_type"]
             mastery = equipment[f"{side}_mastery"]
             require(attack_type in {"PHYSICAL", "MAGIC"}, f"{scenario_id}: неизвестный attack type")
@@ -115,7 +120,7 @@ def validate_report(report: dict) -> None:
                 require(attack_type == "MAGIC", f"{scenario_id}: магическое оружие размечено неверно")
             else:
                 require(attack_type == "PHYSICAL", f"{scenario_id}: физическое оружие размечено неверно")
-            require(mastery in {0.5, 0.75, 1.0}, f"{scenario_id}: недопустимый WeaponMastery")
+            require(mastery == 1.0, f"{scenario_id}: ожидается native mastery для выбранного классового оружия")
             interval = equipment[f"{side}_attack_interval_seconds"]
             cadence = equipment[f"{side}_cadence_model"]
             require(isinstance(interval, (int, float)) and not isinstance(interval, bool)

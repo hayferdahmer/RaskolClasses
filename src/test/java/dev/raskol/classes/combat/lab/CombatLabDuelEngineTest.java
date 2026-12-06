@@ -97,12 +97,10 @@ class CombatLabDuelEngineTest {
     void simultaneousLethalHitsDoNotProduceArtificialDraws() {
         CombatLabCombatantSnapshot first = lethalCombatant();
         CombatLabCombatantSnapshot second = lethalCombatant();
-        CombatLabDuelEngine.Rules rules = new CombatLabDuelEngine.Rules(
-                0.0, 0.0, 0.0, false, false, 1.0, 100.0, 0.0, 2.0);
-        CombatLabDuelEngine.DuelResult evenSeed =
-                CombatLabDuelEngine.duelEquipped(first, second, rules, 0L);
-        CombatLabDuelEngine.DuelResult oddSeed =
-                CombatLabDuelEngine.duelEquipped(first, second, rules, 1L);
+        CombatLabDuelEngine.Rules rules =
+                new CombatLabDuelEngine.Rules(0.0, 0.0, 0.0, false, false, 1.0, 100.0, 0.0, 2.0);
+        CombatLabDuelEngine.DuelResult evenSeed = CombatLabDuelEngine.duelEquipped(first, second, rules, 0L);
+        CombatLabDuelEngine.DuelResult oddSeed = CombatLabDuelEngine.duelEquipped(first, second, rules, 1L);
         assertFalse(evenSeed.draw());
         assertTrue(evenSeed.firstPlayerWon());
         assertEquals(1, evenSeed.firstHits());
@@ -115,11 +113,30 @@ class CombatLabDuelEngineTest {
 
     private static CombatLabCombatantSnapshot lethalCombatant() {
         return new CombatLabCombatantSnapshot(
-                PlayerClass.WARRIOR, 1, 0.0, 0.0, 0.0, 1.0,
-                0.0, 0.0, 0.0, 0.0, 0.0,
-                0.0, 1.0, 0.0, 0.0, 0.0,
-                0.0, 1.0, 1000.0, 0.0, "PHYSICAL",
-                1.0, 1.0, "TEST");
+                PlayerClass.WARRIOR,
+                1,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1000.0,
+                0.0,
+                "PHYSICAL",
+                1.0,
+                1.0,
+                "TEST");
     }
 
     @Test
