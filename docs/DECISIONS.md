@@ -188,3 +188,14 @@
 - Defense is player-directed rather than an automatic response to every incoming event; opponents retain counterplay.
 - Confirmed outcomes integrate through Combat Core and the shared Threat Domain.
 - No exact triggers, reaction windows, resources, cooldowns, ranges, coefficients or balance values are approved.
+
+### Guard — hybrid resource generation
+
+**Status: Accepted**
+
+- Guard generates its primary resource through confirmed defensive and tactical actions: successful block/parry, ally protection/interception, interrupts/tactical interventions, and follow-up counterattacks.
+- Simply receiving damage is not a primary resource source or an intended optimal strategy.
+- Resource generation uses the shared Resource Core and Guard-owned Resource Policy.
+- Only confirmed Combat Core outcomes count; canceled/rejected/failed actions do not.
+- Logical results must be deduplicated and preserve causal attribution.
+- Resource name, generation weights/formulas, caps, decay, costs and thresholds remain undecided.
