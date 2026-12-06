@@ -18,7 +18,7 @@ public final class PaperWeaponCadenceResolver {
 
     public record AuditResult(String material, double expectedAttackSpeed, double paperAttackSpeed) {
         public boolean matches() {
-            return Math.abs(expectedAttackSpeed - paperAttackSpeed) <= 1.0e-9;
+            return Math.abs(expectedAttackSpeed - paperAttackSpeed) <= 1.0e-6;
         }
     }
 

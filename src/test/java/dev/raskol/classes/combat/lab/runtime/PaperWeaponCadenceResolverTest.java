@@ -35,6 +35,7 @@ class PaperWeaponCadenceResolverTest {
     @DisplayName("resolver audit result distinguishes exact and mismatched reference values")
     void auditResultComparesReferenceAndPaperValues() {
         assertTrue(new PaperWeaponCadenceResolver.AuditResult("IRON_SWORD", 1.6, 1.6).matches());
+        assertTrue(new PaperWeaponCadenceResolver.AuditResult("IRON_AXE", 0.9, 0.9000000953674316).matches());
         assertFalse(new PaperWeaponCadenceResolver.AuditResult("IRON_SWORD", 1.6, 1.5).matches());
         assertTrue(WeaponCadence.referenceMaterials().contains("IRON_SWORD"));
     }
