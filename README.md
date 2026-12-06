@@ -23,10 +23,6 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/proprietary-8b0000?style=flat-square&label=license&labelColor=2d1b45" alt="license"/></a>
 </p>
 
-
-
-> **Статус релиза:** **1.16.0 Released** · официальный релиз опубликован: [v1.16.0](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.16.0). Тег и `main` указывают на `a6e309d3e77c64968d83f16b8213e95525edb32f`. Официальный JAR подписан Ed25519; RIPS-манифест из 639 файлов проверен, SHA-256 опубликован в Release assets. Целевая платформа — Paper 26.2 + Java 25. Для production используйте только [официальный JAR](https://github.com/hayferdahmer/RaskolClasses/releases/download/v1.16.0/raskol-classes-1.16.0.jar), не SNAPSHOT и не обычный CI artifact.
-
 <p align="center">
   <i>«Присядь к огню, путник. За окном — две короны и одна война,<br/>
   а здесь — шесть дорог, три тропы на каждую и тёплый свет из окон.»</i>
@@ -41,17 +37,18 @@
 
 <p align="center">
   <b>🕯 Оглавление свитка 🕯</b><br/>
-  <a href="#crowns">I · Две короны</a> ·
-  <a href="#paths">II · Шесть путей</a> ·
-  <a href="#trees">III · Деревья путей</a> ·
-  <a href="#combat">IV · Боевые системы</a><br/>
-  <a href="#plus">V · raskolspec+</a> ·
-  <a href="#architecture">VI · Устройство замка</a> ·
-  <a href="#commands">VII · Заклинания</a> ·
-  <a href="#placeholders">VIII · Руны</a><br/>
-  <a href="#items">IX · Кузница</a> ·
-  <a href="#install">X · Очаг</a> ·
-  <a href="#docs">XI · Библиотека</a>
+  <a href="#crowns">⚜ Глава I · Две короны</a> ·
+  <a href="#paths">⚜ Глава II · Шесть путей</a> ·
+  <a href="#trees">⚜ Глава III · Деревья путей</a><br/>
+  <a href="#progression">⚜ Глава IV · Путь восхождения</a> ·
+  <a href="#combat">⚜ Глава V · Боевые системы</a> ·
+  <a href="#plus">⚜ Глава VI · Свиток мастера</a><br/>
+  <a href="#architecture">⚜ Глава VII · Устройство замка</a> ·
+  <a href="#commands">⚜ Глава VIII · Заклинания оператора</a> ·
+  <a href="#placeholders">⚜ Глава IX · Руны-подстановки</a><br/>
+  <a href="#items">⚜ Глава X · Кузница</a> ·
+  <a href="#install">⚜ Глава XI · Очаг</a> ·
+  <a href="#docs">⚜ Глава XII · Библиотека</a>
 </p>
 
 <br/>
@@ -71,7 +68,7 @@
 
 > **RaskolClasses** — боевой слой Paper-сервера: шесть классов с собственными ресурсами, три специализации на класс с деревьями Спек 2.0, восемь школ урона с пятиступенчатой митигацией, контроль с убывающей отдачей, DoT-ядро, проки, петы и каталог из 342 предметов с сетами.
 >
-> Ниже — правила боя, конфигурация и операторские команды; сборка и проверка — в главе X «Очаг».
+> Ниже — правила боя, конфигурация и операторские команды; сборка и проверка — в главе XI «Очаг».
 
 <p align="center"><img src="docs/assets/divider.svg" width="640" alt="⚜"/></p>
 
@@ -200,7 +197,7 @@
 <a id="progression"></a>
 
 <details>
-<summary><b>⚜ Прогрессия персонажа · релиз 1.16.0</b></summary>
+<summary><b>⚜ Глава IV · Путь восхождения</b></summary>
 
 **Уровень персонажа:** 1–60. Источник истины — профиль игрока в `plugins/RaskolClasses/characters.yml`. Уровень больше не вычисляется из AuraSkills, ванильного опыта Minecraft или среднего навыков. AuraSkills полностью удалён из интеграций плагина.
 
@@ -220,7 +217,7 @@
 <a id="combat"></a>
 
 <details>
-<summary><b>⚜ Глава IV · Боевые системы</b></summary>
+<summary><b>⚜ Глава V · Боевые системы</b></summary>
 
 <sub><i>Подсистемы ниже складываются в один язык боя. Открывай свитки по одному.</i></sub>
 
@@ -393,7 +390,7 @@ Amplifier следующего удара ставится на защищавш
 <a id="plus"></a>
 
 <details>
-<summary><b>⚜ Глава V · Свиток мастера — raskolspec+</b></summary>
+<summary><b>⚜ Глава VI · Свиток мастера</b></summary>
 
 <sub><i>Курируемые билды по подписке: совет бывалых, запечатанный в один клик.</i></sub>
 
@@ -419,7 +416,7 @@ Amplifier следующего удара ставится на защищавш
 <a id="architecture"></a>
 
 <details>
-<summary><b>⚜ Глава VI · Устройство замка</b></summary>
+<summary><b>⚜ Глава VII · Устройство замка</b></summary>
 
 <sub><i>Карта залов: боевые подсистемы, RPG Core 1.16.0 и инфраструктура плагина.</i></sub>
 
@@ -460,7 +457,7 @@ Pure-модули (`*Math`, `WeaponMastery`) не касаются Bukkit — н
 <a id="commands"></a>
 
 <details>
-<summary><b>⚜ Глава VII · Заклинания оператора</b></summary>
+<summary><b>⚜ Глава VIII · Заклинания оператора</b></summary>
 
 <sub><i>Всё колдовство идёт через один роутер — `/rc`. Права перечислены в `plugin.yml`.</i></sub>
 
@@ -482,7 +479,7 @@ Pure-модули (`*Math`, `WeaponMastery`) не касаются Bukkit — н
 | `/rc xp view <ник>` | `raskolclasses.admin.progression` | Просмотр уровня и XP персонажа онлайн-игрока |
 | `/rc xp add <ник> <XP>` | `raskolclasses.admin.progression` | Начисление XP с аудитом действия |
 | `/rc xp set <ник> <уровень> <XP-в-уровне>` | `raskolclasses.admin.progression` | Установка прогресса с проверкой порога уровня и аудитом |
-| `/rc plus` | `raskolclasses.plus.use` | GUI raskolspec+: каталог шаблонов текущей спеки |
+| `/rc plus` | `raskolclasses.plus.use` | GUI RaskolClasses Plus: каталог шаблонов текущей спеки |
 | `/rc plus status [ник]` | `raskolclasses.plus.use` | Статус подписки: дни до истечения или «истёк» |
 | `/rc plus buy <периоды>` | `raskolclasses.plus.use` | Купить или продлить подписку за PlayerPoints |
 | `/rc plus gift <ник> <n>` | `raskolclasses.plus.use` | Подарить n периодов (списание империалов) |
@@ -494,7 +491,7 @@ Pure-модули (`*Math`, `WeaponMastery`) не касаются Bukkit — н
 <a id="placeholders"></a>
 
 <details>
-<summary><b>⚜ Глава VIII · Руны-подстановки</b></summary>
+<summary><b>⚜ Глава IX · Руны-подстановки</b></summary>
 
 <sub><i>Выбей руну на табличке, табло или в чате — PlaceholderAPI подставит значение.</i></sub>
 
@@ -514,7 +511,7 @@ Pure-модули (`*Math`, `WeaponMastery`) не касаются Bukkit — н
 <a id="items"></a>
 
 <details>
-<summary><b>⚜ Глава IX · Кузница</b></summary>
+<summary><b>⚜ Глава X · Кузница</b></summary>
 
 <sub><i>Здесь куют мечи, посохи и сетовые доспехи. Горн не остывает.</i></sub>
 
@@ -531,7 +528,7 @@ Pure-модули (`*Math`, `WeaponMastery`) не касаются Bukkit — н
 <a id="install"></a>
 
 <details>
-<summary><b>⚜ Глава X · Очаг</b></summary>
+<summary><b>⚜ Глава XI · Очаг</b></summary>
 
 <sub><i>Как собрать плагин, развести огонь и убедиться, что пламя горит ровно.</i></sub>
 
@@ -600,7 +597,7 @@ cp target/raskol-classes-*.jar plugins/
 <a id="docs"></a>
 
 <details>
-<summary><b>⚜ Глава XI · Библиотека</b></summary>
+<summary><b>⚜ Глава XII · Библиотека</b></summary>
 
 <sub><i>Свитки для тех, кто хочет знать больше.</i></sub>
 
