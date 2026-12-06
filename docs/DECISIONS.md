@@ -177,3 +177,14 @@
 - Combat Core remains authoritative for damage, healing, mitigation, HpPool, DamageCaps, DoT, CC and attribution.
 - Interception, redirect, bodyguard, taunt, forced target and threat transfer must receive distinct explicit semantics; none is implicitly approved by this direction decision.
 - Ability kit, resource loop, talents, exact mechanics, names, values, coefficients, cooldowns and balance remain open. No production implementation or balance change is authorized by this decision.
+
+### Guard — reactive defense
+
+**Status: Accepted**
+
+- Guard's primary defensive gameplay loop is reactive defense: observe a threat, choose an intervention, execute it at a meaningful moment, and create a tactical advantage.
+- Possible intervention families include interception, ally protection, interrupt/control where legal, and positional response.
+- Not every attack is interceptable; legality depends on attack type/stage, range, visibility, direction and encounter rules.
+- Defense is player-directed rather than an automatic response to every incoming event; opponents retain counterplay.
+- Confirmed outcomes integrate through Combat Core and the shared Threat Domain.
+- No exact triggers, reaction windows, resources, cooldowns, ranges, coefficients or balance values are approved.
