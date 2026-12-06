@@ -62,13 +62,14 @@
 
 ### Release workflow
 
-Для кандидата 1.16.0 отдельная ветка `release/1.16.0` уже создана, SNAPSHOT снят, release-branch CI пройден и ручной RIPS signing-verification завершён. Эти действия не создают тег и не публикуют GitHub Release.
+Релиз `v1.16.0` уже опубликован; повторно создавать тег или Release не требуется. Для установки используйте только [официальный asset](https://github.com/hayferdahmer/RaskolClasses/releases/download/v1.16.0/raskol-classes-1.16.0.jar) и сверяйте SHA-256 с [релизным checklist](RELEASE_1.16.0_CHECKLIST.md).
 
-1. Передайте владельцу сервера подписанный OFFICIAL verification JAR из Forge run `47060595081` (artifact ID `15698525535`) для live smoke test на Paper 26.2 + Java 25.
-2. Проверьте стартовый RIPS `VERIFIED`, затем дождитесь runtime-перехода `RUNNING → VERIFIED`. Зафиксируйте серверный лог, точный SHA кандидата и SHA-256 установленного JAR.
-3. После успешного smoke test выполните финальную сверку release checklist и получите отдельное разрешение владельца на перевод PR в Ready, merge, создание тега и публикацию. Эти разрешения не подразумевают друг друга.
-4. Только после соответствующего разрешения создайте тег `v1.16.0` на согласованном commit. Tag-triggered workflow повторно соберёт и подпишет официальный JAR, выполнит release signing policy и опубликует GitHub Release.
-5. После завершения workflow проверьте опубликованный JAR, подпись, SHA-256 и release assets. Не подменяйте опубликованный файл временным verification artifact из ручного workflow.
+Для следующего патча `1.16.1` используйте отдельную feature/release ветку и стандартные gates:
+1. Зафиксируйте scope и архитектурные решения до изменения кода.
+2. Подготовьте тесты, migration/recovery checks и документацию.
+3. Запустите Forge Build & Test, Quality Gate, Paper 26.2 Watchtower, Arena, Sentinel и Archivist на одном точном PR HEAD.
+4. Выполните review diff и проверьте required checks / branch protection до merge.
+5. Создание следующего публичного тега и публикация JAR требуют отдельного разрешения владельца.
 
 ### При RIPS-ошибке
 
