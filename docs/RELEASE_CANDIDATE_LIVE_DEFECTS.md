@@ -1,3 +1,9 @@
+> **Исторический журнал кандидата 1.16.0.** Записи ниже сохраняют состояние на момент соответствующих проверок и намеренно не переписываются задним числом. Формулировки «не опубликован», «PR #110 Draft», старые SHA и candidate artifact IDs относятся к историческим срезам, а не к текущему состоянию проекта.
+>
+> **Фактический итог:** 1.16.0 выпущена 2026-12-06. PR #110 объединён в `main`; tag `v1.16.0` указывает на `a6e309d3e77c64968d83f16b8213e95525edb32f`; [GitHub Release опубликован](https://github.com/hayferdahmer/RaskolClasses/releases/tag/v1.16.0). Финальный JAR SHA-256: `47139e55bbe452225351ad65e0f29a001c78c91b706a2ecc55b672d156c014ad`. Signed Release Publication — PASS; Ed25519 signature и 639/639 RIPS manifest entries проверены. Итоговые сведения см. в [релизном checklist](RELEASE_1.16.0_CHECKLIST.md) и [DEVELOPMENT_STATUS](DEVELOPMENT_STATUS.md).
+>
+> ---
+>
 # Исправления дефектов live-проверки кандидата 1.16.0
 
 ## Актуальный статус — 2026-12-06
