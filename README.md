@@ -42,7 +42,7 @@
   <a href="#trees">⚜ Глава III · Деревья путей</a><br/>
   <a href="#progression">⚜ Глава IV · Путь восхождения</a> ·
   <a href="#combat">⚜ Глава V · Боевые системы</a> ·
-  <a href="#plus">⚜ Глава VI · Свиток мастера</a><br/>
+  <a href="#plus">⚜ Глава VI · Свиток мастера — raskolspec+</a><br/>
   <a href="#architecture">⚜ Глава VII · Устройство замка</a> ·
   <a href="#commands">⚜ Глава VIII · Заклинания оператора</a> ·
   <a href="#placeholders">⚜ Глава IX · Руны-подстановки</a><br/>
