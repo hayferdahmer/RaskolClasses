@@ -44,12 +44,12 @@
 | AuraSkills separation | AuraSkills не является источником XP/level | Проверить отсутствие остаточных runtime dependencies при release audit |
 | Character storage | `characters.yml` schema v3 и migration foundation присутствуют | Migration matrix, recovery и Archivist evidence |
 | Class Lock | Базовая реализация присутствует | 1.16.1 live validation и hardening |
-| Spec 2.0 | Базовая интеграция; исправления GUI, secondary-tree policy и reset включены в release candidate | 1.16.1/1.16.2 full lifecycle |
+| Spec 2.0 | Выпущенная основа; исправления GUI, secondary-tree policy и reset включены в 1.16.0 | 1.16.1/1.16.2 full lifecycle |
 | Talent nodes | 20 узлов ранее зафиксированы как disabled; каждый требует полной реализации и тестов | 1.16.2 |
 | Class Book | Существующие вкладки есть; согласованная навигация и GUI audit не завершены | 1.16.1 |
 | Ability/talent descriptions | Согласована целевая модель; unified player-facing source не подтверждён | 1.16.3 |
 | Warlock Black Mass | Старый эффект в исходниках требует замены согласно новому решению | 1.16.4 |
-| Damage Indicators | Базовый Paper TextDisplay и lethal-hit fixes входят в candidate; кастомизация/60-min stats/Plus integration не подтверждены | 1.16.5 |
+| Damage Indicators | Базовый Paper TextDisplay и lethal-hit fixes выпущены в 1.16.0; кастомизация/60-min stats/Plus integration не подтверждены | 1.16.5 |
 | Equipment / sets | Базовая вкладка экипировки существует; полный аудит и 18 sets не подтверждены | 1.16.6 |
 | Plus | Subscription service и базовое хранение существуют; единая entitlement integration и rename ещё требуются | 1.16.7 |
 | Personal build library | Полный согласованный lifecycle не подтверждён | 1.16.7 |
