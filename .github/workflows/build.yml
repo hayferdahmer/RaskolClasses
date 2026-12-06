@@ -380,13 +380,14 @@ jobs:
           fi
           QA_READY=0
           for attempt in $(seq 1 30); do
-            if grep -Fq "[RASKOL-COMBAT-QA] SUPPRESS_SCOPE_PASS" server.log \
+            if grep -Fq "[RASKOL-COMBAT-QA] PAPER_WEAPON_CADENCE_PASS" server.log \
+              && grep -Fq "[RASKOL-COMBAT-QA] SUPPRESS_SCOPE_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] LISTENER_ORDER_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] REFLECT_NESTING_CHARACTERIZED" server.log; then
               QA_READY=1
               break
             fi
-            if grep -Eq '\[RASKOL-COMBAT-QA\] (SUPPRESS_SCOPE_FAIL|LISTENER_ORDER_FAIL|REFLECT_NESTING_FAIL)' server.log; then
+            if grep -Eq '\[RASKOL-COMBAT-QA\] (PAPER_WEAPON_CADENCE_FAIL|SUPPRESS_SCOPE_FAIL|LISTENER_ORDER_FAIL|REFLECT_NESTING_FAIL)' server.log; then
               cat server.log
               echo "::error::Paper combat / Stage 4 characterization probe failed."
               exit 1
