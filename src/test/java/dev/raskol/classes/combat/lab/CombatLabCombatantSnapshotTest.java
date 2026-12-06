@@ -28,8 +28,7 @@ class CombatLabCombatantSnapshotTest {
     void snapshotsMatchProductionClassAndLevelDomain() {
         for (PlayerClass playerClass : PlayerClass.values()) {
             for (int level : new int[] {1, 15, 30, 45, 60}) {
-                CombatLabCombatantSnapshot snapshot =
-                        CombatLabCombatantSnapshot.from(config, playerClass, level);
+                CombatLabCombatantSnapshot snapshot = CombatLabCombatantSnapshot.from(config, playerClass, level);
                 assertTrue(Double.isFinite(snapshot.strength()));
                 assertTrue(Double.isFinite(snapshot.agility()));
                 assertTrue(Double.isFinite(snapshot.intellect()));

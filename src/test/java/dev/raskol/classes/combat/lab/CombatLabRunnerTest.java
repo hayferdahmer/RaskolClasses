@@ -19,14 +19,12 @@ class CombatLabRunnerTest {
     @Test
     @DisplayName("runner rejects a sample size below the statistical minimum")
     void rejectsInsufficientIterations() {
-        assertThrows(IllegalArgumentException.class,
-                () -> CombatLabRunner.run(CONFIG, 1L, 1199, "a".repeat(40)));
+        assertThrows(IllegalArgumentException.class, () -> CombatLabRunner.run(CONFIG, 1L, 1199, "a".repeat(40)));
     }
 
     @Test
     @DisplayName("runner requires a full lowercase source commit SHA")
     void rejectsInvalidSourceCommit() {
-        assertThrows(IllegalArgumentException.class,
-                () -> CombatLabRunner.run(CONFIG, 1L, 1200, "short"));
+        assertThrows(IllegalArgumentException.class, () -> CombatLabRunner.run(CONFIG, 1L, 1200, "short"));
     }
 }

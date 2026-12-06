@@ -46,7 +46,10 @@ class CombatLabEquipmentSnapshotTest {
                         template.customModelData()))
                 .toList();
         List<ItemDefinition> definitions = ItemTemplateExpander.expand(
-                templates, Map.of(), List.of(20, 40, 60), List.of(ItemRarity.COMMON, ItemRarity.RARE, ItemRarity.EPIC));
+                templates,
+                Map.of(),
+                List.of(20, 40, 60),
+                List.of(ItemRarity.COMMON, ItemRarity.RARE, ItemRarity.EPIC));
         Map<String, SetDefinition> sets = new java.util.HashMap<>();
         for (PlayerClass playerClass : PlayerClass.values()) {
             String id = playerClass.name().toLowerCase(java.util.Locale.ROOT) + "_regalia";
@@ -67,7 +70,8 @@ class CombatLabEquipmentSnapshotTest {
     @Test
     @DisplayName("экипировка соблюдает порог уровня и выбирает лучший доступный item-level")
     void equipmentUsesLevelRequirements() {
-        var belowGearLevel = CombatLabEquipmentSnapshot.from(registry, PlayerClass.WARRIOR, 15, ItemRarity.RARE);
+        var belowGearLevel =
+                CombatLabEquipmentSnapshot.from(registry, PlayerClass.WARRIOR, 15, ItemRarity.RARE);
         var levelThirty = CombatLabEquipmentSnapshot.from(registry, PlayerClass.WARRIOR, 30, ItemRarity.RARE);
         var levelSixty = CombatLabEquipmentSnapshot.from(registry, PlayerClass.WARRIOR, 60, ItemRarity.RARE);
 
@@ -151,7 +155,7 @@ class CombatLabEquipmentSnapshotTest {
     }
 
     @Test
-    @DisplayName("все 18 специализаций получают собственный комплект и set thresholds")
+    @DisplayName("все 18 специализаций используют экипировку и set thresholds своего класса")
     void specializationGearIsSelectedForEverySpec() throws Exception {
         ItemRegistry production = ItemConfigLoader.loadHeadless(new File("src/main/resources/items.yml"));
         for (Spec spec : Spec.values()) {
@@ -172,12 +176,14 @@ class CombatLabEquipmentSnapshotTest {
     @Test
     @DisplayName("экипировка меняет боевые характеристики и участвует в расчёте урона")
     void equipmentChangesDuelDamage() {
-        YamlConfiguration config = YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml"));
-        var warriorEquipment =
-                CombatLabEquipmentSnapshot.from(registry, PlayerClass.WARRIOR, 60, ItemRarity.RARE, null, 12345L);
-        var mageEquipment =
-                CombatLabEquipmentSnapshot.from(registry, PlayerClass.MAGE, 60, ItemRarity.RARE, null, 54321L);
-        var equippedWarrior = CombatLabCombatantSnapshot.from(config, PlayerClass.WARRIOR, 60, warriorEquipment);
+        YamlConfiguration config =
+                YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml"));
+        var warriorEquipment = CombatLabEquipmentSnapshot.from(
+                registry, PlayerClass.WARRIOR, 60, ItemRarity.RARE, null, 12345L);
+        var mageEquipment = CombatLabEquipmentSnapshot.from(
+                registry, PlayerClass.MAGE, 60, ItemRarity.RARE, null, 54321L);
+        var equippedWarrior =
+                CombatLabCombatantSnapshot.from(config, PlayerClass.WARRIOR, 60, warriorEquipment);
         var equippedMage = CombatLabCombatantSnapshot.from(config, PlayerClass.MAGE, 60, mageEquipment);
         var unarmedWarrior = CombatLabCombatantSnapshot.from(config, PlayerClass.WARRIOR, 60);
         var unarmedMage = CombatLabCombatantSnapshot.from(config, PlayerClass.MAGE, 60);

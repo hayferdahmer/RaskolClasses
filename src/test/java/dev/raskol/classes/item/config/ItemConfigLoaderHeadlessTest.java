@@ -24,7 +24,8 @@ class ItemConfigLoaderHeadlessTest {
     @DisplayName("production items.yml загружается без Bukkit Registry и сохраняет предметы всех классов")
     void loadsProductionRegistryWithoutPaperRegistry() throws Exception {
         List<String> warnings = new ArrayList<>();
-        ItemRegistry registry = ItemConfigLoader.loadHeadless(new File("src/main/resources/items.yml"), warnings::add);
+        ItemRegistry registry =
+                ItemConfigLoader.loadHeadless(new File("src/main/resources/items.yml"), warnings::add);
 
         assertTrue(registry.size() > 0);
         assertTrue(registry.all().stream().anyMatch(item -> item.rarity() == ItemRarity.EPIC));
@@ -49,7 +50,8 @@ class ItemConfigLoaderHeadlessTest {
                     .toList();
             assertTrue(items.size() >= 45, spec.id());
             assertTrue(items.stream().allMatch(item -> item.spec() == null), spec.id());
-            assertTrue(items.stream().allMatch(item -> (classId + "_regalia").equals(item.setId())), spec.id());
+            assertTrue(
+                    items.stream().allMatch(item -> (classId + "_regalia").equals(item.setId())), spec.id());
         }
     }
 
@@ -57,6 +59,7 @@ class ItemConfigLoaderHeadlessTest {
     @DisplayName("headless material validator отклоняет некорректный идентификатор")
     void rejectsInvalidMaterialIdentifier() {
         org.junit.jupiter.api.Assertions.assertThrows(
-                IllegalArgumentException.class, () -> ItemValidator.validateMaterialSyntax("minecraft:stone;rm -rf"));
+                IllegalArgumentException.class,
+                () -> ItemValidator.validateMaterialSyntax("minecraft:stone;rm -rf"));
     }
 }
