@@ -56,7 +56,7 @@ class ItemConfigLoaderHeadlessTest {
     @Test
     @DisplayName("headless material validator отклоняет некорректный идентификатор")
     void rejectsInvalidMaterialIdentifier() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> ItemValidator.validateMaterialSyntax("minecraft:stone;rm -rf"));
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalArgumentException.class, () -> ItemValidator.validateMaterialSyntax("minecraft:stone;rm -rf"));
     }
 }
