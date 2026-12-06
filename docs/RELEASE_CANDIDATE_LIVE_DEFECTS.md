@@ -1,5 +1,17 @@
 # Исправления дефектов live-проверки кандидата 1.16.0
 
+## Актуальный статус — 2026-12-06
+
+- Исправления специализаций и Damage Indicators объединены в `release/1.16.0` через PR #112, merge commit `8e687e4a4ebf7feabcc9460591ed990b5666d78b`.
+- Forge #4744, attempt 2, прошёл Build & Test, Quality Gate, Paper 26.2 Watchtower и RIPS Official Signing Check. Verification artifact ID `15880832667`: Ed25519 signature valid, 639 manifest entries verified.
+- PR #114 объединён в `main`; release branch синхронизирован с main merge commit `76d49881b300b9c628c497dd4cfb11fa3934d561`. PR #110 больше не конфликтует и имеет `mergeable=true`, но остаётся Draft.
+- На PR #110 head SHA `76d49881` Forge Build/Test, Quality Gate, Watchtower, Arena, Sentinel и Archivist прошли. RIPS signing job на pull_request event был SKIPPED штатно.
+- Новый verification artifact для SHA `76d49881` ещё не создан. Предыдущий artifact относится к SHA `8e687e4`; повторный live smoke test владельца на новом artifact остаётся обязательным.
+- Публичный тег, GitHub Release, production JAR publication и deployment не выполнялись.
+
+> Все последующие записи с датами 2026-12-03 и 2026-12-04 ниже — историческая хронология диагностики и промежуточных состояний. Их упоминания Draft/open для PR #112 и ожидания CI не описывают текущее состояние.
+
+
 ## Контекст
 
 Основание: пользовательский live smoke test подписанного кандидата 1.16.0 на Paper 26.2 + Java 25.
