@@ -375,3 +375,11 @@ Guard can keep one ally designated as the primary protection priority until the 
 The designation is targeting context only: it does not passively redirect damage, intercept attacks, grant mitigation/immunity, or generate Rage/Threat. Both paths use the accepted full-interception and partial-protection modes and remain subject to the same eligibility, Combat Core, encounter and PvP contracts.
 
 Invalidation conditions (including death, logout, group changes, world/distance changes), UI, override duration/clearing behavior and input restrictions remain undecided.
+
+### Guard — temporarily unavailable primary protection target
+
+**Status: Accepted**
+
+Decision: **C — preserve the primary designation through temporary unavailability**. Temporary conditions such as death with possible return, disconnect/logout, temporary world separation or being outside valid range do not immediately erase the designation. While the target is unavailable or ineligible, Guard cannot perform an invalid defensive action and the system must not silently substitute another primary target. Guard may still reactively protect another eligible ally. If the original ally becomes eligible again, the designation resumes as the default priority without automatically activating protection.
+
+Every actual defensive action must revalidate target eligibility and attack conditions. Permanent invalidation (for example, explicit removal from the relevant group) must be distinguished from temporary unavailability and is not yet fully specified. Exact retention/expiry rules, group scope, permanent invalidation and UI feedback remain undecided.
