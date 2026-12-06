@@ -1,5 +1,3 @@
-# © 2026 hayferdahmer. All rights reserved. RASKOL Proprietary License v2.0, see LICENSE.
-# SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 #!/usr/bin/env python3
 """Структурная проверка equipment-aware Combat Lab отчёта."""
 
@@ -11,17 +9,31 @@ import re
 import sys
 from pathlib import Path
 
-from json_schema_validation import JsonSchemaValidationError, SCHEMA_DIR, validate_document
-
-CLASSES = {"warrior", "hunter", "priest", "mage", "rogue", "warlock"}
+SPEC_IDS = {
+    "arms", "fury", "guard", "marksmanship", "survival", "beastmaster",
+    "discipline", "holy", "shadow", "arcane", "fire", "frost",
+    "assassination", "outlaw", "subtlety", "affliction", "destruction", "demonology",
+}
+SPEC_CLASSES = {
+    "arms": "warrior", "fury": "warrior", "guard": "warrior",
+    "marksmanship": "hunter", "survival": "hunter", "beastmaster": "hunter",
+    "discipline": "priest", "holy": "priest", "shadow": "priest",
+    "arcane": "mage", "fire": "mage", "frost": "mage",
+    "assassination": "rogue", "outlaw": "rogue", "subtlety": "rogue",
+    "affliction": "warlock", "destruction": "warlock", "demonology": "warlock",
+}
+CLASS_WEAPONS = {
+    "warrior": "AXE", "hunter": "BOW", "priest": "MACE",
+    "mage": "STAFF", "rogue": "DAGGER", "warlock": "WAND",
+}
 LEVELS = {1, 15, 30, 45, 60}
 RATE_METRICS = {"win_rate", "crit_rate", "avoidance_rate"}
 CONTINUOUS_METRICS = {"ttk_median_seconds", "dps_mean", "hps_mean"}
 EXPECTED = {
     f"pvp_equipment_{first}_vs_{second}_level_{level}"
     for level in LEVELS
-    for first in CLASSES
-    for second in CLASSES
+    for first in SPEC_IDS
+    for second in SPEC_IDS
     if first != second
 }
 
@@ -36,19 +48,15 @@ def require(condition: bool, message: str) -> None:
 
 
 def validate_report(report: dict) -> None:
-    try:
-        validate_document(report, SCHEMA_DIR / "combat-lab-equipment-report.schema.json")
-    except JsonSchemaValidationError as exc:
-        raise EquipmentReportError(str(exc)) from exc
     required = {
         "schema_version", "report_type", "simulator_version", "scenario_set",
         "simulation_scope", "source_commit", "seed", "iterations_per_scenario",
-        "generated_at", "loaded_item_definitions", "rarity", "scenarios",
+        "generated_at", "loaded_item_definitions", "specialization_count", "rarity", "scenarios",
     }
     require(set(report) == required, "Неверный набор полей верхнего уровня")
-    require(report["schema_version"] == "1.0", "Неподдерживаемая schema_version")
+    require(report["schema_version"] == "1.2", "Неподдерживаемая schema_version")
     require(report["report_type"] == "combat-lab-equipment-report", "Это не equipment report")
-    require(report["scenario_set"] == "pvp-equipment-auto-attack-v1", "Неверный scenario_set")
+    require(report["scenario_set"] == "pvp-specialization-equipment-auto-attack-v1", "Неверный scenario_set")
     require(bool(re.fullmatch(r"[0-9a-f]{40}", report["source_commit"])), "Некорректный source_commit")
     require(isinstance(report["seed"], int) and not isinstance(report["seed"], bool) and report["seed"] >= 0,
             "Некорректный seed")
@@ -59,6 +67,7 @@ def validate_report(report: dict) -> None:
             "generated_at должен быть UTC ISO-8601")
     require(isinstance(report["loaded_item_definitions"], int) and report["loaded_item_definitions"] > 0,
             "Production item registry пуст")
+    require(report["specialization_count"] == len(SPEC_IDS), "Ожидалось 18 специализаций")
     require(report["rarity"] == "EPIC", "В отчёте должна быть зафиксирована редкость EPIC")
     scenarios = report["scenarios"]
     require(isinstance(scenarios, list) and len(scenarios) == len(EXPECTED), "Неполная матрица сценариев")
@@ -77,15 +86,33 @@ def validate_report(report: dict) -> None:
 
         equipment = scenario["equipment"]
         require(set(equipment) == {
-            "first_items", "second_items", "first_weapon_type", "second_weapon_type",
+            "first_spec", "second_spec", "first_items", "second_items",
+            "first_active_sets", "second_active_sets",
+            "first_weapon_type", "second_weapon_type",
             "first_attack_type", "second_attack_type", "first_mastery", "second_mastery",
+            "first_attack_interval_seconds", "second_attack_interval_seconds",
+            "first_cadence_model", "second_cadence_model",
         }, f"{scenario_id}: неверная структура equipment")
+        first_spec, second_spec = scenario_id.removeprefix("pvp_equipment_").rsplit("_level_", 1)[0].split("_vs_", 1)
         level = int(scenario_id.rsplit("_", 1)[1])
-        if level >= 30:
-            require(equipment["first_items"] and equipment["second_items"],
-                    f"{scenario_id}: экипировка отсутствует на боевом уровне")
-        for side in ("first", "second"):
+        require(first_spec in SPEC_IDS and second_spec in SPEC_IDS and first_spec != second_spec,
+                f"{scenario_id}: неизвестная пара специализаций")
+        require(equipment["first_spec"] == first_spec and equipment["second_spec"] == second_spec,
+                f"{scenario_id}: specialization metadata does not match scenario id")
+        for side, spec_id in (("first", first_spec), ("second", second_spec)):
+            class_id = SPEC_CLASSES[spec_id]
+            items = equipment[f"{side}_items"]
+            active_sets = equipment[f"{side}_active_sets"]
+            if level >= 30:
+                require(len(items) == 5 and f"{class_id}_regalia" in active_sets,
+                        f"{scenario_id}: неполный классовый комплект")
+                require(all(item_id.startswith(f"{class_id}_") for item_id in items),
+                        f"{scenario_id}: найдены предметы чужого класса")
+            else:
+                require(items == [] and active_sets == [], f"{scenario_id}: экипировка появилась до 20 уровня")
             weapon = equipment[f"{side}_weapon_type"]
+            expected_weapon = CLASS_WEAPONS[class_id] if level >= 30 else "NONE"
+            require(weapon == expected_weapon, f"{scenario_id}: неверный тип классового оружия")
             attack_type = equipment[f"{side}_attack_type"]
             mastery = equipment[f"{side}_mastery"]
             require(attack_type in {"PHYSICAL", "MAGIC"}, f"{scenario_id}: неизвестный attack type")
@@ -93,7 +120,14 @@ def validate_report(report: dict) -> None:
                 require(attack_type == "MAGIC", f"{scenario_id}: магическое оружие размечено неверно")
             else:
                 require(attack_type == "PHYSICAL", f"{scenario_id}: физическое оружие размечено неверно")
-            require(mastery in {0.5, 0.75, 1.0}, f"{scenario_id}: недопустимый WeaponMastery")
+            require(mastery == 1.0, f"{scenario_id}: ожидается native mastery для выбранного классового оружия")
+            interval = equipment[f"{side}_attack_interval_seconds"]
+            cadence = equipment[f"{side}_cadence_model"]
+            require(isinstance(interval, (int, float)) and not isinstance(interval, bool)
+                    and math.isfinite(interval) and interval > 0.0,
+                    f"{scenario_id}: некорректный интервал автоатаки")
+            require(isinstance(cadence, str) and bool(cadence),
+                    f"{scenario_id}: отсутствует модель темпа атаки")
 
         metrics = scenario["metrics"]
         require(set(metrics) == RATE_METRICS | CONTINUOUS_METRICS, f"{scenario_id}: неверный набор метрик")

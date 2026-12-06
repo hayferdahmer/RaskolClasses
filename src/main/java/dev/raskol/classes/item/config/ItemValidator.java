@@ -56,6 +56,13 @@ public final class ItemValidator {
         }
     }
 
+    /** Синтаксическая проверка идентификатора для headless-инструментов; существование проверяет Paper runtime. */
+    public static void validateMaterialSyntax(String material) {
+        if (material == null || !material.matches("[A-Za-z0-9_]+")) {
+            throw new IllegalArgumentException("invalid material identifier " + material);
+        }
+    }
+
     /** Материал брони соответствует объявленному слоту (суффикс-правило 1.15.0). */
     public static void validateMaterialSlot(ItemSlot slot, String material) {
         if ((slot == ItemSlot.HEAD && !material.endsWith("_HELMET"))
