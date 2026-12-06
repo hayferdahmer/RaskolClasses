@@ -296,3 +296,11 @@ Decision: **B — multiple manually selected tactical stances**.
 Guard's stance is a deliberate tactical choice, not an automatically changing state. Different stances should represent distinct approaches (illustratively: defense, aggressive counter-pressure, and control/positioning) and change meaningful combat decisions or tactical responses rather than functioning as simple passive-stat presets. Switching stance is part of adapting to threats, ally danger and battlefield position.
 
 The examples do not lock final stance names or count. Exact stance effects, switching rules/costs, cooldowns and numeric values remain undecided. All stance behavior must respect shared domain contracts and Combat Core authority.
+
+### Guard — stance switching model
+
+**Status: Accepted**
+
+Decision: **B — tactical stance switching**. Guard can change stances during combat, but switching must carry deliberate constraints so the player retains adaptability without freely cherry-picking stance effects for every individual action. The switch is player-directed and should respond to changing threats, ally danger and battlefield position.
+
+The exact mechanism (for example, a transition lockout, action commitment, or resource/cooldown cost) is not yet chosen. No exact switching window, cost, cooldown or numeric value is approved.
