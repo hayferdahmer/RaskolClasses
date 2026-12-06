@@ -250,3 +250,11 @@ Protection is conditional and encounter-aware, not blanket immunity or unconditi
 **Status: Accepted**
 
 Guard uses purposeful, tactical mobility to protect allies and control positioning, not high sustained pursuit mobility. Its toolkit may include short movement toward endangered allies, controlled engagement/repositioning toward enemies, rapid occupation of defensive positions and limited disengage/return tools. Mobility does not guarantee interception of attacks that are otherwise ineligible. Exact abilities and numeric balance remain undecided.
+
+### Guard — strong tactical crowd control
+
+**Status: Accepted**
+
+Guard receives a strong tactical CC toolkit (eligible stuns/knockdowns, interrupts, knockback/displacement, short immobilization and movement restriction) primarily to protect allies, hold enemies and control positioning. This is defensive/positional control, not a Mage-like dedicated lockdown role.
+
+All CC uses shared contracts and respects diminishing returns, boss/target immunities, encounter and PvP rules. No indefinite hard control or guaranteed stun chains. Exact abilities and numeric balance remain undecided.
