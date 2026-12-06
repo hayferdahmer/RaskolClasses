@@ -236,3 +236,11 @@ This is a player-directed, situation-dependent decision loop, not an automatic r
 - Threat generation, threat transfer/redirect, target-priority modification and forced targeting are distinct contracts and must not be conflated.
 - Forced targeting requires explicit duration, eligibility, override/priority, expiry and counterplay semantics.
 - Numeric values and balance remain undecided.
+
+### Guard — team protector identity
+
+**Status: Accepted**
+
+Guard protects both individual allies and the group as a whole. Its design may include ally interception/bodyguard actions, group-protection zones or formations, tactical repositioning and responses to group-wide threats.
+
+Protection is conditional and encounter-aware, not blanket immunity or unconditional damage sharing. Interception, redirect/transfer, mitigation, prevention, positioning and forced targeting must remain distinct mechanics with explicit contracts. Exact abilities, target counts, ranges, durations, resource/cooldown costs and numeric balance remain undecided.
