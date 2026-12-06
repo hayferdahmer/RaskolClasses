@@ -336,3 +336,18 @@ The proposed arsenal direction includes threat/taunt management, shield strike/i
 All implementation must use shared Combat Core, Resource, Threat, CC, attribution and lifecycle contracts and preserve encounter/PvP counterplay.
 
 **Still undecided:** final ability list and names, detailed effects and stance variants, talent layout, resource numbers, cooldowns, ranges, durations, target limits, coefficients and all balance values. No implementation or balance change is authorized by this approval alone.
+
+### Guard — interception model
+
+**Status: Accepted**
+
+Decision: **C — Guard has two distinct protection modes**:
+
+1. **Full interception:** for eligible attacks, Guard becomes the new recipient and accepts the attack's consequences under explicit ability rules.
+2. **Partial protection:** the ally remains a recipient while Guard reduces or assumes a defined portion of the consequences. This is a separate defensive action, not an implicit partial redirect.
+
+Eligibility depends on attack type and context, including direction, range, visibility, execution stage, encounter rules and PvP rules. Area/global encounter mechanics, already-applied effects and other ineligible attack classes are not interceptable by default.
+
+Both modes require explicit damage and attribution semantics through Combat Core; no bypass of settlement, DamageCaps, HpPool, cancellation/commit boundaries or exactly-once processing. Rage/Threat contribution is based only on confirmed, deduplicated outcomes.
+
+The exact ability split, eligible attack classes, transfer/reduction amounts, costs, cooldowns, range, duration and numerical tuning remain undecided.
