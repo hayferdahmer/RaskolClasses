@@ -12,6 +12,8 @@ import java.lang.reflect.Modifier;
 import org.bukkit.entity.Entity;
 import org.junit.jupiter.api.Test;
 
+import dev.raskol.classes.combat.school.School;
+
 final class CombatServiceTest {
 
     @Test
@@ -39,6 +41,14 @@ final class CombatServiceTest {
     void invalidScaleFallsBackWithoutDivision() {
         assertEquals(50.0, CombatService.carrierToFormulaDamage(50.0, 0.0), 1.0e-9);
         assertEquals(50.0, CombatService.carrierToFormulaDamage(50.0, Double.NaN), 1.0e-9);
+    }
+
+    @Test
+    void damageIndicatorSchoolPrefersExplicitCastSchoolAndMapsLegacyChannels() {
+        assertEquals(School.FIRE, CombatService.damageIndicatorSchool(new DamageProfile(8.0, 20.0, 0.0), School.FIRE));
+        assertEquals(School.PHYSICAL, CombatService.damageIndicatorSchool(new DamageProfile(20.0, 0.0, 0.0), null));
+        assertEquals(School.ARCANE, CombatService.damageIndicatorSchool(new DamageProfile(0.0, 20.0, 0.0), null));
+        assertEquals(School.TRUE, CombatService.damageIndicatorSchool(new DamageProfile(0.0, 0.0, 20.0), null));
     }
 
     @Test

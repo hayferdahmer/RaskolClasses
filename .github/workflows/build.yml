@@ -12,6 +12,7 @@
 name: RASKOL Forge | Build & Release
 
 on:
+  workflow_dispatch:
   # Feature branches are validated by their PR, avoiding a duplicate full build.
   # Main remains continuously validated; version tags retain the release pipeline.
   push:
@@ -19,7 +20,6 @@ on:
     tags: [ 'v*' ]
   pull_request:
     branches: [ main, 'release/**' ]
-  workflow_dispatch:
 
 # Cancel obsolete runs for the same PR/ref; tags remain isolated by their ref.
 concurrency:
@@ -111,16 +111,39 @@ jobs:
             sleep $((attempt * 20))
           done
 
-      - name: Verify tag artifact version
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Verify release candidate artifact version
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release/1.16.0' || (github.event_name == 'pull_request' && github.head_ref == 'release/1.16.0')
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(python3 - <<'PY'
+          import re
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("pom.xml").getroot()
+          namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
+          version = root.findtext("m:version", namespaces=namespace)
+          if version is None or not re.fullmatch(r"\d+\.\d+\.\d+", version):
+              raise SystemExit("Release branch pom.xml must declare a stable SemVer version")
+          print(version)
+          PY
+          )"
+          fi
           JAR="target/raskol-classes-${VERSION}.jar"
           test -f "${JAR}"
-          unzip -p "${JAR}" plugin.yml | grep -Fq "version: ${VERSION}"
-          echo "Verified release JAR and plugin.yml version: ${VERSION}"
+          PLUGIN_VERSION="$(unzip -p "${JAR}" plugin.yml | sed -n 's/^version: //p')"
+          if [[ "${PLUGIN_VERSION}" != "${VERSION}" ]]; then
+            echo "::error::plugin.yml version '${PLUGIN_VERSION}' does not match '${VERSION}'"
+            exit 1
+          fi
+          if unzip -p "${JAR}" plugin.yml | grep -Fq 'SNAPSHOT'; then
+            echo "::error::plugin.yml still contains SNAPSHOT metadata"
+            exit 1
+          fi
+          echo "Verified release JAR name and plugin.yml version: ${VERSION}"
 
       - name: Upload artifact
         if: success()
@@ -468,7 +491,37 @@ jobs:
           fi
           echo "Paper 26.2 Path A settlement matrix and overage diagnostic: PASS"
           grep -E 'PATH_A_SETTLEMENT_SCENARIO_PASS|PATH_A_SETTLEMENT_MATRIX_PASS' server.log
-          echo "Paper 26.2 combined combat runtime QA (suppression + Path B + Black Mass + Path A): PASS"
+          DAMAGE_INDICATOR_READY=0
+          for attempt in $(seq 1 30); do
+            if grep -Fq "[RASKOL-COMBAT-QA] DAMAGE_INDICATOR_MATRIX_PASS" server.log; then
+              DAMAGE_INDICATOR_READY=1
+              break
+            fi
+            if grep -Fq "[RASKOL-COMBAT-QA] DAMAGE_INDICATOR_MATRIX_FAIL" server.log \
+              || grep -Fq "[RASKOL-COMBAT-QA] LETHAL_ABILITY_DAMAGE_INDICATOR_FAIL" server.log \
+              || grep -Eq 'ERROR|SEVERE' server.log; then
+              cat server.log
+              cat bot.log
+              echo "::error::Paper lethal ability damage indicator probe failed."
+              exit 1
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat server.log
+              cat bot.log
+              echo "::error::Paper exited during lethal ability damage indicator probe."
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$DAMAGE_INDICATOR_READY" -ne 1 ]; then
+            cat server.log
+            cat bot.log
+            echo "::error::Paper lethal ability damage indicator probe did not complete."
+            exit 1
+          fi
+          echo "Paper 26.2 Path A settlement and complete damage indicator matrix: PASS"
+          grep -E 'PATH_A_SETTLEMENT_SCENARIO_PASS|PATH_A_SETTLEMENT_MATRIX_PASS|LETHAL_ABILITY_DAMAGE_INDICATOR_PASS|PATH_A_DAMAGE_INDICATOR_PASS|DOT_DAMAGE_INDICATOR_PASS|DAMAGE_INDICATOR_MATRIX_PASS' server.log
+          echo "Paper 26.2 combined combat runtime QA (suppression + Path B + Black Mass + Path A + lethal indicators): PASS"
           cat bot.log
 
       - name: Upload Paper runtime log
@@ -483,21 +536,21 @@ jobs:
   # -----------------------------------------------------------
   # Manual OFFICIAL signing verification.
   #
-  # This job is intentionally limited to workflow_dispatch on main.
+  # Manual signing is allowed only on main or the explicitly named release branch.
   # The version is read from pom.xml. It creates a signed JAR artifact
   # for server validation, but NEVER creates a tag or publishes a Release.
   # -----------------------------------------------------------
   signing-verification:
     name: RIPS Official Signing Check
     needs: [build, code-quality, paper-runtime-qa]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.16.0')
     runs-on: ubuntu-24.04
     environment:
       name: rips-release
     permissions:
       contents: read
     steps:
-      - name: Checkout main source
+      - name: Checkout selected release source
         uses: actions/checkout@v5
 
       - name: Enforce RIPS release signing policy
@@ -590,7 +643,7 @@ jobs:
           VERSION: ${{ steps.release_metadata.outputs.version }}
         run: |
           echo "### RIPS OFFICIAL signing verification: PASS" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Branch: main" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Branch: ${GITHUB_REF_NAME}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Version: $VERSION" >> "$GITHUB_STEP_SUMMARY"
           echo "- Signed artifact uploaded separately; no GitHub Release was published." >> "$GITHUB_STEP_SUMMARY"
 

@@ -12,22 +12,38 @@
 
 ## [Unreleased]
 
-### Class Lock — LuckPerms primary group (development)
+## [1.16.0]
+
+### Исправления live smoke test кандидата
+
+- GUI Spec 2.0 показывает все три дерева текущего класса. Просмотр вторичного дерева не меняет сохранённую основную специализацию и не активирует его автоматически.
+- Покупка талантов и применение билдов во вторичных деревьях разрешены только после полного изучения доступного узла типа `ultimate` в основном дереве. Само открытие шестого ряда не считается изучением ульты.
+- Ранее сохранённые ранги вторичных деревьев остаются видимыми. Блокировка прокачки не скрывает и не удаляет их; сброс узла и отдельного дерева доступен в любом дереве текущего класса.
+- Добавлен полный сброс рангов всех трёх деревьев одной атомарной операцией хранилища. Основная специализация сохраняется, стоимость рассчитывается по общему числу вложенных очков по прежней формуле respec; глобальный бюджет 46 очков не меняется.
+- Damage Indicators для Path A, Path B и DoT отображают фактически применённый урон в точке попадания. Координаты и UUID цели фиксируются до применения урона; независимый Paper `TextDisplay` не становится пассажиром моба и переживает lethal-hit.
+- В боевом тексте остаётся только числовое значение и цвет школы. Критические маркеры, значки и суффиксы не добавляются. Положительный урон ниже порога десятичного округления отображается как `0.1`, чтобы не использовать символы вроде `<`; боевые формулы не меняются.
+- Числа плавно перемещаются вверх через Paper Display teleport interpolation. Жизненным циклом управляет одна общая задача, работающая только пока есть активные отображения; отдельная scheduler task на каждый hit не создаётся. Лимиты остаются 256 глобально и 6 на цель.
+- Paper 26.2 Watchtower получает отдельный lethal-ability probe: проверяет появление независимого числового TextDisplay после убийства цели способностью.
+- Standard HUD: пользователь подтвердил PASS на live smoke test; keepalive-исправление не менять без отдельного дефекта.
+- Live smoke test 2026-12-03 выявил несоответствия в специализациях и Damage Indicators. Исправления объединены в `release/1.16.0` через [PR #112](https://github.com/hayferdahmer/RaskolClasses/pull/112), merge commit `8e687e4a4ebf7feabcc9460591ed990b5666d78b`. Forge #4744 (attempt 2) подтвердил Build & Test, Quality Gate, Paper 26.2 Watchtower и RIPS Official Signing Check; подписанный verification artifact `15880832667` проверен (Ed25519, 639 manifest entries). После синхронизации с актуальным `main` PR #110 имеет mergeable=true; на текущем SHA `76d49881b300b9c628c497dd4cfb11fa3934d561` Forge, Arena, Sentinel и Archivist прошли PR checks. Signing job на pull_request штатно SKIPPED: требуется отдельный verification run для текущего SHA и повторный live smoke test владельца. PR #110 остаётся Draft; тег, GitHub Release и deployment не создавались.
+
+### Class Lock — базовая реализация LuckPerms primary group
 
 - Добавлен единый resolver: класс определяется только по одной эффективной primary-группе `class_<NAME>`.
 - Конфликт нескольких class-групп, неизвестной `class_*` или class-группы не в primary приводит к отсутствию класса и диагностическому предупреждению вместо произвольного выбора.
 - Фолиант Душ заменяет class-группу через общий API, проверяет primary-результат и откатывает неуспешную операцию; console fallback удалён.
 - Подсказка `plugin.yml` исправлена: `/rc set` управляет сетами экипировки, не назначает класс.
+- Live-validation на фактической конфигурации LuckPerms и дальнейшее hardening остаются задачами 1.16.1.
 
-### Specialization lifecycle — 1.16.0 (development)
+### Specialization lifecycle
 
 - Неопределённый класс больше не трактуется как пустой список разрешённых деревьев: сохранённая основная спека и ранги остаются нетронутыми до разрешения class-группы.
 - При подтверждённой смене класса несовместимая основная спека сбрасывается, ранги чужих деревьев удаляются; ролевые пассивки отключаются, пока класс не разрешён.
 - LuckPerms backend хранит nullable class state без записи `null` в `ConcurrentHashMap`, запускает reconcile при первом снимке/смене класса и очищает временное состояние при выходе.
 
-### RPG Core — 1.16.0 (development; релиз ещё не опубликован)
+### RPG Core — RPG Foundation
 
-> Это development-запись `1.16.0-SNAPSHOT`, а не опубликованный changelog. Прогрессия 1–60, квестовый reward ledger, единый `characters.yml` для прогрессии и Spec 2.0 (storage schema v3), миграция старых Spec 2.0 источников и XP placeholders уже интегрированы в `main`. Миграция и storage contracts покрыты отдельным Archivist CI. Оставшиеся release gates 1.16.0: итоговые post-merge проверки на одном SHA, проверка интеграционных сценариев/сохранности на тестовой среде, согласованность эксплуатационной документации, RIPS signing policy и проверка официального JAR. Live Class Lock validation отнесена к 1.16.1; Soul Tome `replace` — к 1.16.4 согласно release train.
+> В этот выпуск входят уже интегрированные RPG Foundation и связанные стабилизационные изменения. Live Class Lock validation относится к 1.16.1; Soul Tome `replace` и Equipment — к 1.16.4.
 
 - Уровень персонажа 1–60 переведён на единый источник истины — versioned YAML-профиль `characters.yml`; старые игроки без профиля начинают с 1-го уровня и 0 XP.
 - Добавлен `CharacterExperienceService`: начисление опыта, перенос остатка через несколько уровней, достижение cap 60 и явная обработка неиспользованного остатка.
@@ -93,7 +109,7 @@
 - Подготовлен A-03-003.4 Bootstrap Integration Design: зафиксированы текущие startup/shutdown-последовательности, границы владения, обязательные инварианты и безопасная стратегия включения координатора.
 - Выполнен A-03-003.5 Lifecycle Seam Extraction: операции onEnable/onDisable выделены в приватные фазы без активации нового координатора и без изменения порядка вызовов.
 - Завершён A-03-003.6 Legacy Runtime Adapter Assessment: принято решение не создавать pass-through LegacyRuntimeModule; зафиксированы несовпадение lifecycle-фаз, текущее владение задачами и storage, а также граница следующего реального извлечения — runtime integrity monitoring.
-- Выполнен A-03-003.7: runtime RIPS monitor и выделенный executor переданы `RuntimeIntegrityRuntimeOwner`; startup gate и Paper-specific enforcement callback оставлены в composition root. Добавлены тесты на конкурентный start, terminal close и освобождение executor при ошибке планирования; результаты Maven/CI ещё не подтверждены. Архитектурные границы и acceptance status записаны в `docs/architecture/A03_RUNTIME_INTEGRITY_OWNER.md`.
+- Выполнен A-03-003.7: runtime RIPS monitor и выделенный executor переданы `RuntimeIntegrityRuntimeOwner`; startup gate и Paper-specific enforcement callback оставлены в composition root. Добавлены тесты на конкурентный start, terminal close и освобождение executor при ошибке планирования. Архитектурные границы и acceptance status записаны в `docs/architecture/A03_RUNTIME_INTEGRITY_OWNER.md`.
 - Добавлены unit-тесты для lifecycle, управления задачами, реестра сервисов и графа модулей. Интеграция Foundation с существующими сервисами будет выполняться отдельными проверяемыми этапами.
 
 ### Async Completion Ownership — A-04
@@ -799,7 +815,8 @@ Sprint 7: тестируемость, связность, единая точк�
 
 ---
 
-[Unreleased]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.8...HEAD
+[Unreleased]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.8...v1.16.0
 [1.15.8]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.6...v1.15.8
 [1.15.6]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.5...v1.15.6
 [1.15.5]: https://github.com/hayferdahmer/RaskolClasses/compare/v1.15.4...v1.15.5

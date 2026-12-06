@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.spec.storage;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,6 +43,11 @@ public final class Spec2Storage {
     /** Возвращает id деревьев, по которым у игрока сохранены ранги. */
     public List<String> storedTreeIds(UUID uuid) {
         return profiles.storedSpecializationTreeIds(uuid);
+    }
+
+    /** Атомарно очищает ранги нескольких деревьев одним изменением профиля. */
+    public void clearRanks(UUID uuid, Collection<String> treeIds) {
+        profiles.clearSpecializationRanks(uuid, treeIds);
     }
 
     /** Удаляет сохранённые ранги одного дерева. */

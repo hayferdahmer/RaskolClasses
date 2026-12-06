@@ -93,6 +93,7 @@ public final class SpecsTab implements BookTabView {
         }
         boolean ok = svc.chooseMain(player, spec.id());
         if (ok) {
+            TalentsTab.resetView(player.getUniqueId());
             player.sendMessage(Component.text(
                     "Ты вступаешь на путь «" + spec.displayName() + "» — основные способности теперь твои.",
                     NamedTextColor.GREEN));
@@ -102,7 +103,7 @@ public final class SpecsTab implements BookTabView {
         }
     }
 
-    private static List<Spec> specsFor(PlayerClass pc) {
+    static List<Spec> specsFor(PlayerClass pc) {
         return Arrays.asList(Spec.forClass(pc));
     }
 

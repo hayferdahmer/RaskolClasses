@@ -918,6 +918,11 @@ public final class RaskolClasses extends JavaPlugin {
                 dotRuntimeOwner = null;
             }
         });
+        shutdown.run("Damage indicators", () -> {
+            if (combat != null) {
+                combat.damageIndicators().clear();
+            }
+        });
         shutdown.run("avoidance stagger callbacks", () -> {
             if (combat != null) {
                 combat.avoidance().shutdown();
