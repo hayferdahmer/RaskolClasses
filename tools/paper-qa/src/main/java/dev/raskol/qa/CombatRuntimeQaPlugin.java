@@ -4,6 +4,7 @@ package dev.raskol.qa;
 
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.combat.CombatService;
+import dev.raskol.classes.combat.lab.runtime.PaperWeaponCadenceResolver;
 import dev.raskol.classes.combat.DamageProfile;
 import dev.raskol.classes.combat.school.School;
 import dev.raskol.classes.event.CustomHealEvent;
@@ -168,8 +169,34 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
         suppressedTargetKey = new NamespacedKey(this, "suppressed-target");
         normalTargetKey = new NamespacedKey(this, "normal-target");
         Bukkit.getPluginManager().registerEvents(this, this);
+        Bukkit.getScheduler().runTaskLater(this, this::runWeaponCadenceProbe, 5L);
         Bukkit.getScheduler().runTaskLater(this, this::runSuppressionProbe, 20L);
         Bukkit.getScheduler().runTaskLater(this, () -> Stage4RuntimeCharacterization.run(this), 25L);
+    }
+
+    private void runWeaponCadenceProbe() {
+        try {
+            var audits = PaperWeaponCadenceResolver.auditConfiguredMaterials();
+            if (audits.isEmpty()) {
+                failed = true;
+                getLogger().severe("[RASKOL-COMBAT-QA] PAPER_WEAPON_CADENCE_FAIL: no configured material profiles");
+                return;
+            }
+            for (var audit : audits) {
+                if (!audit.matches()) {
+                    failed = true;
+                    getLogger().severe("[RASKOL-COMBAT-QA] PAPER_WEAPON_CADENCE_FAIL material="
+                            + audit.material()
+                            + " expected=" + audit.expectedAttackSpeed()
+                            + " paper=" + audit.paperAttackSpeed());
+                    return;
+                }
+            }
+            getLogger().info("[RASKOL-COMBAT-QA] PAPER_WEAPON_CADENCE_PASS materials=" + audits.size());
+        } catch (RuntimeException exception) {
+            failed = true;
+            getLogger().severe("[RASKOL-COMBAT-QA] PAPER_WEAPON_CADENCE_FAIL: " + exception);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
