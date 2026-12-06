@@ -106,7 +106,7 @@ class EquipmentReportValidationTests(unittest.TestCase):
 
     def test_magic_weapon_must_use_magic_auto_attack(self):
         report = valid_report()
-        scenario = next(s for s in report["scenarios"] if "shadow_vs_" in s["scenario_id"] and s["scenario_id"].endswith("_level_60"))
+        scenario = next(s for s in report["scenarios"] if "arcane_vs_" in s["scenario_id"] and s["scenario_id"].endswith("_level_60"))
         scenario["equipment"]["first_attack_type"] = "PHYSICAL"
         with self.assertRaises(EquipmentReportError):
             validate_report(report)

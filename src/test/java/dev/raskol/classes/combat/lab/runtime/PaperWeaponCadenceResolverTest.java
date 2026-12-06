@@ -22,8 +22,7 @@ class PaperWeaponCadenceResolverTest {
     @Test
     @DisplayName("Paper API exposes the attribute accessors used by the runtime resolver")
     void paperApiSurfaceIsPresent() throws Exception {
-        assertNotNull(
-                MaterialApi.materialType().getMethod("getDefaultAttributeModifiers", EquipmentSlot.class));
+        assertNotNull(MaterialApi.materialType().getMethod("getDefaultAttributeModifiers", EquipmentSlot.class));
         assertNotNull(EntityType.class.getMethod("getDefaultAttributes"));
         assertNotNull(AttributeInstance.class.getMethod("getBaseValue"));
         assertNotNull(Attribute.class.getField("ATTACK_SPEED"));

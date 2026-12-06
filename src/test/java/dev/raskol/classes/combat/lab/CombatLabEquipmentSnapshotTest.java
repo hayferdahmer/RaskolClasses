@@ -46,10 +46,7 @@ class CombatLabEquipmentSnapshotTest {
                         template.customModelData()))
                 .toList();
         List<ItemDefinition> definitions = ItemTemplateExpander.expand(
-                templates,
-                Map.of(),
-                List.of(20, 40, 60),
-                List.of(ItemRarity.COMMON, ItemRarity.RARE, ItemRarity.EPIC));
+                templates, Map.of(), List.of(20, 40, 60), List.of(ItemRarity.COMMON, ItemRarity.RARE, ItemRarity.EPIC));
         Map<String, SetDefinition> sets = new java.util.HashMap<>();
         for (PlayerClass playerClass : PlayerClass.values()) {
             String id = playerClass.name().toLowerCase(java.util.Locale.ROOT) + "_regalia";
@@ -70,8 +67,7 @@ class CombatLabEquipmentSnapshotTest {
     @Test
     @DisplayName("экипировка соблюдает порог уровня и выбирает лучший доступный item-level")
     void equipmentUsesLevelRequirements() {
-        var belowGearLevel =
-                CombatLabEquipmentSnapshot.from(registry, PlayerClass.WARRIOR, 15, ItemRarity.RARE);
+        var belowGearLevel = CombatLabEquipmentSnapshot.from(registry, PlayerClass.WARRIOR, 15, ItemRarity.RARE);
         var levelThirty = CombatLabEquipmentSnapshot.from(registry, PlayerClass.WARRIOR, 30, ItemRarity.RARE);
         var levelSixty = CombatLabEquipmentSnapshot.from(registry, PlayerClass.WARRIOR, 60, ItemRarity.RARE);
 
@@ -81,7 +77,8 @@ class CombatLabEquipmentSnapshotTest {
         assertTrue(levelThirty.equippedItemIds().stream().allMatch(id -> id.contains("_20_rare")));
         assertTrue(levelSixty.equippedItemIds().stream().allMatch(id -> id.contains("_60_rare")));
         assertTrue(
-                levelThirty.equippedItemIds().stream().allMatch(id -> registry.get(id).itemLevel() == 20),
+                levelThirty.equippedItemIds().stream()
+                        .allMatch(id -> registry.get(id).itemLevel() == 20),
                 "Combat Lab must retain production item levels instead of scaling gear to character level");
     }
 
@@ -167,8 +164,10 @@ class CombatLabEquipmentSnapshotTest {
             assertTrue(snapshot.activeSetIds().contains(classId + "_regalia"));
             for (String itemId : snapshot.equippedItemIds()) {
                 assertEquals(spec.playerClass(), production.get(itemId).playerClass(), itemId);
-                assertTrue(production.get(itemId).spec() == null
-                        || spec.id().equals(production.get(itemId).spec()), itemId);
+                assertTrue(
+                        production.get(itemId).spec() == null
+                                || spec.id().equals(production.get(itemId).spec()),
+                        itemId);
             }
         }
     }
