@@ -221,6 +221,11 @@ public final class Spec2Service {
         this.economy = new EconomyHook(plugin);
     }
 
+    /** Единая цена смены основной специализации для сервиса и Class Book. */
+    public static int specializationResetCost(int spentPoints, int baseCost, int perPoint) {
+        return spentPoints <= 0 ? 0 : baseCost + perPoint * spentPoints;
+    }
+
     static boolean mutationAllowed(
             PlayerClass currentClass, String mainSpec, String treeId, boolean mainUltimatePurchased) {
         return Spec2ClassState.canPurchaseTree(currentClass, mainSpec, treeId, mainUltimatePurchased);
@@ -444,8 +449,10 @@ public final class Spec2Service {
         }
         if (!free) {
             int spent = tree.spentInTree(ranks);
-            int cost = plugin.getConfig().getInt("spec2.respec-base-cost", 250)
-                    + plugin.getConfig().getInt("spec2.respec-per-level", 10) * spent;
+            int cost = specializationResetCost(
+                    spent,
+                    plugin.getConfig().getInt("spec2.respec-base-cost", 250),
+                    plugin.getConfig().getInt("spec2.respec-per-level", 10));
             if (!economy.available()) {
                 return ResetResult.NO_ECONOMY;
             }
