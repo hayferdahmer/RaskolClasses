@@ -13,6 +13,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
@@ -145,6 +146,10 @@ public final class ClassBook implements InventoryHolder {
             if (!(event.getWhoClicked() instanceof Player player)) {
                 return;
             }
+            if (!book.owner.equals(player.getUniqueId())) {
+                player.closeInventory();
+                return;
+            }
             int slot = event.getRawSlot();
             if (slot != event.getSlot()) {
                 return;
@@ -186,6 +191,13 @@ public final class ClassBook implements InventoryHolder {
             BookTabView view = VIEWS.get(book.tab);
             if (view != null) {
                 view.onClick(new RenderCtx(plugin, player, pc, book.inventory, book), slot, left, right);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.HIGH)
+        public void onDrag(InventoryDragEvent event) {
+            if (event.getInventory().getHolder() instanceof ClassBook) {
+                event.setCancelled(true);
             }
         }
     }
