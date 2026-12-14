@@ -356,7 +356,7 @@ public final class RaskolClasses extends JavaPlugin {
 
     /** Создаёт игровые сервисы и принадлежащие им ранние задачи в исходном порядке. */
     private void initializeCoreServices(PluginManager pluginManager) {
-        this.classProvider = new ClassProvider(this, raskolConfig);
+        this.classProvider = new ClassProvider(this);
         if (!classProvider.isAvailable()) {
             getLogger().warning("LuckPerms не найден — определение классов отключено");
         }
