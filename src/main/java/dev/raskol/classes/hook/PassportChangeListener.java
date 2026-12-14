@@ -133,9 +133,32 @@ public final class PassportChangeListener implements Listener {
             plugin.getFactionHook().invalidate(uuid);
         }
 
-        // 1.15.7 (2.6-92): инвалидация кэша атрибутов ДО reconcile,
-        // чтобы spec2-агрегаты применялись к свежим формулам
-        if (plugin.getAttributes() != null) {
+        // При Core fallback смена класса не проходит через LuckPermsBackend,
+        // поэтому повторяем тот же class-scoped cleanup на событии паспорта.
+        if ("CLASS".equals(reason)) {
+            var online = plugin.getServer().getPlayer(uuid);
+            if (plugin.getInstallations() != null) {
+                plugin.getInstallations().removeAllOf(uuid);
+            }
+            if (plugin.getAttributes() != null) {
+                plugin.getAttributes().clear(uuid);
+                plugin.getAttributes().invalidate(uuid);
+            }
+            if (plugin.getResists() != null) {
+                plugin.getResists().clear(uuid);
+            }
+            if (plugin.getPassives() != null) {
+                plugin.getPassives().clear(uuid);
+            }
+            if (plugin.getResources() != null) {
+                if (online != null) {
+                    plugin.getResources().clear(uuid);
+                } else {
+                    plugin.getResources().markResetOnJoin(uuid);
+                }
+            }
+        } else if (plugin.getAttributes() != null) {
+            // 1.15.7 (2.6-92): FACTION-смена инвалидирует кэш атрибутов ДО reconcile.
             plugin.getAttributes().invalidate(uuid);
         }
 
