@@ -11,6 +11,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import dev.raskol.classes.RaskolClasses;
+import dev.raskol.classes.gui.book.SpecsTab;
 import dev.raskol.classes.gui.book.TalentsTab;
 
 /**
@@ -40,6 +41,7 @@ public final class SessionListener implements Listener {
         plugin.getSpec2Service().clear(quitUuid);
         // 1.14.7 (Sprint 4, P1-3): GUI-сессия книги не переживает выход
         TalentsTab.clearSession(quitUuid);
+        SpecsTab.clearSession(quitUuid);
         // Прогресс и Spec 2.0 записываются одним снимком characters.yml.
         plugin.saveCharacterProfilesIfDirty();
     }
