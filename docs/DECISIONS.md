@@ -390,3 +390,41 @@ Every actual defensive action must revalidate target eligibility and attack cond
 Decision: **B — activate interception through the relevant defensive ability**. Guard selects the ally to protect (the persistent primary designation or a temporary emergency target), then uses the defensive ability whose defined effect is full interception or partial protection. There is no separate universal interception button and no mandatory global reaction interface.
 
 Target selection alone does not activate protection. At execution, the ability must validate the selected ally, incoming attack/effect, timing, range, direction, visibility and encounter/PvP eligibility. Invalid or unavailable targets fail safely with clear feedback; the system does not silently substitute another ally. Exact controls, ability mapping, input timing, costs and cooldowns remain undecided.
+
+## 1.17.1 Warrior — ally selection model
+
+**Status: Accepted**
+
+- Decision: **C — hybrid ally selection**.
+- The player designates a primary protected ally through a convenient RaskolClasses interface/action.
+- For an emergency response, the player can select another eligible ally through the shared target-selection mechanism.
+- No separate complex group-targeting subsystem is created solely for Guard.
+- The selected ally remains targeting context only; the relevant defensive ability must still be activated.
+- This decision assumes ordinary Minecraft 26.2 clients and Paper 26.2. No client-side mod or custom keybind is required.
+- The current repository contains a target-interaction API spike, not a production target-selection runtime. Implementation must therefore include the target owner, application command, state lifecycle, Paper 26.2 adapter, validation and UI; it must not claim to reuse a finished production target system.
+
+## 1.17.x — internal Group Domain and social relationship requirements
+
+**Status: Accepted as a product requirement; detailed implementation proposal remains under review**
+
+The owner requires RaskolClasses to have its own group system so the plugin can reliably determine party membership and ally relationships. Players must be able to create groups, invite and accept members, leave groups, and use group membership for class abilities and future group gameplay. Group loot distribution is required as part of the 1.17.x program.
+
+The system must also account for the installed Clans plugin and the faction source already provided through RaskolCore. The proposed ordinary social affiliation precedence is **Clan → Group → Faction**.
+
+These are separate sources of truth:
+- Group/Party membership is owned by RaskolClasses.
+- Clan membership remains owned by the external Clans plugin and is read through an optional public-API adapter after exact plugin/version audit.
+- Faction membership remains owned by RaskolCore passport integration.
+- Loot eligibility is a separate domain decision; clan or faction membership alone does not grant party loot.
+
+The precedence defines ordinary affiliation resolution only. It does not automatically legalize attacks or grant immunity. Duel, declared war, safe-zone, crime/outlaw and encounter-specific PvP rules must be explicit policy overlays. In particular, future crimes within one faction must be representable without corrupting faction membership or silently changing the Clan → Group → Faction precedence.
+
+Patch placement proposal:
+- 1.17.0: minimum Group Core, persistence/reconnect, relationship resolver, provider adapters and target-selection foundation.
+- 1.17.1: Warrior/Guard consumes Group Core for ally protection.
+- 1.17.2–1.17.5: all other classes consume the same contracts.
+- 1.17.6: group loot, eligibility snapshots, escrow/recovery, threat and encounter integration.
+- 1.17.7: faction crime/legal policy overlays; Warlock remains optional.
+- 1.17.8: integration and stabilization.
+
+The full Warrior and Group Domain proposal is in docs/class-design/warrior-1.17.1-design.md. Exact party size, loot modes, Clans provider, group UX, crime rules, abilities, talent layouts and all balance values remain subject to owner review. No production code, balance change, merge, tag, release or deployment is authorized by this requirement alone.
