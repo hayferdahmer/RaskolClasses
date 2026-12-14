@@ -61,11 +61,14 @@ public final class SpecsTab implements BookTabView {
         List<Spec> specs = specsFor(ctx.pc());
         Spec current = specOfMain(ctx.plugin(), ctx.player());
         boolean secondaryUnlocked = current != null
-                && ctx.plugin().getSpec2Service().secondaryTreesUnlocked(ctx.player().getUniqueId());
+                && ctx.plugin()
+                        .getSpec2Service()
+                        .secondaryTreesUnlocked(ctx.player().getUniqueId());
         for (int i = 0; i < specs.size() && i < BookSlots.SPEC_SLOTS.length; i++) {
-            ctx.inv().setItem(
-                    BookSlots.SPEC_SLOTS[i],
-                    specItem(ctx.plugin(), ctx.player(), specs.get(i), current, secondaryUnlocked));
+            ctx.inv()
+                    .setItem(
+                            BookSlots.SPEC_SLOTS[i],
+                            specItem(ctx.plugin(), ctx.player(), specs.get(i), current, secondaryUnlocked));
         }
         if (current != null) {
             ctx.inv().setItem(BookSlots.SLOT_RESPEC, specializationResetItem(ctx.plugin(), ctx.player()));
@@ -119,9 +122,7 @@ public final class SpecsTab implements BookTabView {
                         case POOR -> "Не хватает монет для смены специализации.";
                         case NO_ECONOMY -> "Экономика недоступна.";
                     },
-                    result == Spec2Service.ResetSpecializationResult.OK
-                            ? NamedTextColor.GREEN
-                            : NamedTextColor.RED));
+                    result == Spec2Service.ResetSpecializationResult.OK ? NamedTextColor.GREEN : NamedTextColor.RED));
             ctx.refresh();
             return;
         }
@@ -143,8 +144,7 @@ public final class SpecsTab implements BookTabView {
         if (left) {
             if (main == null) {
                 player.sendMessage(Component.text(
-                        "Сначала выбери основную специализацию: ПКМ по пути (уровень 15+).",
-                        NamedTextColor.GRAY));
+                        "Сначала выбери основную специализацию: ПКМ по пути (уровень 15+).", NamedTextColor.GRAY));
                 return;
             }
             TalentsTab.selectView(player.getUniqueId(), spec.id());
@@ -210,13 +210,16 @@ public final class SpecsTab implements BookTabView {
             meta.displayName(Component.text("Смена специализации", NamedTextColor.LIGHT_PURPLE));
             List<Component> lore = new ArrayList<>();
             lore.add(Component.empty());
-            lore.add(Component.text("Снимает основной путь и очищает ранги всех трёх деревьев.", NamedTextColor.GRAY));
             lore.add(Component.text(
-                    admin ? "Цена: бесплатно (администратор)" : spent <= 0 ? "Цена: бесплатно (нет вложенных очков)"
-                            : "Цена: " + cost + " монет",
+                    "Снимает основной путь и очищает ранги всех трёх деревьев.", NamedTextColor.GRAY));
+            lore.add(Component.text(
+                    admin
+                            ? "Цена: бесплатно (администратор)"
+                            : spent <= 0 ? "Цена: бесплатно (нет вложенных очков)" : "Цена: " + cost + " монет",
                     admin || spent <= 0 ? NamedTextColor.GREEN : NamedTextColor.RED));
             if (spent > 0) {
-                lore.add(Component.text("Формула: " + base + " + " + perPoint + "×вложенные очки", NamedTextColor.DARK_GRAY));
+                lore.add(Component.text(
+                        "Формула: " + base + " + " + perPoint + "×вложенные очки", NamedTextColor.DARK_GRAY));
             }
             lore.add(Component.empty());
             lore.add(Component.text("ПКМ ×2 — подтвердить смену", NamedTextColor.YELLOW));
@@ -261,7 +264,8 @@ public final class SpecsTab implements BookTabView {
                             "Прокачка закрыта: полностью изучи ульту основного пути",
                             NamedTextColor.RED));
                 }
-                lore.add(Component.text("Смена основного пути: сброс дерева → повторный выбор", NamedTextColor.DARK_GRAY));
+                lore.add(Component.text(
+                        "Смена основного пути: сброс дерева → повторный выбор", NamedTextColor.DARK_GRAY));
             } else {
                 lore.add(Component.text("ПКМ — выбрать основную специализацию (уровень 15+)", NamedTextColor.YELLOW));
             }
