@@ -11,9 +11,8 @@ import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.resource.ResourceService;
 
 /**
- * 1.14.14 (фаза 2): удалён вызов backend.setConfig(config) — поле и сеттер удалены
- * из LuckPermsBackend как мёртвые (SpotBugs URF_UNREAD_FIELD). Параметр RaskolConfig
- * в конструкторе остаётся — он передаётся в RaskolCoreHook.
+ * Class Lock: LuckPerms primary-group resolution is the sole source of player class.
+ * If the LP API is unavailable or the group state is ambiguous, class resolution fails closed.
  */
 public final class ClassProvider {
 
@@ -26,8 +25,6 @@ public final class ClassProvider {
         if (pluginManager.getPlugin("LuckPerms") != null) {
             try {
                 resolved = new LuckPermsBackend(this, plugin);
-                // 1.14.14 (фаза 2): вызов setConfig(config) удалён — мёртвое поле
-                // в LuckPermsBackend убрано. RaskolConfig передаётся только в CoreHook.
             } catch (NoClassDefFoundError | Exception e) {
                 plugin.getLogger().warning("LuckPerms API недоступен: " + e.getMessage());
                 resolved = null;
