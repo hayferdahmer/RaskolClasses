@@ -333,8 +333,6 @@ public final class TalentsTab implements BookTabView {
             meta.lore(lore);
         });
         ctx.inv().setItem(BookSlots.SLOT_TALENT_RESET, reset);
-
-
     }
 
     /** Извлечь nodeId из armed-ключа uuid, если он активен. */
