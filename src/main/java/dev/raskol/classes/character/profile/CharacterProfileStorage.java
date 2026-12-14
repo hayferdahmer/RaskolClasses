@@ -427,6 +427,37 @@ public final class CharacterProfileStorage {
     }
 
     /**
+     * Атомарно сбрасывает выбранную специализацию и ранги перечисленных деревьев
+     * одним изменением профиля. Используется только для подтверждённой смены
+     * основной специализации; обычный сброс отдельного дерева использует другой API.
+     */
+    public synchronized void resetSpecialization(UUID playerId, Collection<String> treeIds) {
+        Objects.requireNonNull(playerId, "playerId");
+        Objects.requireNonNull(treeIds, "treeIds");
+        List<String> safeTreeIds = new ArrayList<>(treeIds.size());
+        for (String treeId : treeIds) {
+            if (!isValidStorageKey(treeId)) {
+                throw new IllegalArgumentException("Некорректный идентификатор дерева специализации");
+            }
+            safeTreeIds.add(treeId);
+        }
+
+        boolean changed = specializationMains.remove(playerId) != null;
+        Map<String, Map<String, Integer>> existingTrees = specializationRanks.get(playerId);
+        if (existingTrees != null) {
+            for (String treeId : safeTreeIds) {
+                changed |= existingTrees.remove(treeId) != null;
+            }
+            if (existingTrees.isEmpty()) {
+                specializationRanks.remove(playerId);
+            }
+        }
+        if (changed) {
+            markDirty();
+        }
+    }
+
+    /**
      * Удаляет ранги перечисленных деревьев под одной блокировкой и помечает
      * единый snapshot грязным ровно один раз. Основную специализацию не меняет.
      */
