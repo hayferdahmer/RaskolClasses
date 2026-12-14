@@ -129,6 +129,16 @@ public final class Spec2Service {
         NO_ECONOMY
     }
 
+    /** Результат смены основной специализации с очисткой зависимых рангов. */
+    public enum ResetSpecializationResult {
+        OK,
+        RATE_LIMITED,
+        NO_MAIN,
+        NO_CLASS,
+        POOR,
+        NO_ECONOMY
+    }
+
     /** 1.14.4 (П7): результат респеца одного ранга узла. 1.14.7 (P1-5): +HAS_DEPENDENTS. */
     public enum NodeResetResult {
         OK,
@@ -490,6 +500,51 @@ public final class Spec2Service {
         storage.clearRanks(uuid, trees);
         reconcile(uuid);
         return ResetAllResult.OK;
+    }
+
+    /**
+     * Сбрасывает основную специализацию для последующего выбора другой.
+     * Ранги всех деревьев класса очищаются атомарно вместе с mainSpec, чтобы
+     * вторичные ранги не переживали смену gate основной специализации.
+     *
+     * При отсутствии вложенных очков смена бесплатна. Иначе применяется
+     * существующая формула respec-base-cost + respec-per-level × все очки
+     * текущего класса. Администратор может выполнить операцию бесплатно.
+     */
+    public ResetSpecializationResult resetSpecialization(Player player, boolean free) {
+        UUID uuid = player.getUniqueId();
+        if (!actionAllowed(uuid)) {
+            return ResetSpecializationResult.RATE_LIMITED;
+        }
+        if (storage.getMain(uuid) == null) {
+            return ResetSpecializationResult.NO_MAIN;
+        }
+
+        List<String> classTrees = classTreeIds(uuid);
+        if (classTrees.isEmpty()) {
+            return ResetSpecializationResult.NO_CLASS;
+        }
+
+        int spent = spentGlobal(uuid);
+        if (!free && spent > 0) {
+            int cost = plugin.getConfig().getInt("spec2.respec-base-cost", 250)
+                    + plugin.getConfig().getInt("spec2.respec-per-level", 10) * spent;
+            if (!economy.available()) {
+                return ResetSpecializationResult.NO_ECONOMY;
+            }
+            if (economy.balance(uuid) < cost) {
+                return ResetSpecializationResult.POOR;
+            }
+            if (!economy.withdraw(uuid, cost)) {
+                return ResetSpecializationResult.NO_ECONOMY;
+            }
+        }
+
+        Set<String> treesToClear = new HashSet<>(storage.storedTreeIds(uuid));
+        treesToClear.addAll(classTrees);
+        storage.resetSpecialization(uuid, treesToClear);
+        reconcile(uuid);
+        return ResetSpecializationResult.OK;
     }
 
     /**
