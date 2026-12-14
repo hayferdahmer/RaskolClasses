@@ -33,10 +33,10 @@ import net.kyori.adventure.text.format.NamedTextColor;
  * Карточка спеки: роль (SpecRoles), превью дерева (Spec2Tree: ёмкость и вершина),
  * выбор = spec2Service.chooseMain (один раз, бесплатно, с 15 уровня).
  *
- * 1.15.8 (Волна 8e, аудит 2.12-16): сообщения о смене пути синхронизированы с
- * текущим spec2-контрактом — упоминание legacy-команды /rc spec respec заменено
- * на актуальную процедуру (полный сброс дерева через GUI-кристалл во вкладке
- * «Деревья путей»). Добавлены пассивы ролей из config.yml spec2.role-passives:
+ * 1.16.1: выбор пути открывает соответствующее дерево; вторичные деревья можно
+ * просматривать до снятия gate, но покупать ранги нельзя. Смена основного пути
+ * выполняется отдельной подтверждаемой операцией в этой вкладке. Добавлены
+ * пассивы ролей из config.yml spec2.role-passives:
  * FIGHTER +2% урона · TANK +5% ccResist и +5% получаемого лечения · HEALER +5%
  * исходящего лечения.
  */
@@ -73,8 +73,6 @@ public final class SpecsTab implements BookTabView {
         if (current != null) {
             ctx.inv().setItem(BookSlots.SLOT_RESPEC, specializationResetItem(ctx.plugin(), ctx.player()));
         }
-        // 1.14.0 (Б3): кнопка «сброс пути» временно отключена до Б5 —
-        // респек в Spec2 идёт через GUI-кристалл во вкладке «Деревья путей».
     }
 
     @Override
@@ -164,7 +162,7 @@ public final class SpecsTab implements BookTabView {
                 player.sendMessage(Component.text(
                         "Основной путь уже выбран: «" + displayNameOf(main)
                                 + "». ЛКМ по специализации открывает её дерево для просмотра. "
-                                + "Чтобы сменить основной путь, сначала сбрось текущее дерево.",
+                                + "Чтобы сменить основной путь, используй кнопку «Смена специализации» здесь.",
                         NamedTextColor.RED));
             }
             return;
@@ -265,7 +263,7 @@ public final class SpecsTab implements BookTabView {
                             NamedTextColor.RED));
                 }
                 lore.add(Component.text(
-                        "Смена основного пути: сброс дерева → повторный выбор", NamedTextColor.DARK_GRAY));
+                        "Смена основного пути: кнопка «Смена специализации» ниже", NamedTextColor.DARK_GRAY));
             } else {
                 lore.add(Component.text("ПКМ — выбрать основную специализацию (уровень 15+)", NamedTextColor.YELLOW));
             }
