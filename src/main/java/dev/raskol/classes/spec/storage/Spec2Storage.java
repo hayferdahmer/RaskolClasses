@@ -50,6 +50,11 @@ public final class Spec2Storage {
         profiles.clearSpecializationRanks(uuid, treeIds);
     }
 
+    /** Атомарно снимает основную специализацию и очищает указанные деревья. */
+    public void resetSpecialization(UUID uuid, Collection<String> treeIds) {
+        profiles.resetSpecialization(uuid, treeIds);
+    }
+
     /** Удаляет сохранённые ранги одного дерева. */
     public void removeTree(UUID uuid, String treeId) {
         profiles.removeSpecializationTree(uuid, treeId);
