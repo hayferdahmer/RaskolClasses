@@ -61,8 +61,11 @@
 - Защита от злоупотреблений: rate limits, один голос, risk signals, объединение дубликатов жалоб, tiered sanctions и audit trail. Санкции сообщества не меняют игровые права или Plus.
 - Удаление публикации очищает связанные ревизии, комментарии, голоса, жалобы, saves и статистические/редакционные связи; остаётся минимальный audit fact.
 - Удаление community profile требует многоэтапного подтверждения владельцем UUID/session; удаляет community content/notifications/subscription links, но не Minecraft account и не in-game Plus.
-- Импорт JSON создаёт Draft; authorship, votes, comments и Plus не переносятся. Versioned schema строгая; неизвестные critical fields, превышение лимитов и нарушения целостности отклоняются.
-- Несовместимые билды не мигрируются автоматически: UI показывает причины, пользователь исправляет их вручную и проходит повторную server validation.
+- Публикация создаётся через внутриигровой редактор либо на основе собственного server-side snapshot. Сайт, браузерный UI и внешнее приложение не входят в продуктовый scope.
+- Файловый JSON import/export исключён: Paper-плагин не имеет доступа к локальной файловой системе клиента и системному clipboard. Versioned schema остаётся внутренним форматом server-side хранения и передачи.
+- Передача/восстановление выполняются через короткие серверные transfer/recovery codes и/или offer → accept/reject внутри Minecraft. Получатель видит preview; сервер повторно валидирует данные до сохранения/применения.
+- Authorsh​​ip, votes, comments и Plus не переносятся вместе со snapshot. Неизвестные critical fields, превышение лимитов и нарушения целостности отклоняются.
+- Несовместимые билды не мигрируются автоматически: UI показывает причины; пользователь исправляет их во внутриигровом редакторе и проходит повторную server validation.
 
 ### B. Хранилище и модерация
 - Community store — локальная SQLite база: `plugins/RaskolClasses/community/community.db`; YAML используется для конфигурации, не для всего каталога.
@@ -74,13 +77,13 @@
 - Поддерживаются snapshots текущего персонажа и создание/редактирование в отдельном редакторе; server validation едина.
 - Полная preview/comparison перед применением; сервер повторно валидирует и применяет атомарно с rollback.
 - История применения хранит metadata, allocation snapshot и outcome; автоматическая история без лимита.
-- Именованные снимки: просмотр, rename, restore с preview/comparison, экспорт и передача.
+- Именованные снимки: просмотр, rename, restore с preview/comparison и передача внутри Minecraft; внешний файловый экспорт не поддерживается.
 - Account-wide библиотека с привязкой снимка к персонажу; folders одного уровня, общие для аккаунта, без вложенности.
 - Account-wide quota применяется только к именованным snapshots, не к automatic history. Полученные snapshots используют ту же квоту; pending offers не занимают её.
-- При истечении Plus все существующие snapshots сохраняются и остаются доступными для просмотра, rename/delete/export/restore/transfer; создание сверх free quota блокируется. Повторная активация восстанавливает quota.
+- При истечении Plus все существующие snapshots сохраняются и остаются доступными для просмотра, rename/delete/restore/transfer; создание сверх free quota блокируется. Повторная активация восстанавливает quota.
 - Дубликаты определяются по нормализованному содержимому/hash; повторная передача/импорт не создаёт вторую запись и не расходует quota.
 - Provenance сохраняет все источники; полученный snapshot immutable, изменение выполняется через собственную копию.
-- Private notes не экспортируются/передаются и не влияют на content hash.
+- Private notes не передаются и не влияют на content hash.
 - Favorites, folders, фильтры, сортировка и поиск по имени/папке/личным заметкам — account-wide.
 - Полное сравнение снимков включает talents/ranks/points/spec/abilities/talent effects/version/compatibility; для разных классов общие параметры сравниваются рядом, class-specific показываются отдельно без искусственной общей шкалы.
 - Transfer privacy: all/friends-only/disabled; rate limits, block, accept/reject. Передача не переносит авторство, рейтинги, комментарии или Plus.
