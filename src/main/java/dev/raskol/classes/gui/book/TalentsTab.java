@@ -102,7 +102,6 @@ public final class TalentsTab implements BookTabView {
         VIEW_ROW.put(uuid, 1);
         NODE_RESET_ARM.remove(uuid);
         RESET_ARM.remove(uuid);
-        RESET_ALL_ARM.remove(uuid);
     }
 
     /** Возвращает выбранное дерево просмотра или безопасно откатывается к основной специализации. */
@@ -124,7 +123,6 @@ public final class TalentsTab implements BookTabView {
         VIEW_ROW.put(uuid, 1);
         NODE_RESET_ARM.remove(uuid);
         RESET_ARM.remove(uuid);
-        RESET_ALL_ARM.remove(uuid);
     }
 
     /** 1.14.7 (P1-3): чистка сессионных карт для оффлайн-игроков (страховка render). */
