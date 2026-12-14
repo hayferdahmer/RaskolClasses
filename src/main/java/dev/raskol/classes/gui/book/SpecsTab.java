@@ -5,6 +5,9 @@ package dev.raskol.classes.gui.book;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
@@ -39,6 +42,15 @@ import net.kyori.adventure.text.format.NamedTextColor;
  */
 public final class SpecsTab implements BookTabView {
 
+    private static final long RESET_ARM_MILLIS = 30_000L;
+    private static final Map<UUID, Long> RESET_ARM = new ConcurrentHashMap<>();
+
+    public static void clearSession(UUID uuid) {
+        if (uuid != null) {
+            RESET_ARM.remove(uuid);
+        }
+    }
+
     @Override
     public ClassBook.Tab id() {
         return ClassBook.Tab.SPECS;
@@ -55,6 +67,9 @@ public final class SpecsTab implements BookTabView {
                     BookSlots.SPEC_SLOTS[i],
                     specItem(ctx.plugin(), ctx.player(), specs.get(i), current, secondaryUnlocked));
         }
+        if (current != null) {
+            ctx.inv().setItem(BookSlots.SLOT_RESPEC, specializationResetItem(ctx.plugin(), ctx.player()));
+        }
         // 1.14.0 (Б3): кнопка «сброс пути» временно отключена до Б5 —
         // респек в Spec2 идёт через GUI-кристалл во вкладке «Деревья путей».
     }
@@ -63,6 +78,54 @@ public final class SpecsTab implements BookTabView {
     public void onClick(RenderCtx ctx, int slot, boolean left, boolean right) {
         RaskolClasses plugin = ctx.plugin();
         Player player = ctx.player();
+        UUID uuid = player.getUniqueId();
+        if (slot != BookSlots.SLOT_RESPEC) {
+            RESET_ARM.remove(uuid);
+        }
+        if (slot == BookSlots.SLOT_RESPEC) {
+            if (!right) {
+                return;
+            }
+            if (plugin.getSpec2Service().mainSpec(uuid) == null) {
+                player.sendMessage(Component.text("Основная специализация ещё не выбрана.", NamedTextColor.GRAY));
+                ctx.refresh();
+                return;
+            }
+            Long armed = RESET_ARM.get(uuid);
+            long now = System.currentTimeMillis();
+            if (armed == null || now - armed > RESET_ARM_MILLIS) {
+                RESET_ARM.put(uuid, now);
+                player.sendMessage(Component.text(
+                        "Смена специализации взведена: ПКМ по кристаллу ещё раз в течение 30 секунд. "
+                                + "Будут очищены ранги всех деревьев.",
+                        NamedTextColor.YELLOW));
+                ctx.refresh();
+                return;
+            }
+
+            RESET_ARM.remove(uuid);
+            boolean free = player.hasPermission("raskolclasses.admin");
+            Spec2Service.ResetSpecializationResult result =
+                    plugin.getSpec2Service().resetSpecialization(player, free);
+            if (result == Spec2Service.ResetSpecializationResult.OK) {
+                TalentsTab.resetView(uuid);
+            }
+            player.sendMessage(Component.text(
+                    switch (result) {
+                        case OK -> "Основная специализация сброшена. Все ранги очищены — выбери новый путь.";
+                        case RATE_LIMITED -> "Слишком часто.";
+                        case NO_MAIN -> "Основная специализация не выбрана.";
+                        case NO_CLASS -> "Текущий класс не определён.";
+                        case POOR -> "Не хватает монет для смены специализации.";
+                        case NO_ECONOMY -> "Экономика недоступна.";
+                    },
+                    result == Spec2Service.ResetSpecializationResult.OK
+                            ? NamedTextColor.GREEN
+                            : NamedTextColor.RED));
+            ctx.refresh();
+            return;
+        }
+
         int idx = BookSlots.indexOf(BookSlots.SPEC_SLOTS, slot);
         if (idx < 0) {
             return;
@@ -134,6 +197,32 @@ public final class SpecsTab implements BookTabView {
         } catch (IllegalArgumentException ex) {
             return specId;
         }
+    }
+
+    private ItemStack specializationResetItem(RaskolClasses plugin, Player player) {
+        int spent = plugin.getSpec2Service().spentGlobal(player.getUniqueId());
+        int base = plugin.getConfig().getInt("spec2.respec-base-cost", 250);
+        int perPoint = plugin.getConfig().getInt("spec2.respec-per-level", 10);
+        int cost = spent <= 0 ? 0 : base + perPoint * spent;
+        boolean admin = player.hasPermission("raskolclasses.admin");
+        ItemStack item = new ItemStack(Material.END_CRYSTAL);
+        item.editMeta(meta -> {
+            meta.displayName(Component.text("Смена специализации", NamedTextColor.LIGHT_PURPLE));
+            List<Component> lore = new ArrayList<>();
+            lore.add(Component.empty());
+            lore.add(Component.text("Снимает основной путь и очищает ранги всех трёх деревьев.", NamedTextColor.GRAY));
+            lore.add(Component.text(
+                    admin ? "Цена: бесплатно (администратор)" : spent <= 0 ? "Цена: бесплатно (нет вложенных очков)"
+                            : "Цена: " + cost + " монет",
+                    admin || spent <= 0 ? NamedTextColor.GREEN : NamedTextColor.RED));
+            if (spent > 0) {
+                lore.add(Component.text("Формула: " + base + " + " + perPoint + "×вложенные очки", NamedTextColor.DARK_GRAY));
+            }
+            lore.add(Component.empty());
+            lore.add(Component.text("ПКМ ×2 — подтвердить смену", NamedTextColor.YELLOW));
+            meta.lore(lore);
+        });
+        return item;
     }
 
     private ItemStack specItem(
