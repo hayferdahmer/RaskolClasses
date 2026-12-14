@@ -205,9 +205,9 @@ public final class LuckPermsBackend {
     }
 
     /**
-     * Пересчёт данных LP: инвалидируем кэш класса всегда; ресурс сбрасываем
-     * ТОЛЬКО при фактической смене класса (prev != now). Первый sighting игрока
-     * (prev == null) сбросом не считается.
+     * Пересчёт данных LP: кэш класса инвалидируется всегда. Первый sighting
+     * запускает только reconcile; фактическая смена класса очищает все
+     * class-scoped runtime state на главном потоке.
      */
     private void onRecalculate(UserDataRecalculateEvent event) {
         UUID uuid = event.getUser().getUniqueId();
@@ -225,35 +225,52 @@ public final class LuckPermsBackend {
         } else {
             conflictWarnings.remove(uuid);
         }
+
         ClassState previousState = lastClass.put(uuid, new ClassState(now));
         provider.invalidate(uuid);
         boolean firstSighting = previousState == null;
-        boolean classChanged = firstSighting || previousState.playerClass() != now;
-        if (!classChanged) {
+        boolean classChanged = previousState != null && previousState.playerClass() != now;
+        if (!firstSighting && !classChanged) {
             return;
         }
 
-        Player online = plugin.getServer().getPlayer(uuid);
-        if (online != null) {
-            plugin.getServer().getScheduler().runTask(plugin, () -> {
-                if (plugin.isEnabled()
-                        && plugin.getServer().getPlayer(uuid) != null
-                        && plugin.getSpec2Service() != null) {
-                    plugin.getSpec2Service().reconcile(uuid);
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (!plugin.isEnabled()) {
+                return;
+            }
+
+            Player online = plugin.getServer().getPlayer(uuid);
+            if (classChanged) {
+                // Class passives keep per-player proc cooldowns; installations,
+                // attributes and resist modifiers also belong to the old class.
+                if (plugin.getInstallations() != null) {
+                    plugin.getInstallations().removeAllOf(uuid);
                 }
-            });
-        }
+                if (plugin.getAttributes() != null) {
+                    plugin.getAttributes().clear(uuid);
+                    plugin.getAttributes().invalidate(uuid);
+                }
+                if (plugin.getResists() != null) {
+                    plugin.getResists().clear(uuid);
+                }
+                if (plugin.getPassives() != null) {
+                    plugin.getPassives().clear(uuid);
+                }
+                if (resourceService != null) {
+                    if (online != null) {
+                        resourceService.clear(uuid);
+                    } else {
+                        resourceService.markResetOnJoin(uuid);
+                    }
+                }
+            }
 
-        // Первое состояние нужно для reconcile, но не считается сменой класса
-        // и не должно сбрасывать ресурс игрока.
-        if (firstSighting || resourceService == null) {
-            return;
-        }
-        if (online != null) {
-            resourceService.clear(uuid);
-        } else {
-            resourceService.markResetOnJoin(uuid);
-        }
+            // First sighting also needs specialization reconciliation, but must
+            // not erase a resource value as if the player had changed class.
+            if (online != null && plugin.getSpec2Service() != null) {
+                plugin.getSpec2Service().reconcile(uuid);
+            }
+        });
     }
 
     /** Удаляет временное состояние игрока при выходе. */
