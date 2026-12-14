@@ -201,7 +201,7 @@ public final class SpecsTab implements BookTabView {
         int spent = plugin.getSpec2Service().spentGlobal(player.getUniqueId());
         int base = plugin.getConfig().getInt("spec2.respec-base-cost", 250);
         int perPoint = plugin.getConfig().getInt("spec2.respec-per-level", 10);
-        int cost = spent <= 0 ? 0 : base + perPoint * spent;
+        int cost = Spec2Service.specializationResetCost(spent, base, perPoint);
         boolean admin = player.hasPermission("raskolclasses.admin");
         ItemStack item = new ItemStack(Material.END_CRYSTAL);
         item.editMeta(meta -> {
