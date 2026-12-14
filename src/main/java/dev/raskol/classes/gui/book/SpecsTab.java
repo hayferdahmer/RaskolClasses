@@ -208,8 +208,7 @@ public final class SpecsTab implements BookTabView {
             meta.displayName(Component.text("Смена специализации", NamedTextColor.LIGHT_PURPLE));
             List<Component> lore = new ArrayList<>();
             lore.add(Component.empty());
-            lore.add(Component.text(
-                    "Снимает основной путь и очищает ранги всех трёх деревьев.", NamedTextColor.GRAY));
+            lore.add(Component.text("Снимает основной путь и очищает ранги всех трёх деревьев.", NamedTextColor.GRAY));
             lore.add(Component.text(
                     admin
                             ? "Цена: бесплатно (администратор)"
