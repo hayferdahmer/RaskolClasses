@@ -624,70 +624,136 @@ jobs:
           echo "$PROTOCOL_SHA256  /tmp/minecraft-protocol-26.2.tgz" | sha256sum --check
           npm install --prefix tools/paper-qa --no-save /tmp/minecraft-protocol-26.2.tgz
 
-      - name: Run real LuckPerms class transition across plugin disable/enable
+      - name: Run LP-01 across three isolated Paper process starts
         working-directory: runtime
         shell: bash
         run: |
           set -euo pipefail
-          java -Xms512M -Xmx1G -Draskol.rips.development=true -jar paper.jar --nogui > server.log 2>&1 &
-          SERVER_PID=$!
+          SERVER_PID=""
           BOT_PID=""
-          trap 'if [ -n "$BOT_PID" ]; then kill -TERM "$BOT_PID" 2>/dev/null || true; fi; kill -TERM "$SERVER_PID" 2>/dev/null || true' EXIT
+          cleanup() {
+            if [ -n "$BOT_PID" ]; then kill -TERM "$BOT_PID" 2>/dev/null || true; fi
+            if [ -n "$SERVER_PID" ]; then kill -TERM "$SERVER_PID" 2>/dev/null || true; fi
+          }
+          trap cleanup EXIT
 
-          READY=0
-          for attempt in $(seq 1 150); do
-            if grep -Fq "Done (" server.log \
-              && grep -Eq '\[RaskolClasses\] RaskolClasses v[^[:space:]]+ запущен' server.log \
-              && grep -Fq "[LuckPerms] Loading server plugin LuckPerms" server.log \
-              && grep -Fq "[RaskolLp01QA] Enabling RaskolLp01QA" server.log; then
-              READY=1
-              break
-            fi
-            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-              cat server.log
-              echo "::error::Paper exited before LP-01 QA startup."
-              exit 1
-            fi
-            sleep 2
-          done
-          if [ "$READY" -ne 1 ]; then
-            cat server.log
-            echo "::error::Paper/LuckPerms/LP-01 QA did not finish startup."
-            exit 1
-          fi
+          run_phase() {
+            local mode="$1"
+            local marker="$2"
+            local require_raskol="$3"
+            local log="server-$mode.log"
+            local bot_log="bot-$mode.log"
 
-          NODE_PATH="$GITHUB_WORKSPACE/tools/paper-qa/node_modules" node "$GITHUB_WORKSPACE/tools/lp01-qa/bot.js" > bot.log 2>&1 &
-          BOT_PID=$!
+            java -Xms512M -Xmx1G \
+              -Draskol.rips.development=true \
+              -Draskol.lp01.mode="$mode" \
+              -jar paper.jar --nogui > "$log" 2>&1 &
+            SERVER_PID=$!
 
-          RESULT=0
-          for attempt in $(seq 1 180); do
-            if grep -Fq "[RASKOL-LP01-QA] LP01_RUNTIME_PASS" server.log; then
-              RESULT=1
-              break
+            local ready=0
+            for attempt in $(seq 1 150); do
+              if grep -Fq "Done (" "$log" \
+                && grep -Fq "[LuckPerms] Loading server plugin LuckPerms" "$log" \
+                && grep -Fq "[RaskolLp01QA] Enabling RaskolLp01QA" "$log"; then
+                if [ "$require_raskol" = "1" ]; then
+                  if grep -Eq '\[RaskolClasses\] RaskolClasses v[^[:space:]]+ запущен' "$log"; then
+                    ready=1
+                    break
+                  fi
+                elif ! grep -Fq "[RaskolClasses] Loading server plugin RaskolClasses" "$log"; then
+                  ready=1
+                  break
+                fi
+              fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+                cat "$log"
+                echo "::error::Paper exited before LP-01 $mode startup."
+                return 1
+              fi
+              sleep 2
+            done
+            if [ "$ready" -ne 1 ]; then
+              cat "$log"
+              echo "::error::Paper/LuckPerms/LP-01 $mode startup did not complete."
+              return 1
             fi
-            if grep -Fq "[RASKOL-LP01-QA] LP01_RUNTIME_FAIL" server.log; then
-              cat server.log
-              cat bot.log
-              echo "::error::LP-01 LuckPerms lifecycle runtime probe failed."
-              exit 1
-            fi
-            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-              cat server.log
-              cat bot.log
-              echo "::error::Paper exited during LP-01 lifecycle probe."
-              exit 1
-            fi
-            sleep 1
-          done
-          if [ "$RESULT" -ne 1 ]; then
-            cat server.log
-            cat bot.log
-            echo "::error::LP-01 lifecycle probe did not report PASS within 180 seconds."
-            exit 1
-          fi
-          grep -E 'LP01_RUNTIME_PASS|INITIAL_WARRIOR_BASELINE_PASS|RESOURCE_SEED_PERSISTED|PLUGIN_DISABLED_CLASS_CHANGED_TO_MAGE|PLUGIN_REENABLED_WITH_PERSISTED_WARRIOR_BASELINE|WARRIOR_TO_MAGE_CLEANUP_PASS' server.log
-          cat bot.log
 
+            NODE_PATH="$GITHUB_WORKSPACE/tools/paper-qa/node_modules" \
+              node "$GITHUB_WORKSPACE/tools/lp01-qa/bot.js" > "$bot_log" 2>&1 &
+            BOT_PID=$!
+
+            local result=0
+            for attempt in $(seq 1 180); do
+              if grep -Fq "$marker" "$log"; then
+                result=1
+                break
+              fi
+              if grep -Fq "[RASKOL-LP01-QA] LP01_RUNTIME_FAIL" "$log"; then
+                cat "$log"
+                cat "$bot_log"
+                echo "::error::LP-01 $mode phase failed."
+                return 1
+              fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+                cat "$log"
+                cat "$bot_log"
+                echo "::error::Paper exited during LP-01 $mode phase."
+                return 1
+              fi
+              sleep 1
+            done
+            if [ "$result" -ne 1 ]; then
+              cat "$log"
+              cat "$bot_log"
+              echo "::error::LP-01 $mode marker $marker was not emitted."
+              return 1
+            fi
+
+            local stopped=0
+            for attempt in $(seq 1 60); do
+              if grep -Fq "Stopping server" "$log"; then
+                stopped=1
+                break
+              fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+                stopped=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$stopped" -ne 1 ]; then
+              cat "$log"
+              echo "::error::Paper did not stop after LP-01 $mode marker."
+              return 1
+            fi
+            wait "$SERVER_PID" || true
+            SERVER_PID=""
+            if [ -n "$BOT_PID" ]; then
+              kill -TERM "$BOT_PID" 2>/dev/null || true
+              wait "$BOT_PID" 2>/dev/null || true
+              BOT_PID=""
+            fi
+            echo "LP-01 Paper process completed: $mode"
+          }
+
+          # Process 1: persist the known-good WARRIOR baseline and resource value.
+          run_phase seed "[RASKOL-LP01-QA] LP01_SEED_PASS" 1
+          PLAYER_UUID="$(grep -oE 'START mode=seed player=[0-9a-f-]+' server-seed.log | tail -1 | sed 's/.*player=//')"
+          test -n "$PLAYER_UUID"
+          grep -Fq "$PLAYER_UUID: WARRIOR" plugins/RaskolClasses/class-baselines.yml
+          grep -Fq "$PLAYER_UUID: 37.0" plugins/RaskolClasses/resources.yml
+
+          # Process 2: RaskolClasses is physically absent while LuckPerms changes class.
+          mv plugins/RaskolClasses.jar plugins/RaskolClasses.jar.disabled
+          run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0
+          grep -Fq "$PLAYER_UUID: WARRIOR" plugins/RaskolClasses/class-baselines.yml
+
+          # Process 3: restore the plugin JAR and verify cleanup on the next player join.
+          mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
+          run_phase verify "[RASKOL-LP01-QA] LP01_RUNTIME_PASS" 1
+          grep -E 'LP01_SEED_PASS|LP01_OFFLINE_TRANSITION_PASS|WARRIOR_TO_MAGE_CLEANUP_PASS|LP01_RUNTIME_PASS' \
+            server-seed.log server-transition.log server-verify.log
+          cat bot-seed.log bot-transition.log bot-verify.log
       - name: Upload LP-01 Paper runtime log
         if: always()
         uses: actions/upload-artifact@v5
