@@ -75,7 +75,7 @@ class ReleaseWorkflowGatePolicyTest(unittest.TestCase):
         self.assertNotIn("continue-on-error:", workflow)
         self.assertRegex(
             workflow,
-            r"signing-verification:\s+(?:name: [^\n]+\s+)?needs: \[build, code-quality, paper-runtime-qa, paper-lp01-qa\]",
+            r"signing-verification:\s+(?:name: [^\n]+\s+)?needs: \[build, code-quality, paper-runtime-qa, paper-lp01-qa, paper-life01-qa\]",
         )
         self.assertIn(
             "if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.16.0')",
@@ -90,7 +90,7 @@ class ReleaseWorkflowGatePolicyTest(unittest.TestCase):
         self.assertIn('f"plugin.version={expected_version}"', workflow)
         self.assertRegex(
             workflow,
-            r"release:\s+(?:name: [^\n]+\s+)?needs: \[build, code-quality, paper-runtime-qa, paper-lp01-qa\]",
+            r"release:\s+(?:name: [^\n]+\s+)?needs: \[build, code-quality, paper-runtime-qa, paper-lp01-qa, paper-life01-qa\]",
         )
         self.assertIn("if: startsWith(github.ref, 'refs/tags/v')", workflow)
 
