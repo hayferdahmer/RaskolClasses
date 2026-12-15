@@ -94,6 +94,18 @@ public final class TalentsTab implements BookTabView {
     }
 
     /** Сбрасывает только незавершённые подтверждения при закрытии/смене вкладки. */
+    static void armResetConfirmation(UUID uuid, long timestamp) {
+        RESET_ARM.put(uuid, timestamp);
+    }
+
+    static void armNodeResetConfirmation(UUID uuid, String key) {
+        NODE_RESET_ARM.put(uuid, key);
+    }
+
+    static boolean hasPendingConfirmation(UUID uuid) {
+        return RESET_ARM.containsKey(uuid) || NODE_RESET_ARM.containsKey(uuid);
+    }
+
     public static void clearPendingConfirmations(UUID uuid) {
         if (uuid == null) {
             return;
@@ -491,7 +503,7 @@ public final class TalentsTab implements BookTabView {
             Long armed = RESET_ARM.get(uuid);
             long now = System.currentTimeMillis();
             if (armed == null || now - armed > BookSlots.RESET_ARM_MILLIS) {
-                RESET_ARM.put(uuid, now);
+                armResetConfirmation(uuid, now);
                 NODE_RESET_ARM.remove(uuid);
                 player.sendMessage(Component.text(
                         "Сброс дерева взведён: ПКМ по кристаллу ещё раз в течение 30 с.", NamedTextColor.YELLOW));
@@ -544,7 +556,7 @@ public final class TalentsTab implements BookTabView {
             String armedKey = armedKey(uuid);
             boolean isSameNodeArmed = node.id().equals(armedKey);
             if (!isSameNodeArmed) {
-                NODE_RESET_ARM.put(uuid, buildArmedKey(currentSpec, node.id()));
+                armNodeResetConfirmation(uuid, buildArmedKey(currentSpec, node.id()));
                 int cost = svc.nodeResetCost(currentSpec, node.id(), uuid);
                 boolean free = player.hasPermission("raskolclasses.admin");
                 player.sendMessage(Component.text(
