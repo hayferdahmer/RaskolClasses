@@ -3,15 +3,15 @@
 package dev.raskol.qa;
 
 import java.io.File;
-import java.nio.file.Files;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.UUID;
 
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -20,10 +20,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import dev.raskol.classes.RaskolClasses;
 import dev.raskol.classes.bootstrap.SessionListener;
-import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Three-process LP-01 integration probe:
