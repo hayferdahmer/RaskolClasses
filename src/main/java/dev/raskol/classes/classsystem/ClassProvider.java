@@ -57,15 +57,16 @@ public final class ClassProvider {
     }
 
     /** Join/startup resolver that waits for the LuckPerms user snapshot when necessary. */
-    public ClassGroupResolver.Resolution resolveDetailedForJoin(Player player) {
+    public CompletableFuture<ClassGroupResolver.Resolution> resolveDetailedForJoin(Player player) {
         UUID id = player.getUniqueId();
         if (backend == null) {
             cache.put(id, null);
-            return ClassGroupResolver.unavailable();
+            return CompletableFuture.completedFuture(ClassGroupResolver.unavailable());
         }
-        ClassGroupResolver.Resolution resolution = backend.resolveDetailedForJoin(player);
-        cache.put(id, resolution.playerClass());
-        return resolution;
+        return backend.resolveDetailedForJoin(player).thenApply(resolution -> {
+            cache.put(id, resolution.playerClass());
+            return resolution;
+        });
     }
 
     /** Runs class-scoped cleanup before ResourceService restores a player's saved resource. */
