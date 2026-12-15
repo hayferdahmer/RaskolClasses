@@ -5,8 +5,8 @@ package dev.raskol.classes.classsystem;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.entity.Player;
@@ -227,9 +227,9 @@ public final class LuckPermsBackend {
     }
 
     /**
-     * Пересчёт данных LP: кэш класса инвалидируется всегда. Первый sighting
-     * запускает только reconcile; фактическая смена класса очищает все
-     * class-scoped runtime state на главном потоке.
+     * Пересчёт данных LP: кэш класса инвалидируется всегда. Только авторитетное
+     * состояние сравнивается с durable baseline; class-scoped cleanup выполняется
+     * на главном потоке, а новый baseline фиксируется после успешного reconcile.
      */
     private void onRecalculate(UserDataRecalculateEvent event) {
         UUID uuid = event.getUser().getUniqueId();
