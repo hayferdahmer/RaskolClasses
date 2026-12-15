@@ -97,7 +97,7 @@ public final class ClassBook implements InventoryHolder {
 
     public void refresh(RaskolClasses plugin, Player player) {
         PlayerClass pc = plugin.getClassProvider().getClassOf(player);
-        if (pc == null || pc != renderedClass || inventory == null) {
+        if (!classMatches(renderedClass, pc) || inventory == null) {
             return;
         }
         fill(plugin, player, pc);
@@ -130,6 +130,10 @@ public final class ClassBook implements InventoryHolder {
         if (view != null) {
             view.render(new RenderCtx(plugin, player, pc, inventory, this));
         }
+    }
+
+    static boolean classMatches(PlayerClass renderedClass, PlayerClass currentClass) {
+        return renderedClass != null && renderedClass == currentClass;
     }
 
     public static final class ClickHandler implements Listener {
@@ -167,7 +171,7 @@ public final class ClassBook implements InventoryHolder {
                 player.closeInventory();
                 return;
             }
-            if (pc != book.renderedClass) {
+            if (!classMatches(book.renderedClass, pc)) {
                 player.closeInventory();
                 player.sendMessage(Component.text(
                         "Класс изменился. Книга закрыта — открой её заново.", NamedTextColor.YELLOW));
