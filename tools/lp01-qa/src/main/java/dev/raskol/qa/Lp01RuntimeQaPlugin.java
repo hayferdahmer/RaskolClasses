@@ -169,7 +169,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 + " baseline=" + current
                 + " pendingReset=" + pendingReset
                 + " oldResourcePresent=" + oldResourcePresent);
-        runConsole("lp user " + playerId + " parent set class_mage");
+        runConsole("lp user " + playerId + " permission set raskol.qa.noop true");
         Bukkit.getScheduler().runTaskLater(this, () -> {
             String repeatedBaseline = baselineClass();
             YamlConfiguration repeatedResources = loadRaskolFile("resources.yml");
