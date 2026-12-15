@@ -64,8 +64,7 @@ class ClassTransitionPolicyTest {
     void unavailableLuckPermsSnapshotDoesNotTriggerCleanup() {
         assertEquals(
                 ClassTransitionPolicy.Decision.SKIP,
-                ClassTransitionPolicy.decide(
-                        true, PlayerClass.WARRIOR, ClassGroupResolver.unavailable()));
+                ClassTransitionPolicy.decide(true, PlayerClass.WARRIOR, ClassGroupResolver.unavailable()));
     }
 
     @Test
