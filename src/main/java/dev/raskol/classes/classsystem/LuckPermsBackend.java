@@ -52,9 +52,7 @@ public final class LuckPermsBackend {
             new ConcurrentHashMap<>();
 
     private record ReconciliationAttempt(
-            ClassGroupResolver.Status status,
-            PlayerClass targetClass,
-            CompletableFuture<Boolean> cleanup) {}
+            ClassGroupResolver.Status status, PlayerClass targetClass, CompletableFuture<Boolean> cleanup) {}
 
     private ResourceService resourceService;
 
@@ -101,9 +99,8 @@ public final class LuckPermsBackend {
         }
         UUID playerId = player.getUniqueId();
         User cached = api.getUserManager().getUser(playerId);
-        CompletableFuture<User> loaded = cached == null
-                ? api.getUserManager().loadUser(playerId)
-                : CompletableFuture.completedFuture(cached);
+        CompletableFuture<User> loaded =
+                cached == null ? api.getUserManager().loadUser(playerId) : CompletableFuture.completedFuture(cached);
         return loaded.handle((user, error) -> {
             if (error != null || user == null) {
                 plugin.getLogger()
@@ -354,8 +351,8 @@ public final class LuckPermsBackend {
             CompletableFuture<Boolean> persisted = online != null
                     ? resourceService.clearAndPersist(uuid)
                     : resourceService.markResetOnJoinAndPersist(uuid);
-            persisted.whenComplete((successful, error) ->
-                    cleanup.complete(error == null && Boolean.TRUE.equals(successful)));
+            persisted.whenComplete(
+                    (successful, error) -> cleanup.complete(error == null && Boolean.TRUE.equals(successful)));
             return cleanup;
         } catch (RuntimeException exception) {
             plugin.getLogger()
@@ -443,8 +440,11 @@ public final class LuckPermsBackend {
                     }
                     reconciled = true;
                 } catch (RuntimeException exception) {
-                    plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                            "Не удалось повторно согласовать class transition для " + uuid, exception);
+                    plugin.getLogger()
+                            .log(
+                                    java.util.logging.Level.SEVERE,
+                                    "Не удалось повторно согласовать class transition для " + uuid,
+                                    exception);
                 }
                 if (reconciled) {
                     completeClassReconciliation(uuid, resolution, cleanup);
