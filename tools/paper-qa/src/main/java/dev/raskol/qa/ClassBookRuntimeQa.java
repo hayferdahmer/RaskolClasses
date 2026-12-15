@@ -4,8 +4,10 @@ package dev.raskol.qa;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -13,11 +15,11 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
-import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -28,7 +30,6 @@ import dev.raskol.classes.gui.ClassBook;
 import dev.raskol.classes.gui.book.SpecsTab;
 import dev.raskol.classes.gui.book.TalentsTab;
 import dev.raskol.classes.install.InstallationType;
-
 
 /**
  * Paper integration checks for the real Class Book inventory and registered Bukkit handlers.
@@ -59,6 +60,7 @@ final class ClassBookRuntimeQa {
         for (Item item : player.getWorld().getEntitiesByClass(Item.class)) {
             previousDrops.add(item.getUniqueId());
         }
+        boolean probesPassed = false;
 
         try {
             classEntries = classCacheEntries(raskol);
@@ -84,6 +86,14 @@ final class ClassBookRuntimeQa {
             require(drag.isCancelled(), "Class Book allowed an inventory drag");
 
             seedPendingConfirmations(player.getUniqueId());
+            InventoryClickEvent navigation = dispatchClick(player, SLOT_SPECS, ClickType.LEFT);
+            require(navigation.isCancelled(), "Class Book tab navigation click was not cancelled");
+            require(currentTab(player) == ClassBook.Tab.SPECS, "Pending-confirmation navigation did not open Specs");
+            require(!hasPendingConfirmations(player.getUniqueId()),
+                    "Changing Class Book tabs did not clear pending reset confirmations");
+            qaPlugin.getLogger().info(PASS + "TAB_NAVIGATION_CONFIRMATION_CLEAR_PASS");
+
+            seedPendingConfirmations(player.getUniqueId());
             player.closeInventory();
             require(!hasPendingConfirmations(player.getUniqueId()),
                     "Closing Class Book did not clear pending reset confirmations");
@@ -100,23 +110,51 @@ final class ClassBookRuntimeQa {
             assertFullInventoryScrollDelivery(qaPlugin, raskol, player, previousDrops);
             qaPlugin.getLogger().info(PASS + "SCROLL_OVERFLOW_PASS");
 
-            player.closeInventory();
-            qaPlugin.getLogger().info(PASS + "CLASS_BOOK_RUNTIME_PASS");
+            probesPassed = true;
         } catch (Exception exception) {
             fail(qaPlugin, exception.toString());
         } finally {
-            if (player.isOnline()) {
-                player.closeInventory();
-                player.getInventory().setStorageContents(previousStorage);
-            }
-            if (classEntries != null) {
-                if (previousClassEntry == null) {
-                    classEntries.remove(player.getUniqueId());
-                } else {
-                    classEntries.put(player.getUniqueId(), previousClassEntry);
+            try {
+                if (player.isOnline()) {
+                    player.closeInventory();
+                    player.getInventory().setStorageContents(previousStorage);
                 }
+            } catch (RuntimeException exception) {
+                probesPassed = false;
+                fail(qaPlugin, "Failed to restore QA player inventory: " + exception);
             }
-            removeQaDrops(raskol, player, previousDrops);
+            try {
+                if (classEntries != null) {
+                    if (previousClassEntry == null) {
+                        classEntries.remove(player.getUniqueId());
+                    } else {
+                        classEntries.put(player.getUniqueId(), previousClassEntry);
+                    }
+                }
+            } catch (RuntimeException exception) {
+                probesPassed = false;
+                fail(qaPlugin, "Failed to restore QA ClassCache entry: " + exception);
+            }
+            try {
+                removeQaDrops(raskol, player, previousDrops);
+            } catch (RuntimeException exception) {
+                probesPassed = false;
+                fail(qaPlugin, "Failed to clean up QA installation drops: " + exception);
+            }
+        }
+
+        if (probesPassed) {
+            boolean cacheRestored = classEntries != null
+                    && Objects.equals(previousClassEntry, classEntries.get(player.getUniqueId()));
+            boolean inventoryRestored = player.isOnline()
+                    && Arrays.equals(previousStorage, player.getInventory().getStorageContents());
+            if (!cacheRestored || !inventoryRestored) {
+                fail(qaPlugin, "QA state restoration assertion failed: cache="
+                        + cacheRestored + ", inventory=" + inventoryRestored);
+                return;
+            }
+            qaPlugin.getLogger().info(PASS + "TEST_PLAYER_STATE_RESTORED_PASS");
+            qaPlugin.getLogger().info(PASS + "CLASS_BOOK_RUNTIME_PASS");
         }
     }
 
@@ -128,10 +166,9 @@ final class ClassBookRuntimeQa {
         require(isBookOpen(player), "Class Book closed during navigation to " + expected);
         Inventory current = player.getOpenInventory().getTopInventory();
         require(current != previous, "Navigation did not replace the rendered inventory for " + expected);
-        Object holder = current.getHolder();
         Field tabField = ClassBook.class.getDeclaredField("tab");
         tabField.setAccessible(true);
-        require(tabField.get(holder) == expected, "Navigation opened the wrong tab; expected " + expected);
+        require(tabField.get(current.getHolder()) == expected, "Navigation opened the wrong tab; expected " + expected);
         if (expected == ClassBook.Tab.SPECS) {
             for (int specSlot : new int[] {20, 22, 24}) {
                 ItemStack card = current.getItem(specSlot);
@@ -185,6 +222,15 @@ final class ClassBookRuntimeQa {
                 InventoryAction.NOTHING);
         Bukkit.getPluginManager().callEvent(event);
         return event;
+    }
+
+    private static ClassBook.Tab currentTab(Player player) throws ReflectiveOperationException {
+        if (!isBookOpen(player)) {
+            return null;
+        }
+        Field tabField = ClassBook.class.getDeclaredField("tab");
+        tabField.setAccessible(true);
+        return (ClassBook.Tab) tabField.get(player.getOpenInventory().getTopInventory().getHolder());
     }
 
     private static boolean isBookOpen(Player player) {
