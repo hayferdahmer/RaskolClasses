@@ -532,7 +532,9 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: paper-26.2-runtime-log
-          path: runtime/*.log
+          path: |
+            runtime/*.log
+            runtime-lp01-fail-closed/*.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -662,13 +664,15 @@ jobs:
             local marker="$2"
             local require_raskol="$3"
             local target="${4:-class_mage}"
+            local expected_baseline="${5:-WARRIOR}"
             local log="server-$mode.log"
             local bot_log="bot-$mode.log"
 
             java -Xms512M -Xmx1G \
               -Draskol.rips.development=true \
               -Draskol.lp01.mode="$mode" \
-              -Draskol.lp01.target="${target:-class_mage}" \
+              -Draskol.lp01.target="$target" \
+              -Draskol.lp01.expected-baseline="$expected_baseline" \
               -jar paper.jar --nogui > "$log" 2>&1 &
             SERVER_PID=$!
 
@@ -774,7 +778,7 @@ jobs:
           cp -a . ../runtime-lp01-fail-closed
           cd ../runtime-lp01-fail-closed
           mv plugins/RaskolClasses.jar plugins/RaskolClasses.jar.disabled
-          run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0 class_warrior
+          run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0 class_warrior MAGE
           mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
           sed -i 's/MAGE/class_future/' plugins/RaskolClasses/class-baselines.yml
           run_phase verify-corrupt "[RASKOL-LP01-QA] LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS" 1
