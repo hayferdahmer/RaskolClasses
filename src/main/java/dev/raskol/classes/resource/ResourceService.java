@@ -60,6 +60,7 @@ public final class ResourceService implements Listener {
     private final Map<UUID, ResourceState> states = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastGainMs = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> resetOnJoin = ConcurrentHashMap.newKeySet();
+    private final java.util.Set<UUID> deferredJoinRestores = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> resetGenerations = new ConcurrentHashMap<>();
     private final File file;
     private final YamlConfiguration store;
@@ -326,9 +327,33 @@ public final class ResourceService implements Listener {
         });
     }
 
+    /** Не позволяет обычному join-handler восстановить ресурс до завершения Class Lock. */
+    public void deferJoinRestore(UUID uuid) {
+        if (uuid != null) {
+            deferredJoinRestores.add(uuid);
+        }
+    }
+
+    /** Завершает отложенное восстановление после class baseline/Spec2 reconciliation. */
+    public void restoreDeferredJoin(Player player) {
+        if (player == null) {
+            return;
+        }
+        deferredJoinRestores.remove(player.getUniqueId());
+        restorePlayer(player);
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
+        if (deferredJoinRestores.contains(uuid)) {
+            return;
+        }
+        restorePlayer(event.getPlayer());
+    }
+
+    private void restorePlayer(Player player) {
+        UUID uuid = player.getUniqueId();
         String key = uuid.toString();
         // 1.15.5 (аудит 2.6-78): класс сменился оффлайн — шкала стартует с нуля
         if (resetOnJoin.contains(uuid) || store.getBoolean(PENDING_RESETS_PATH + "." + uuid, false)) {
