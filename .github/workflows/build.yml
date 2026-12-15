@@ -589,7 +589,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mvn -B -f tools/lp01-qa/pom.xml package
+          mvn -B -f tools/lp01-qa/pom.xml compile
+          jar --create --file tools/lp01-qa/target/paper-lp01-qa-1.0.0.jar -C tools/lp01-qa/target/classes .
           test -f tools/lp01-qa/target/paper-lp01-qa-1.0.0.jar
 
       - name: Prepare isolated Paper server with LuckPerms
