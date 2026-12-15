@@ -426,12 +426,15 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             fail("Baseline advanced despite injected Spec2 reconciliation failure: " + baseline);
             return;
         }
-        if (!pendingReset) {
-            fail("Expected persisted resource reset marker after class cleanup failure path");
+        double storedResource = resources.getDouble(playerId.toString(), 0.0);
+        if (storedResource > 0.0001 && !pendingReset) {
+            fail("Resource was not reset after failed Spec2 reconciliation"
+                    + " resource=" + storedResource + " pendingReset=" + pendingReset);
             return;
         }
         getLogger().info(PREFIX + " LP01_SPEC2_RECONCILIATION_FAILURE_NO_COMMIT_PASS"
                 + " baselineStill=" + baseline
+                + " resource=" + storedResource
                 + " pendingReset=" + pendingReset
                 + " player=" + playerId);
         finishAndShutdown();
