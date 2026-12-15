@@ -3,42 +3,35 @@
 package dev.raskol.classes.classsystem;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.PluginManager;
 
 import dev.raskol.classes.RaskolClasses;
-import dev.raskol.classes.config.RaskolConfig;
-import dev.raskol.classes.hook.RaskolCoreHook;
 import dev.raskol.classes.resource.ResourceService;
 
 /**
- * 1.14.14 (фаза 2): удалён вызов backend.setConfig(config) — поле и сеттер удалены
- * из LuckPermsBackend как мёртвые (SpotBugs URF_UNREAD_FIELD). Параметр RaskolConfig
- * в конструкторе остаётся — он передаётся в RaskolCoreHook.
+ * Class Lock: LuckPerms primary-group resolution is the sole source of player class.
+ * If the LP API is unavailable or the group state is ambiguous, class resolution fails closed.
  */
 public final class ClassProvider {
 
     private final ClassCache cache = new ClassCache();
     private final LuckPermsBackend backend;
-    private final RaskolCoreHook coreHook;
 
-    public ClassProvider(RaskolClasses plugin, RaskolConfig config) {
+    public ClassProvider(RaskolClasses plugin) {
         LuckPermsBackend resolved = null;
         PluginManager pluginManager = plugin.getServer().getPluginManager();
         if (pluginManager.getPlugin("LuckPerms") != null) {
             try {
                 resolved = new LuckPermsBackend(this, plugin);
-                // 1.14.14 (фаза 2): вызов setConfig(config) удалён — мёртвое поле
-                // в LuckPermsBackend убрано. RaskolConfig передаётся только в CoreHook.
             } catch (NoClassDefFoundError | Exception e) {
                 plugin.getLogger().warning("LuckPerms API недоступен: " + e.getMessage());
                 resolved = null;
             }
         }
         this.backend = resolved;
-        // Core используется только как резерв, если прямой LP API недоступен.
-        this.coreHook = new RaskolCoreHook(plugin, config);
     }
 
     /** LP-бэкенд жив. */
@@ -48,9 +41,55 @@ public final class ClassProvider {
 
     /** Источник класса для диагностики: LuckPerms — каноническая группа. */
     public String sourceOf() {
-        if (backend != null) return "lp";
-        if (coreHook.isAvailable()) return "core";
-        return "off";
+        return backend != null ? "lp" : "off";
+    }
+
+    /** Resolves the current authoritative LuckPerms state without guessing on conflicts. */
+    public ClassGroupResolver.Resolution resolveDetailed(Player player) {
+        UUID id = player.getUniqueId();
+        if (backend == null) {
+            cache.put(id, null);
+            return ClassGroupResolver.unavailable();
+        }
+        ClassGroupResolver.Resolution resolution = backend.resolveDetailed(player);
+        cache.put(id, resolution.playerClass());
+        return resolution;
+    }
+
+    /** Join/startup resolver that waits for the LuckPerms user snapshot when necessary. */
+    public CompletableFuture<ClassGroupResolver.Resolution> resolveDetailedForJoin(Player player) {
+        UUID id = player.getUniqueId();
+        if (backend == null) {
+            cache.put(id, null);
+            return CompletableFuture.completedFuture(ClassGroupResolver.unavailable());
+        }
+        return backend.resolveDetailedForJoin(player).thenApply(resolution -> {
+            cache.put(id, resolution.playerClass());
+            return resolution;
+        });
+    }
+
+    /** Runs class-scoped cleanup before ResourceService restores a player's saved resource. */
+    public CompletableFuture<Boolean> prepareClassReconciliation(
+            UUID playerId, ClassGroupResolver.Resolution resolution) {
+        return backend == null
+                ? CompletableFuture.completedFuture(false)
+                : backend.prepareClassReconciliation(playerId, resolution);
+    }
+
+    public void abortClassReconciliation(
+            UUID playerId, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanupCompletion) {
+        if (backend != null) {
+            backend.abortClassReconciliation(playerId, resolution, cleanupCompletion);
+        }
+    }
+
+    /** Commits the new baseline only after specialization reconciliation and required cleanup succeeded. */
+    public CompletableFuture<Boolean> completeClassReconciliation(
+            UUID playerId, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanupCompletion) {
+        return backend == null
+                ? CompletableFuture.completedFuture(false)
+                : backend.completeClassReconciliation(playerId, resolution, cleanupCompletion);
     }
 
     public PlayerClass getClassOf(Player player) {
@@ -62,7 +101,7 @@ public final class ClassProvider {
 
         if (backend != null) {
             ClassGroupResolver.Resolution resolution = backend.resolveDetailed(player);
-            if (resolution.status() == ClassGroupResolver.Status.CONFLICT) {
+            if (!resolution.authoritative()) {
                 cache.put(id, null);
                 return null;
             }
@@ -71,15 +110,8 @@ public final class ClassProvider {
             return resolved;
         }
 
-        // Core остаётся резервным источником только если прямой LP-бэкенд недоступен.
-        if (coreHook.isAvailable()) {
-            PlayerClass fromCore = coreHook.resolveClass(id);
-            if (fromCore != null) {
-                cache.put(id, fromCore);
-                return fromCore;
-            }
-        }
-
+        // LuckPerms — единственный канонический источник класса. Если API
+        // недоступен, Class Lock закрывается: Core passport не подменяет primary group.
         cache.put(id, null);
         return null;
     }
@@ -99,6 +131,10 @@ public final class ClassProvider {
 
     public void invalidate(UUID playerId) {
         cache.invalidate(playerId);
+    }
+
+    public CompletableFuture<Boolean> saveClassBaselineIfDirty() {
+        return backend == null ? CompletableFuture.completedFuture(true) : backend.saveClassBaselineIfDirty();
     }
 
     public void forget(UUID playerId) {

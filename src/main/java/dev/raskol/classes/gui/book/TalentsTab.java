@@ -62,7 +62,6 @@ import net.kyori.adventure.text.format.NamedTextColor;
 public final class TalentsTab implements BookTabView {
 
     private static final Map<UUID, Long> RESET_ARM = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> RESET_ALL_ARM = new ConcurrentHashMap<>();
     /** Просматриваемое дерево per-player; выбор дерева не меняет основную специализацию. */
     private static final Map<UUID, String> VIEW_SPEC = new ConcurrentHashMap<>();
     /** 1.14.0-fix (ряды): просматриваемый ряд per-player (1..6). */
@@ -92,7 +91,27 @@ public final class TalentsTab implements BookTabView {
         VIEW_SPEC.remove(uuid);
         NODE_RESET_ARM.remove(uuid);
         RESET_ARM.remove(uuid);
-        RESET_ALL_ARM.remove(uuid);
+    }
+
+    /** Сбрасывает только незавершённые подтверждения при закрытии/смене вкладки. */
+    static void armResetConfirmation(UUID uuid, long timestamp) {
+        RESET_ARM.put(uuid, timestamp);
+    }
+
+    static void armNodeResetConfirmation(UUID uuid, String key) {
+        NODE_RESET_ARM.put(uuid, key);
+    }
+
+    static boolean hasPendingConfirmation(UUID uuid) {
+        return RESET_ARM.containsKey(uuid) || NODE_RESET_ARM.containsKey(uuid);
+    }
+
+    public static void clearPendingConfirmations(UUID uuid) {
+        if (uuid == null) {
+            return;
+        }
+        NODE_RESET_ARM.remove(uuid);
+        RESET_ARM.remove(uuid);
     }
 
     /** Изменяет только дерево просмотра; основная специализация хранится отдельно в Spec2Storage. */
@@ -104,7 +123,6 @@ public final class TalentsTab implements BookTabView {
         VIEW_ROW.put(uuid, 1);
         NODE_RESET_ARM.remove(uuid);
         RESET_ARM.remove(uuid);
-        RESET_ALL_ARM.remove(uuid);
     }
 
     /** Возвращает выбранное дерево просмотра или безопасно откатывается к основной специализации. */
@@ -126,7 +144,6 @@ public final class TalentsTab implements BookTabView {
         VIEW_ROW.put(uuid, 1);
         NODE_RESET_ARM.remove(uuid);
         RESET_ARM.remove(uuid);
-        RESET_ALL_ARM.remove(uuid);
     }
 
     /** 1.14.7 (P1-3): чистка сессионных карт для оффлайн-игроков (страховка render). */
@@ -135,7 +152,6 @@ public final class TalentsTab implements BookTabView {
         VIEW_SPEC.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         NODE_RESET_ARM.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         RESET_ARM.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
-        RESET_ALL_ARM.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
     }
 
     /** Узлы одного ряда, отсортированные по колонке (детерминированно для render/click). */
@@ -338,30 +354,6 @@ public final class TalentsTab implements BookTabView {
             meta.lore(lore);
         });
         ctx.inv().setItem(BookSlots.SLOT_TALENT_RESET, reset);
-
-        int resetAllSpent = svc.spentGlobal(uuid);
-        int resetAllBaseCost = plugin.getConfig().getInt("spec2.respec-base-cost", 250);
-        int resetAllPerPointCost = plugin.getConfig().getInt("spec2.respec-per-level", 10);
-        int resetAllCost = resetAllSpent <= 0 ? 0 : resetAllBaseCost + resetAllPerPointCost * resetAllSpent;
-        ItemStack resetAll = new ItemStack(Material.BARRIER);
-        resetAll.editMeta(meta -> {
-            meta.displayName(Component.text("Полный сброс талантов", NamedTextColor.RED));
-            meta.lore(List.of(
-                    Component.empty(),
-                    Component.text("Сбрасывает ранги во всех трёх деревьях класса", NamedTextColor.GRAY),
-                    Component.text("Основная специализация останется выбранной", NamedTextColor.GRAY),
-                    Component.text(
-                            resetAllSpent > 0
-                                    ? "Стоимость сейчас: " + resetAllCost + " монет"
-                                    : "Сейчас нет вложенных очков для сброса",
-                            resetAllSpent > 0 ? NamedTextColor.RED : NamedTextColor.GRAY),
-                    Component.text(
-                            "Формула: " + resetAllBaseCost + " + " + resetAllPerPointCost + "×все потраченные очки",
-                            NamedTextColor.GRAY),
-                    Component.empty(),
-                    Component.text("ПКМ №1 — взвести · ПКМ №2 (30 с) — сбросить", NamedTextColor.YELLOW)));
-        });
-        ctx.inv().setItem(BookSlots.SLOT_TALENT_RESET_ALL, resetAll);
     }
 
     /** Извлечь nodeId из armed-ключа uuid, если он активен. */
@@ -489,9 +481,6 @@ public final class TalentsTab implements BookTabView {
         if (slot != BookSlots.SLOT_TALENT_RESET) {
             RESET_ARM.remove(uuid);
         }
-        if (slot != BookSlots.SLOT_TALENT_RESET_ALL) {
-            RESET_ALL_ARM.remove(uuid);
-        }
         String requestedSpec = VIEW_SPEC.get(uuid);
         if (requestedSpec == null || !allSpecs.contains(requestedSpec)) {
             requestedSpec = main;
@@ -509,43 +498,12 @@ public final class TalentsTab implements BookTabView {
             return;
         }
 
-        // --- полный сброс всех деревьев класса (ПКМ ×2) ---
-        if (slot == BookSlots.SLOT_TALENT_RESET_ALL && right) {
-            Long armed = RESET_ALL_ARM.get(uuid);
-            long now = System.currentTimeMillis();
-            if (armed == null || now - armed > BookSlots.RESET_ARM_MILLIS) {
-                RESET_ALL_ARM.put(uuid, now);
-                RESET_ARM.remove(uuid);
-                NODE_RESET_ARM.remove(uuid);
-                player.sendMessage(Component.text(
-                        "Полный сброс взведён: ПКМ по барьеру ещё раз в течение 30 с.", NamedTextColor.YELLOW));
-            } else {
-                RESET_ALL_ARM.remove(uuid);
-                int spentBefore = svc.spentGlobal(uuid);
-                boolean free = player.hasPermission("raskolclasses.admin");
-                Spec2Service.ResetAllResult result = svc.resetAllTrees(player, free);
-                player.sendMessage(Component.text(
-                        switch (result) {
-                            case OK -> "Все деревья сброшены. Возвращено очков: " + spentBefore + ".";
-                            case NO_MAIN -> "Основная специализация не выбрана.";
-                            case NO_CLASS -> "Текущий класс не определён.";
-                            case NO_RANKS -> "В деревьях нет вложенных очков.";
-                            case POOR -> "Не хватает монет на полный сброс.";
-                            case NO_ECONOMY -> "Экономика недоступна.";
-                            case RATE_LIMITED -> "Слишком часто.";
-                        },
-                        result == Spec2Service.ResetAllResult.OK ? NamedTextColor.GREEN : NamedTextColor.RED));
-            }
-            ctx.refresh();
-            return;
-        }
-
         // --- сброс текущего дерева (ПКМ ×2) ---
         if (slot == BookSlots.SLOT_TALENT_RESET && right) {
             Long armed = RESET_ARM.get(uuid);
             long now = System.currentTimeMillis();
             if (armed == null || now - armed > BookSlots.RESET_ARM_MILLIS) {
-                RESET_ARM.put(uuid, now);
+                armResetConfirmation(uuid, now);
                 NODE_RESET_ARM.remove(uuid);
                 player.sendMessage(Component.text(
                         "Сброс дерева взведён: ПКМ по кристаллу ещё раз в течение 30 с.", NamedTextColor.YELLOW));
@@ -598,7 +556,7 @@ public final class TalentsTab implements BookTabView {
             String armedKey = armedKey(uuid);
             boolean isSameNodeArmed = node.id().equals(armedKey);
             if (!isSameNodeArmed) {
-                NODE_RESET_ARM.put(uuid, buildArmedKey(currentSpec, node.id()));
+                armNodeResetConfirmation(uuid, buildArmedKey(currentSpec, node.id()));
                 int cost = svc.nodeResetCost(currentSpec, node.id(), uuid);
                 boolean free = player.hasPermission("raskolclasses.admin");
                 player.sendMessage(Component.text(

@@ -301,6 +301,7 @@ public final class CombatRuntimeQaPlugin extends JavaPlugin implements Listener 
             return;
         }
         target = event.getPlayer();
+        Bukkit.getScheduler().runTaskLater(this, () -> ClassBookRuntimeQa.run(this, event.getPlayer()), 40L);
         Bukkit.getScheduler().runTaskLater(this, this::startMatrix, 100L);
     }
 

@@ -5,10 +5,12 @@ package dev.raskol.classes.gui.book;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -46,10 +48,12 @@ public final class AbilitiesTab implements BookTabView {
         RaskolClasses plugin = ctx.plugin();
         Player player = ctx.player();
         PlayerClass pc = ctx.pc();
+        boolean hasContent = false;
         for (int i = 0; i < BookSlots.ABILITY_SLOTS.length; i++) {
             AbilityDef def = plugin.getAbilities().getBySlot(pc, i + 1);
             if (def != null) {
                 ctx.inv().setItem(BookSlots.ABILITY_SLOTS[i], abilityItem(plugin, player, pc, def));
+                hasContent = true;
             }
         }
         // 1.14.0: древесные способности (только открытые узлами)
@@ -64,10 +68,24 @@ public final class AbilitiesTab implements BookTabView {
             }
             ctx.inv().setItem(BookSlots.TREE_ABILITY_SLOTS[slotIdx], abilityItem(plugin, player, pc, def, true));
             slotIdx++;
+            hasContent = true;
         }
         InstallationType type = InstallationType.forClass(pc);
         if (type != null) {
             ctx.inv().setItem(BookSlots.SLOT_INSTALL, installItem(plugin, player, pc, type));
+            hasContent = true;
+        }
+        if (!hasContent) {
+            ItemStack empty = new ItemStack(Material.BARRIER);
+            empty.editMeta(meta -> {
+                meta.displayName(Component.text("Пока нет доступных способностей", NamedTextColor.GRAY));
+                meta.lore(List.of(
+                        Component.empty(),
+                        Component.text(
+                                "Способности появятся здесь после настройки класса или разблокировки талантов.",
+                                NamedTextColor.DARK_GRAY)));
+            });
+            ctx.inv().setItem(BookSlots.SLOT_INSTALL, empty);
         }
     }
 
@@ -102,16 +120,15 @@ public final class AbilitiesTab implements BookTabView {
             if (left) {
                 plugin.getInstallations().tryPlace(player);
             } else {
-                if (countInstallScrolls(plugin, player, type) > 0) {
+                if (countInstallScrolls(plugin, player, type) > 0 || hasDroppedInstallScroll(plugin, player, type)) {
                     player.sendMessage(Component.text(
-                            BookItems.msg(plugin, "book.msg.scroll.dup", "Свиток уже в инвентаре — дубль не выдан."),
+                            BookItems.msg(
+                                    plugin,
+                                    "book.msg.scroll.dup",
+                                    "Свиток уже в инвентаре или выброшен рядом — дубль не выдан."),
                             NamedTextColor.GRAY));
                 } else {
-                    player.getInventory().addItem(plugin.getInstallToken().create(type, pc));
-                    player.sendMessage(Component.text(
-                                    BookItems.msg(plugin, "book.msg.scroll.got", "Свиток получен: "),
-                                    NamedTextColor.GRAY)
-                            .append(Component.text(type.displayName(), pc.getColor())));
+                    giveScroll(plugin, player, plugin.getInstallToken().create(type, pc), pc, type.displayName());
                 }
             }
             ctx.refresh();
@@ -141,21 +158,36 @@ public final class AbilitiesTab implements BookTabView {
                 plugin.getFx().onAttempt(player, def.id(), def.cooldownMillis());
             }
         } else {
-            if (countAbilityScrolls(plugin, player, def.id()) > 0) {
+            if (countAbilityScrolls(plugin, player, def.id()) > 0
+                    || hasDroppedAbilityScroll(plugin, player, def.id())) {
                 player.sendMessage(Component.text(
-                        BookItems.msg(plugin, "book.msg.scroll.dup", "Свиток уже в инвентаре — дубль не выдан."),
+                        BookItems.msg(
+                                plugin,
+                                "book.msg.scroll.dup",
+                                "Свиток уже в инвентаре или выброшен рядом — дубль не выдан."),
                         NamedTextColor.GRAY));
             } else {
-                player.getInventory().addItem(plugin.getTokens().create(def, pc));
-                player.sendMessage(Component.text(
-                                BookItems.msg(plugin, "book.msg.scroll.got", "Свиток получен: "), NamedTextColor.GRAY)
-                        .append(Component.text(def.displayName(), pc.getColor())));
+                giveScroll(plugin, player, plugin.getTokens().create(def, pc), pc, def.displayName());
             }
         }
         ctx.refresh();
     }
 
     /* ------------------------------ предмет-билдеры ------------------------------ */
+    private void giveScroll(RaskolClasses plugin, Player player, ItemStack scroll, PlayerClass pc, String displayName) {
+        Map<Integer, ItemStack> leftovers = player.getInventory().addItem(scroll);
+        if (leftovers.isEmpty()) {
+            player.sendMessage(Component.text(
+                            BookItems.msg(plugin, "book.msg.scroll.got", "Свиток получен: "), NamedTextColor.GRAY)
+                    .append(Component.text(displayName, pc.getColor())));
+            return;
+        }
+        leftovers.values().forEach(item -> {
+            Item dropped = player.getWorld().dropItemNaturally(player.getLocation(), item);
+            dropped.setOwner(player.getUniqueId());
+        });
+        player.sendMessage(Component.text("Инвентарь заполнен: свиток выброшен рядом с тобой.", NamedTextColor.YELLOW));
+    }
 
     private ItemStack abilityItem(RaskolClasses plugin, Player player, PlayerClass pc, AbilityDef def) {
         return abilityItem(plugin, player, pc, def, false);
@@ -274,6 +306,32 @@ public final class AbilitiesTab implements BookTabView {
             case HERESY_CIRCLE ->
                 "Пентаграмма: круг 6 блоков 25 с: врагам маг-урон и запрет лечения; чернокнижнику +3 Скверны/с; в аду урон ×6";
         };
+    }
+
+    private static boolean hasDroppedAbilityScroll(RaskolClasses plugin, Player player, String id) {
+        if (id == null) {
+            return false;
+        }
+        UUID owner = player.getUniqueId();
+        for (Item dropped : player.getWorld().getEntitiesByClass(Item.class)) {
+            if (owner.equals(dropped.getOwner()) && id.equals(plugin.getTokens().readId(dropped.getItemStack()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasDroppedInstallScroll(RaskolClasses plugin, Player player, InstallationType type) {
+        if (type == null) {
+            return false;
+        }
+        UUID owner = player.getUniqueId();
+        for (Item dropped : player.getWorld().getEntitiesByClass(Item.class)) {
+            if (owner.equals(dropped.getOwner()) && plugin.getInstallToken().readType(dropped.getItemStack()) == type) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int countAbilityScrolls(RaskolClasses plugin, Player player, String id) {

@@ -4,9 +4,9 @@ package dev.raskol.classes.classsystem;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.entity.Player;
@@ -34,8 +34,8 @@ import net.luckperms.api.node.types.WeightNode;
  *
  * 1.15.5 (аудит 2.6-78): ранее resourceService.clear(uuid) вызывался на ЛЮБОЙ
  * пересчёт данных LP (vault-синхронизация, выдача несвязанной группы, временная
- * нода) — шкала ресурса обнулялась посреди боя. Теперь бэкенд держит lastClass
- * и сбрасывает ресурс только при prev != now. Оффлайн-смена класса помечается
+ * нода) — шкала ресурса обнулялась посреди боя. Теперь бэкенд сверяет durable baseline
+ * и сбрасывает ресурс только при подтверждённой смене класса. Оффлайн-смена помечается
  * resetOnJoin: ResourceService обнулит шкалу при входе вместо восстановления старой.
  */
 public final class LuckPermsBackend {
@@ -44,11 +44,15 @@ public final class LuckPermsBackend {
     private final RaskolClasses plugin;
     private final LuckPerms api;
     private final EventSubscription<UserDataRecalculateEvent> subscription;
+    private final ClassBaselineStorage baselineStorage;
 
-    private record ClassState(PlayerClass playerClass) {}
-
-    private final Map<UUID, ClassState> lastClass = new ConcurrentHashMap<>();
     private final Set<UUID> conflictWarnings = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<UUID, ReconciliationAttempt> activeReconciliations = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, ClassGroupResolver.Resolution> queuedReconciliations =
+            new ConcurrentHashMap<>();
+
+    private record ReconciliationAttempt(
+            ClassGroupResolver.Status status, PlayerClass targetClass, CompletableFuture<Boolean> cleanup) {}
 
     private ResourceService resourceService;
 
@@ -56,6 +60,10 @@ public final class LuckPermsBackend {
         this.provider = provider;
         this.plugin = plugin;
         this.api = LuckPermsProvider.get(); // бросит, если LP не загружен
+        this.baselineStorage = new ClassBaselineStorage(
+                new java.io.File(plugin.getDataFolder(), ClassBaselineStorage.FILE_NAME),
+                plugin.storageWriter(),
+                plugin.getLogger());
         this.subscription = api.getEventBus().subscribe(plugin, UserDataRecalculateEvent.class, this::onRecalculate);
     }
 
@@ -75,15 +83,47 @@ public final class LuckPermsBackend {
 
     public ClassGroupResolver.Resolution resolveDetailed(Player player) {
         if (api == null || player == null) {
-            return ClassGroupResolver.resolve(null, List.of());
+            return ClassGroupResolver.unavailable();
         }
         return resolveUser(api.getUserManager().getUser(player.getUniqueId()));
+    }
+
+    /**
+     * Join/startup path: make sure LuckPerms has loaded the user before deciding
+     * that the authoritative state is NO_CLASS. A missing in-memory LP user is
+     * UNAVAILABLE, never evidence that an old class should be destructively cleared.
+     */
+    public CompletableFuture<ClassGroupResolver.Resolution> resolveDetailedForJoin(Player player) {
+        if (api == null || player == null) {
+            return CompletableFuture.completedFuture(ClassGroupResolver.unavailable());
+        }
+        UUID playerId = player.getUniqueId();
+        try {
+            User cached = api.getUserManager().getUser(playerId);
+            CompletableFuture<User> loaded = cached == null
+                    ? api.getUserManager().loadUser(playerId)
+                    : CompletableFuture.completedFuture(cached);
+            return loaded.handle((user, error) -> {
+                if (error != null || user == null) {
+                    plugin.getLogger()
+                            .warning("Не удалось загрузить LuckPerms user для безопасной сверки class baseline "
+                                    + playerId + (error == null ? "" : ": " + error.getMessage()));
+                    return ClassGroupResolver.unavailable();
+                }
+                return resolveUser(user);
+            });
+        } catch (RuntimeException exception) {
+            plugin.getLogger()
+                    .warning("Не удалось запустить загрузку LuckPerms user для " + playerId + ": "
+                            + exception.getMessage());
+            return CompletableFuture.completedFuture(ClassGroupResolver.unavailable());
+        }
     }
 
     /** Резолв по LP-User; работает и для офлайн-событий. */
     private ClassGroupResolver.Resolution resolveUser(User user) {
         if (user == null) {
-            return ClassGroupResolver.resolve(null, List.of());
+            return ClassGroupResolver.unavailable();
         }
         List<String> inheritedNames = user.getInheritedGroups(user.getQueryOptions()).stream()
                 .map(Group::getName)
@@ -205,14 +245,13 @@ public final class LuckPermsBackend {
     }
 
     /**
-     * Пересчёт данных LP: инвалидируем кэш класса всегда; ресурс сбрасываем
-     * ТОЛЬКО при фактической смене класса (prev != now). Первый sighting игрока
-     * (prev == null) сбросом не считается.
+     * Пересчёт данных LP: кэш класса инвалидируется всегда. Только авторитетное
+     * состояние сравнивается с durable baseline; class-scoped cleanup выполняется
+     * на главном потоке, а новый baseline фиксируется после успешного reconcile.
      */
     private void onRecalculate(UserDataRecalculateEvent event) {
         UUID uuid = event.getUser().getUniqueId();
         ClassGroupResolver.Resolution resolution = resolveUser(event.getUser());
-        PlayerClass now = resolution.playerClass();
         if (resolution.status() == ClassGroupResolver.Status.CONFLICT) {
             if (conflictWarnings.add(uuid)) {
                 plugin.getLogger()
@@ -220,45 +259,228 @@ public final class LuckPermsBackend {
                                 + uuid
                                 + ": "
                                 + resolution.classGroups()
-                                + "; класс не назначен, требуется оставить одну primary-группу class_<NAME>.");
+                                + "; класс не назначен, baseline сохранён, очистка пропущена.");
             }
-        } else {
-            conflictWarnings.remove(uuid);
+            provider.invalidate(uuid);
+            return;
         }
-        ClassState previousState = lastClass.put(uuid, new ClassState(now));
+        if (!resolution.authoritative()) {
+            provider.invalidate(uuid);
+            return;
+        }
+        conflictWarnings.remove(uuid);
         provider.invalidate(uuid);
-        boolean firstSighting = previousState == null;
-        boolean classChanged = firstSighting || previousState.playerClass() != now;
-        if (!classChanged) {
-            return;
+
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (!plugin.isEnabled()) {
+                return;
+            }
+            Player online = plugin.getServer().getPlayer(uuid);
+            CompletableFuture<Boolean> cleanup = prepareClassReconciliation(uuid, resolution);
+            if (online == null || plugin.getSpec2Service() == null) {
+                // Offline cleanup may persist the resource reset marker, but the
+                // baseline stays old until Spec2 can reconcile on the next join.
+                abortClassReconciliation(uuid, resolution, cleanup);
+                return;
+            }
+            try {
+                plugin.getSpec2Service().reconcile(uuid);
+            } catch (RuntimeException exception) {
+                plugin.getLogger()
+                        .log(
+                                java.util.logging.Level.SEVERE,
+                                "Не удалось согласовать специализацию после смены class-группы " + uuid,
+                                exception);
+                abortClassReconciliation(uuid, resolution, cleanup);
+                return;
+            }
+            completeClassReconciliation(uuid, resolution, cleanup);
+        });
+    }
+
+    /**
+     * Сравнивает только два авторитетных наблюдения. При CONFLICT/недоступном
+     * хранилище baseline не меняется и разрушительная очистка не запускается.
+     */
+    public CompletableFuture<Boolean> prepareClassReconciliation(UUID uuid, ClassGroupResolver.Resolution resolution) {
+        if (uuid == null || resolution == null || !baselineStorage.isAvailable() || !resolution.authoritative()) {
+            return CompletableFuture.completedFuture(false);
         }
 
-        Player online = plugin.getServer().getPlayer(uuid);
-        if (online != null) {
-            plugin.getServer().getScheduler().runTask(plugin, () -> {
-                if (plugin.isEnabled()
-                        && plugin.getServer().getPlayer(uuid) != null
-                        && plugin.getSpec2Service() != null) {
-                    plugin.getSpec2Service().reconcile(uuid);
-                }
-            });
+        PlayerClass previous = baselineStorage.get(uuid);
+        ClassTransitionPolicy.Decision decision =
+                ClassTransitionPolicy.decide(baselineStorage.isAvailable(), previous, resolution);
+        if (decision == ClassTransitionPolicy.Decision.SKIP) {
+            return CompletableFuture.completedFuture(false);
         }
 
-        // Первое состояние нужно для reconcile, но не считается сменой класса
-        // и не должно сбрасывать ресурс игрока.
-        if (firstSighting || resourceService == null) {
-            return;
+        ReconciliationAttempt existing = activeReconciliations.get(uuid);
+        if (existing != null) {
+            if (existing.status() == resolution.status() && existing.targetClass() == resolution.playerClass()) {
+                return existing.cleanup();
+            }
+            queuedReconciliations.put(uuid, resolution);
+            return CompletableFuture.completedFuture(false);
         }
-        if (online != null) {
-            resourceService.clear(uuid);
-        } else {
-            resourceService.markResetOnJoin(uuid);
+
+        CompletableFuture<Boolean> cleanup = new CompletableFuture<>();
+        ReconciliationAttempt attempt =
+                new ReconciliationAttempt(resolution.status(), resolution.playerClass(), cleanup);
+        ReconciliationAttempt raced = activeReconciliations.putIfAbsent(uuid, attempt);
+        if (raced != null) {
+            if (raced.status() == resolution.status() && raced.targetClass() == resolution.playerClass()) {
+                return raced.cleanup();
+            }
+            queuedReconciliations.put(uuid, resolution);
+            return CompletableFuture.completedFuture(false);
+        }
+
+        if (decision != ClassTransitionPolicy.Decision.CLEANUP) {
+            cleanup.complete(true);
+            return cleanup;
+        }
+
+        try {
+            if (plugin.getInstallations() != null) {
+                plugin.getInstallations().removeAllOf(uuid);
+            }
+            if (plugin.getAttributes() != null) {
+                plugin.getAttributes().clear(uuid);
+                plugin.getAttributes().invalidate(uuid);
+            }
+            if (plugin.getResists() != null) {
+                plugin.getResists().clear(uuid);
+            }
+            if (plugin.getPassives() != null) {
+                plugin.getPassives().clear(uuid);
+            }
+
+            if (resourceService == null) {
+                cleanup.complete(false);
+                return cleanup;
+            }
+            Player online = plugin.getServer().getPlayer(uuid);
+            CompletableFuture<Boolean> persisted = online != null
+                    ? resourceService.clearAndPersist(uuid)
+                    : resourceService.markResetOnJoinAndPersist(uuid);
+            persisted.whenComplete(
+                    (successful, error) -> cleanup.complete(error == null && Boolean.TRUE.equals(successful)));
+            return cleanup;
+        } catch (RuntimeException exception) {
+            plugin.getLogger()
+                    .log(
+                            java.util.logging.Level.SEVERE,
+                            "Не удалось безопасно очистить class-scoped состояние игрока " + uuid,
+                            exception);
+            cleanup.complete(false);
+            return cleanup;
         }
     }
 
-    /** Удаляет временное состояние игрока при выходе. */
+    /** Фиксирует baseline только после успешной очистки и reconcile Spec2. */
+    public CompletableFuture<Boolean> completeClassReconciliation(
+            UUID uuid, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanupCompletion) {
+        if (uuid == null
+                || resolution == null
+                || cleanupCompletion == null
+                || !baselineStorage.isAvailable()
+                || !resolution.authoritative()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        ReconciliationAttempt attempt = activeReconciliations.get(uuid);
+        if (attempt == null
+                || attempt.status() != resolution.status()
+                || attempt.targetClass() != resolution.playerClass()
+                || attempt.cleanup() != cleanupCompletion) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return cleanupCompletion
+                .thenCompose(successful -> {
+                    if (!Boolean.TRUE.equals(successful)) {
+                        return CompletableFuture.completedFuture(false);
+                    }
+                    PlayerClass current = resolution.playerClass();
+                    return current == null ? baselineStorage.remove(uuid) : baselineStorage.record(uuid, current);
+                })
+                .whenComplete((saved, error) -> {
+                    activeReconciliations.remove(uuid, attempt);
+                    if (error != null || !Boolean.TRUE.equals(saved)) {
+                        plugin.getLogger()
+                                .warning("ClassBaselineStorage: baseline игрока " + uuid
+                                        + " не подтверждён; при следующем входе переход будет проверен повторно");
+                    }
+                    ClassGroupResolver.Resolution queued = queuedReconciliations.remove(uuid);
+                    if (queued != null) {
+                        scheduleQueuedReconciliation(uuid, queued);
+                    }
+                });
+    }
+
+    /** Снимает незавершённую попытку, если Spec2 reconciliation завершился исключением. */
+    public void abortClassReconciliation(
+            UUID uuid, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanup) {
+        if (uuid == null || resolution == null || cleanup == null) {
+            return;
+        }
+        ReconciliationAttempt attempt = activeReconciliations.get(uuid);
+        if (attempt == null
+                || attempt.status() != resolution.status()
+                || attempt.targetClass() != resolution.playerClass()
+                || attempt.cleanup() != cleanup) {
+            return;
+        }
+        activeReconciliations.remove(uuid, attempt);
+        ClassGroupResolver.Resolution queued = queuedReconciliations.remove(uuid);
+        if (queued != null) {
+            scheduleQueuedReconciliation(uuid, queued);
+        }
+    }
+
+    /** Выполняет отложенное последнее наблюдение после завершения текущего UUID-перехода. */
+    private void scheduleQueuedReconciliation(UUID uuid, ClassGroupResolver.Resolution resolution) {
+        try {
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                if (!plugin.isEnabled()) {
+                    return;
+                }
+                Player online = plugin.getServer().getPlayer(uuid);
+                CompletableFuture<Boolean> cleanup = prepareClassReconciliation(uuid, resolution);
+                if (online == null || plugin.getSpec2Service() == null) {
+                    // Keep the durable baseline unchanged until an online Spec2 reconcile succeeds.
+                    abortClassReconciliation(uuid, resolution, cleanup);
+                    return;
+                }
+                try {
+                    plugin.getSpec2Service().reconcile(uuid);
+                    completeClassReconciliation(uuid, resolution, cleanup);
+                } catch (RuntimeException exception) {
+                    plugin.getLogger()
+                            .log(
+                                    java.util.logging.Level.SEVERE,
+                                    "Не удалось повторно согласовать class transition для " + uuid,
+                                    exception);
+                    abortClassReconciliation(uuid, resolution, cleanup);
+                }
+            });
+        } catch (RuntimeException exception) {
+            plugin.getLogger()
+                    .log(
+                            java.util.logging.Level.WARNING,
+                            "Не удалось поставить повторную class reconciliation в очередь для " + uuid,
+                            exception);
+        }
+    }
+
+    /**
+     * Сбрасывает только диагностическое состояние сессии. Последний известный
+     * класс сохраняется между выходами: LP может пересчитать оффлайн-пользователя,
+     * и тогда смена класса должна пройти через тот же cleanup, что и онлайн-смена.
+     */
+    public CompletableFuture<Boolean> saveClassBaselineIfDirty() {
+        return baselineStorage.saveIfDirty();
+    }
+
     public void forget(UUID uuid) {
-        lastClass.remove(uuid);
         conflictWarnings.remove(uuid);
     }
 
@@ -267,7 +489,8 @@ public final class LuckPermsBackend {
         if (subscription != null) {
             subscription.close();
         }
-        lastClass.clear();
         conflictWarnings.clear();
+        queuedReconciliations.clear();
+        activeReconciliations.clear();
     }
 }

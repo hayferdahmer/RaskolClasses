@@ -6,6 +6,7 @@ import java.io.File;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
@@ -59,6 +60,8 @@ public final class ResourceService implements Listener {
     private final Map<UUID, ResourceState> states = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastGainMs = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> resetOnJoin = ConcurrentHashMap.newKeySet();
+    private final java.util.Set<UUID> deferredJoinRestores = ConcurrentHashMap.newKeySet();
+    private final java.util.Set<UUID> restoredPlayers = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> resetGenerations = new ConcurrentHashMap<>();
     private final File file;
     private final YamlConfiguration store;
@@ -92,15 +95,16 @@ public final class ResourceService implements Listener {
      * (класс сменился оффлайн — старое значение ресурса не восстанавливаем).
      */
     public void markResetOnJoin(UUID uuid) {
+        markResetOnJoinAndPersist(uuid);
+    }
+
+    /** Помечает оффлайн-смену класса и возвращает подтверждение записи pending-reset marker. */
+    public CompletableFuture<Boolean> markResetOnJoinAndPersist(UUID uuid) {
         if (uuid == null) {
-            return;
+            return CompletableFuture.completedFuture(false);
         }
         markResetIntent(uuid);
-        runOnMainThread(() -> {
-            if (resetOnJoin.contains(uuid)) {
-                persistResetMarker(uuid);
-            }
-        });
+        return persistResetMarkerOnMainThread(uuid);
     }
 
     /**
@@ -195,24 +199,27 @@ public final class ResourceService implements Listener {
      * следующего входа/выхода, чтобы рестарт сервера не восстановил старую шкалу.
      */
     public void clear(UUID uuid) {
+        clearAndPersist(uuid);
+    }
+
+    /** Сбрасывает ресурс и возвращает подтверждение записи маркера до фиксации class baseline. */
+    public CompletableFuture<Boolean> clearAndPersist(UUID uuid) {
         if (uuid == null) {
-            return;
+            return CompletableFuture.completedFuture(false);
         }
         markResetIntent(uuid);
         clearRuntimeState(uuid);
-        runOnMainThread(() -> {
-            if (resetOnJoin.contains(uuid)) {
-                persistResetMarker(uuid);
-            }
-        });
+        return persistResetMarkerOnMainThread(uuid);
     }
 
     private void clearRuntimeState(UUID uuid) {
+        restoredPlayers.remove(uuid);
         states.remove(uuid);
         lastGainMs.remove(uuid);
     }
 
     private void markResetIntent(UUID uuid) {
+        restoredPlayers.remove(uuid);
         resetOnJoin.add(uuid);
         resetGenerations.merge(uuid, 1L, Long::sum);
     }
@@ -232,12 +239,31 @@ public final class ResourceService implements Listener {
         store.set(PENDING_RESETS_PATH + "." + uuid, true);
     }
 
-    private void persistResetMarker(UUID uuid) {
+    private CompletableFuture<Boolean> persistResetMarkerOnMainThread(UUID uuid) {
+        if (Bukkit.isPrimaryThread()) {
+            return persistResetMarker(uuid);
+        }
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        try {
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                try {
+                    persistResetMarker(uuid).whenComplete((saved, error) -> complete(result, saved, error));
+                } catch (RuntimeException exception) {
+                    result.completeExceptionally(exception);
+                }
+            });
+        } catch (RuntimeException exception) {
+            result.completeExceptionally(exception);
+        }
+        return result;
+    }
+
+    private CompletableFuture<Boolean> persistResetMarker(UUID uuid) {
         resetOnJoin.add(uuid);
         resetGenerations.putIfAbsent(uuid, 1L);
         store.set(uuid.toString(), null);
         store.set(PENDING_RESETS_PATH + "." + uuid, true);
-        persistAsync("маркер сброса ресурса для " + uuid, null);
+        return persistAsync("маркер сброса ресурса для " + uuid, null);
     }
 
     private void runOnMainThread(Runnable action) {
@@ -252,14 +278,16 @@ public final class ResourceService implements Listener {
      * Формирует YAML-снимок на основном потоке и передаёт в общий последовательный writer.
      * Фоновый поток получает только неизменяемую строку и файл.
      */
-    private void persistAsync(String operation, Consumer<Boolean> completion) {
+    private CompletableFuture<Boolean> persistAsync(String operation, Consumer<Boolean> completion) {
         String snapshot = store.saveToString();
-        plugin.storageWriter().submit(file, snapshot).whenComplete((saved, error) -> {
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        persistResourceSnapshot(plugin.storageWriter(), file, snapshot).whenComplete((saved, error) -> {
             boolean successful = error == null && Boolean.TRUE.equals(saved);
             if (!successful) {
                 LOGGER.severe("Не удалось асинхронно сохранить resources.yml (" + operation
                         + "); состояние останется доступным для следующего сохранения");
             }
+            result.complete(successful);
             if (completion != null) {
                 try {
                     runOnMainThread(() -> completion.accept(successful));
@@ -269,6 +297,20 @@ public final class ResourceService implements Listener {
                 }
             }
         });
+        return result;
+    }
+
+    static CompletableFuture<Boolean> persistResourceSnapshot(
+            dev.raskol.classes.storage.AsyncStorageWriter writer, File file, String snapshot) {
+        return writer.submit(file, snapshot);
+    }
+
+    private static void complete(CompletableFuture<Boolean> target, Boolean saved, Throwable error) {
+        if (error != null) {
+            target.completeExceptionally(error);
+        } else {
+            target.complete(Boolean.TRUE.equals(saved));
+        }
     }
 
     public void saveAll() {
@@ -288,14 +330,49 @@ public final class ResourceService implements Listener {
         });
     }
 
+    /** Не позволяет обычному join-handler восстановить ресурс до завершения Class Lock. */
+    public void deferJoinRestore(UUID uuid) {
+        if (uuid != null) {
+            deferredJoinRestores.add(uuid);
+        }
+    }
+
+    /** Снимает gate, если игрок успел выйти до завершения асинхронной сверки. */
+    public void cancelDeferredJoinRestore(UUID uuid) {
+        if (uuid != null) {
+            deferredJoinRestores.remove(uuid);
+        }
+    }
+
+    /** Завершает отложенное восстановление после class baseline/Spec2 reconciliation. */
+    public void restoreDeferredJoin(Player player) {
+        if (player == null) {
+            return;
+        }
+        deferredJoinRestores.remove(player.getUniqueId());
+        restorePlayer(player);
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
+        if (deferredJoinRestores.contains(uuid)) {
+            return;
+        }
+        restorePlayer(event.getPlayer());
+    }
+
+    private void restorePlayer(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (!restoredPlayers.add(uuid)) {
+            return;
+        }
         String key = uuid.toString();
         // 1.15.5 (аудит 2.6-78): класс сменился оффлайн — шкала стартует с нуля
         if (resetOnJoin.contains(uuid) || store.getBoolean(PENDING_RESETS_PATH + "." + uuid, false)) {
             long resetGeneration = resetGeneration(uuid);
             clearRuntimeState(uuid);
+            restoredPlayers.add(uuid);
             store.set(key, null);
             store.set(PENDING_RESETS_PATH + "." + uuid, null);
             persistAsync("завершение сброса ресурса при входе " + uuid, successful -> {
@@ -321,6 +398,7 @@ public final class ResourceService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
+        restoredPlayers.remove(uuid);
         store.set(uuid.toString(), stateOf(uuid).getValue());
         boolean pendingReset = resetOnJoin.contains(uuid);
         long resetGeneration = pendingReset ? resetGeneration(uuid) : -1L;

@@ -408,6 +408,7 @@ jobs:
           MATRIX_READY=0
           for attempt in $(seq 1 120); do
             if grep -Fq "[RASKOL-HP-QA] PLAN_B_HIGH_HP_PASS" server.log \
+              && grep -Fq "[RASKOL-CLASSBOOK-QA] CLASS_BOOK_RUNTIME_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] PATH_B_SETTLEMENT_MATRIX_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_PASS" server.log \
@@ -421,7 +422,8 @@ jobs:
               MATRIX_READY=1
               break
             fi
-            if grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_FAIL" server.log \
+            if grep -Fq "[RASKOL-CLASSBOOK-QA] CLASS_BOOK_RUNTIME_FAIL" server.log \
+              || grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_FAIL" server.log \
               || grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_FAIL" server.log \
               || grep -Eq 'ERROR|SEVERE' server.log; then
               cat server.log
@@ -530,7 +532,480 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: paper-26.2-runtime-log
-          path: runtime/server.log
+          path: runtime/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # -----------------------------------------------------------
+  # LP-01 integration: real LuckPerms + Paper 26.2 plugin disable/enable.
+  # This is isolated from production and from the combat Watchtower process.
+  # -----------------------------------------------------------
+  paper-lp01-qa:
+    name: RASKOL Watchtower | LP-01 LuckPerms Lifecycle
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout LP-01 QA harness
+        uses: actions/checkout@v5
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+
+      - name: Download RaskolClasses build artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: raskol-classes
+          path: artifacts
+
+      - name: Resolve and verify Paper 26.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL \
+            -H "User-Agent: RASKOL-CI/1.0 (https://github.com/hayferdahmer/RaskolClasses)" \
+            "https://fill.papermc.io/v3/projects/paper/versions/26.2/builds" -o paper-builds.json
+          DOWNLOAD_URL="$(jq -er 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].url)' paper-builds.json)"
+          EXPECTED_SHA256="$(jq -er 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].checksums.sha256)' paper-builds.json)"
+          curl -fL --retry 3 --retry-all-errors "$DOWNLOAD_URL" -o paper.jar
+          echo "$EXPECTED_SHA256  paper.jar" | sha256sum --check
+
+      - name: Download pinned LuckPerms 5.5.95 for Bukkit
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://api.modrinth.com/v2/project/luckperms/version/v5.5.95-bukkit" -o luckperms-version.json
+          LP_URL="$(jq -er '.files[] | select(.primary == true) | .url' luckperms-version.json)"
+          LP_SHA512="$(jq -er '.files[] | select(.primary == true) | .hashes.sha512' luckperms-version.json)"
+          curl -fL --retry 3 --retry-all-errors "$LP_URL" -o LuckPerms.jar
+          echo "$LP_SHA512  LuckPerms.jar" | sha512sum --check
+
+      - name: Build LP-01 runtime probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLUGIN_JAR="$(find "$GITHUB_WORKSPACE/artifacts" -maxdepth 1 -name 'raskol-classes-*.jar' -print -quit)"
+          test -n "$PLUGIN_JAR"
+          for attempt in 1 2 3; do
+            echo "LP-01 QA Maven build attempt ${attempt}/3"
+            set +e
+            mvn -B -f tools/paper-qa/pom.xml package "-Draskol.jar=$PLUGIN_JAR" 2>&1 | tee /tmp/lp01-paper-qa-maven.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then
+              break
+            fi
+            if ! grep -Eqi 'HTTP Status: 429|status 429|Too Many Requests' /tmp/lp01-paper-qa-maven.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit "$status"
+            fi
+            sleep $((attempt * 15))
+          done
+          cp tools/paper-qa/lp01-plugin.yml tools/paper-qa/target/classes/plugin.yml
+          jar --create --file tools/paper-qa/target/paper-lp01-qa.jar -C tools/paper-qa/target/classes .
+          test -f tools/paper-qa/target/paper-lp01-qa.jar
+
+      - name: Prepare isolated Paper server with LuckPerms
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p runtime/plugins/RaskolClasses
+          cp artifacts/raskol-classes-*.jar runtime/plugins/RaskolClasses.jar
+          cp src/main/resources/config.yml runtime/plugins/RaskolClasses/config.yml
+          cp LuckPerms.jar runtime/plugins/LuckPerms.jar
+          cp tools/paper-qa/target/paper-lp01-qa.jar runtime/plugins/RaskolLp01QA.jar
+          printf 'eula=true\n' > runtime/eula.txt
+          cat > runtime/server.properties <<'PROPERTIES'
+          online-mode=false
+          server-port=25576
+          max-players=1
+          view-distance=2
+          simulation-distance=2
+          spawn-protection=0
+          enable-rcon=false
+          enable-query=false
+          PROPERTIES
+          cp paper.jar runtime/paper.jar
+
+      - name: Install pinned Minecraft 26.2 protocol client
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROTOCOL_URL="https://github.com/Complexity-ML/node-minecraft-protocol-26.2/releases/download/complexity-26.2.3/minecraft-protocol-complexity-26.2.3.tgz"
+          PROTOCOL_SHA256="8b72d382e3cc06779b2b54fc3e402291f46df3bc28fcc2c189b1fc25b3895dab"
+          curl -fsSL "$PROTOCOL_URL" -o /tmp/minecraft-protocol-26.2.tgz
+          echo "$PROTOCOL_SHA256  /tmp/minecraft-protocol-26.2.tgz" | sha256sum --check
+          npm install --prefix tools/paper-qa --no-save /tmp/minecraft-protocol-26.2.tgz
+
+      - name: Run LP-01 across three isolated Paper process starts
+        working-directory: runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          SERVER_PID=""
+          BOT_PID=""
+          cleanup() {
+            if [ -n "$BOT_PID" ]; then kill -TERM "$BOT_PID" 2>/dev/null || true; fi
+            if [ -n "$SERVER_PID" ]; then kill -TERM "$SERVER_PID" 2>/dev/null || true; fi
+          }
+          trap cleanup EXIT
+
+          run_phase() {
+            local mode="$1"
+            local marker="$2"
+            local require_raskol="$3"
+            local target="${4:-class_mage}"
+            local expected_baseline="${5:-WARRIOR}"
+            local log="server-$mode.log"
+            local bot_log="bot-$mode.log"
+
+            java -Xms512M -Xmx1G \
+              -Draskol.rips.development=true \
+              -Draskol.lp01.mode="$mode" \
+              -Draskol.lp01.target="$target" \
+              -Draskol.lp01.expected-baseline="$expected_baseline" \
+              -jar paper.jar --nogui > "$log" 2>&1 &
+            SERVER_PID=$!
+
+            local ready=0
+            for attempt in $(seq 1 150); do
+              if grep -Fq "Done (" "$log" \
+                && grep -Fq "[LuckPerms] Loading server plugin LuckPerms" "$log" \
+                && grep -Fq "[RaskolLp01QA] Enabling RaskolLp01QA" "$log"; then
+                if [ "$require_raskol" = "1" ]; then
+                  if grep -Eq '\[RaskolClasses\] RaskolClasses v[^[:space:]]+ запущен' "$log"; then
+                    ready=1
+                    break
+                  fi
+                elif ! grep -Fq "[RaskolClasses] Loading server plugin RaskolClasses" "$log"; then
+                  ready=1
+                  break
+                fi
+              fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+                cat "$log"
+                echo "::error::Paper exited before LP-01 $mode startup."
+                return 1
+              fi
+              sleep 2
+            done
+            if [ "$ready" -ne 1 ]; then
+              cat "$log"
+              echo "::error::Paper/LuckPerms/LP-01 $mode startup did not complete."
+              return 1
+            fi
+
+            NODE_PATH="$GITHUB_WORKSPACE/tools/paper-qa/node_modules" \
+              node "$GITHUB_WORKSPACE/tools/lp01-qa/bot.js" > "$bot_log" 2>&1 &
+            BOT_PID=$!
+
+            local result=0
+            for attempt in $(seq 1 180); do
+              if grep -Fq "$marker" "$log"; then
+                result=1
+                break
+              fi
+              if grep -Fq "[RASKOL-LP01-QA] LP01_RUNTIME_FAIL" "$log"; then
+                cat "$log"
+                cat "$bot_log"
+                echo "::error::LP-01 $mode phase failed."
+                return 1
+              fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+                cat "$log"
+                cat "$bot_log"
+                echo "::error::Paper exited during LP-01 $mode phase."
+                return 1
+              fi
+              sleep 1
+            done
+            if [ "$result" -ne 1 ]; then
+              cat "$log"
+              cat "$bot_log"
+              echo "::error::LP-01 $mode marker $marker was not emitted."
+              return 1
+            fi
+
+            local stopped=0
+            for attempt in $(seq 1 60); do
+              if grep -Fq "Stopping server" "$log"; then
+                stopped=1
+                break
+              fi
+              if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+                stopped=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$stopped" -ne 1 ]; then
+              cat "$log"
+              echo "::error::Paper did not stop after LP-01 $mode marker."
+              return 1
+            fi
+            wait "$SERVER_PID" || true
+            SERVER_PID=""
+            if [ -n "$BOT_PID" ]; then
+              kill -TERM "$BOT_PID" 2>/dev/null || true
+              wait "$BOT_PID" 2>/dev/null || true
+              BOT_PID=""
+            fi
+            echo "LP-01 Paper process completed: $mode"
+          }
+
+          # Process 1: persist the known-good WARRIOR baseline and resource value.
+          run_phase seed "[RASKOL-LP01-QA] LP01_SEED_PASS" 1
+
+          # Process 2: RaskolClasses is physically absent while LuckPerms changes class.
+          mv plugins/RaskolClasses.jar plugins/RaskolClasses.jar.disabled
+          run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0
+
+          # Process 3: restore the plugin JAR and verify cleanup on the next player join.
+          mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
+          run_phase verify "[RASKOL-LP01-QA] LP01_RUNTIME_PASS" 1
+
+          # Clone the isolated server state for a real LuckPerms transition with an
+          # unknown durable baseline. The production plugin must fail closed.
+          cp -a . ../runtime-lp01-fail-closed
+          cd ../runtime-lp01-fail-closed
+          mv plugins/RaskolClasses.jar plugins/RaskolClasses.jar.disabled
+          run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0 class_warrior MAGE
+          mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
+          sed -i 's/MAGE/class_future/' plugins/RaskolClasses/class-baselines.yml
+          run_phase verify-corrupt "[RASKOL-LP01-QA] LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS" 1
+
+          grep -E 'LP01_SEED_PASS|LP01_OFFLINE_TRANSITION_PASS|WARRIOR_TO_MAGE_CLEANUP_PASS|LP01_RUNTIME_PASS|LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS' \
+            ../runtime/server-seed.log ../runtime/server-transition.log ../runtime/server-verify.log \
+            server-transition.log server-verify-corrupt.log
+          cat ../runtime/bot-seed.log ../runtime/bot-transition.log ../runtime/bot-verify.log \
+            bot-transition.log bot-verify-corrupt.log
+
+          # A separate copy forces the Spec2 reconcile call to fail after class cleanup.
+          # The old durable baseline must remain in place while the reset marker persists.
+          cd ../runtime
+          cp -a . ../runtime-lp01-spec2-failure
+          cd ../runtime-lp01-spec2-failure
+          mv plugins/RaskolClasses.jar plugins/RaskolClasses.jar.disabled
+          run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0 class_warrior MAGE
+          mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
+          run_phase verify-spec2-failure "[RASKOL-LP01-QA] LP01_SPEC2_RECONCILIATION_FAILURE_NO_COMMIT_PASS" 1
+          grep -E 'LP01_OFFLINE_TRANSITION_PASS|LP01_SPEC2_RECONCILIATION_FAILURE_NO_COMMIT_PASS' \
+            server-transition.log server-verify-spec2-failure.log
+      - name: Upload LP-01 Paper runtime log
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: paper-26.2-lp01-luckperms-runtime-log
+          path: |
+            runtime/*.log
+            runtime-lp01-fail-closed/*.log
+            runtime-lp01-spec2-failure/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # -----------------------------------------------------------
+  # LIFE-01 integration: already-online players during plugin reload.
+  # Runs only after LP-01 and the regular Paper runtime gate pass.
+  # -----------------------------------------------------------
+  paper-life01-qa:
+    name: RASKOL Watchtower | LIFE-01 Online Resource Restore
+    # Explicitly disabled until every LP-01 acceptance criterion is verified and approved.
+    if: false
+    needs: [build, paper-lp01-qa, paper-runtime-qa]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout LIFE-01 QA harness
+        uses: actions/checkout@v5
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+
+      - name: Download RaskolClasses build artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: raskol-classes
+          path: artifacts
+
+      - name: Resolve and verify Paper 26.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL \
+            -H "User-Agent: RASKOL-CI/1.0 (https://github.com/hayferdahmer/RaskolClasses)" \
+            "https://fill.papermc.io/v3/projects/paper/versions/26.2/builds" -o paper-builds.json
+          DOWNLOAD_URL="$(jq -er 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].url)' paper-builds.json)"
+          EXPECTED_SHA256="$(jq -er 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].checksums.sha256)' paper-builds.json)"
+          curl -fL --retry 3 --retry-all-errors "$DOWNLOAD_URL" -o paper.jar
+          echo "$EXPECTED_SHA256  paper.jar" | sha256sum --check
+
+      - name: Download pinned LuckPerms 5.5.95 for Bukkit
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://api.modrinth.com/v2/project/luckperms/version/v5.5.95-bukkit" -o luckperms-version.json
+          LP_URL="$(jq -er '.files[] | select(.primary == true) | .url' luckperms-version.json)"
+          LP_SHA512="$(jq -er '.files[] | select(.primary == true) | .hashes.sha512' luckperms-version.json)"
+          curl -fL --retry 3 --retry-all-errors "$LP_URL" -o LuckPerms.jar
+          echo "$LP_SHA512  LuckPerms.jar" | sha512sum --check
+
+      - name: Build LIFE-01 runtime probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLUGIN_JAR="$(find "$GITHUB_WORKSPACE/artifacts" -maxdepth 1 -name 'raskol-classes-*.jar' -print -quit)"
+          test -n "$PLUGIN_JAR"
+          for attempt in 1 2 3; do
+            echo "LIFE-01 QA Maven build attempt ${attempt}/3"
+            set +e
+            mvn -B -f tools/paper-qa/pom.xml package "-Draskol.jar=$PLUGIN_JAR" 2>&1 | tee /tmp/life01-paper-qa-maven.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then
+              break
+            fi
+            if ! grep -Eqi 'HTTP Status: 429|status 429|Too Many Requests' /tmp/life01-paper-qa-maven.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit "$status"
+            fi
+            sleep $((attempt * 15))
+          done
+          cp tools/paper-qa/life01-plugin.yml tools/paper-qa/target/classes/plugin.yml
+          jar --create --file tools/paper-qa/target/paper-life01-qa.jar -C tools/paper-qa/target/classes .
+          test -f tools/paper-qa/target/paper-life01-qa.jar
+
+      - name: Prepare isolated Paper server with LuckPerms
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p runtime/plugins/RaskolClasses
+          cp artifacts/raskol-classes-*.jar runtime/plugins/RaskolClasses.jar
+          cp src/main/resources/config.yml runtime/plugins/RaskolClasses/config.yml
+          cp LuckPerms.jar runtime/plugins/LuckPerms.jar
+          cp tools/paper-qa/target/paper-life01-qa.jar runtime/plugins/RaskolLife01QA.jar
+          printf 'eula=true\n' > runtime/eula.txt
+          cat > runtime/server.properties <<'PROPERTIES'
+          online-mode=false
+          server-port=25576
+          max-players=1
+          view-distance=2
+          simulation-distance=2
+          spawn-protection=0
+          enable-rcon=false
+          enable-query=false
+          PROPERTIES
+          cp paper.jar runtime/paper.jar
+
+      - name: Install pinned Minecraft 26.2 protocol client
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROTOCOL_URL="https://github.com/Complexity-ML/node-minecraft-protocol-26.2/releases/download/complexity-26.2.3/minecraft-protocol-complexity-26.2.3.tgz"
+          PROTOCOL_SHA256="8b72d382e3cc06779b2b54fc3e402291f46df3bc28fcc2c189b1fc25b3895dab"
+          curl -fsSL "$PROTOCOL_URL" -o /tmp/minecraft-protocol-26.2.tgz
+          echo "$PROTOCOL_SHA256  /tmp/minecraft-protocol-26.2.tgz" | sha256sum --check
+          npm install --prefix tools/paper-qa --no-save /tmp/minecraft-protocol-26.2.tgz
+
+      - name: Run LIFE-01 already-online restore scenario
+        working-directory: runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -Xms512M -Xmx1G \
+            -Draskol.rips.development=true \
+            -Draskol.lp01.mode=life01 \
+            -jar paper.jar --nogui > server.log 2>&1 &
+          SERVER_PID=$!
+          BOT_PID=""
+          cleanup() {
+            if [ -n "$BOT_PID" ]; then kill -TERM "$BOT_PID" 2>/dev/null || true; fi
+            if [ -n "$SERVER_PID" ]; then kill -TERM "$SERVER_PID" 2>/dev/null || true; fi
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for attempt in $(seq 1 150); do
+            if grep -Fq "Done (" server.log \
+              && grep -Fq "[LuckPerms] Loading server plugin LuckPerms" server.log \
+              && grep -Fq "[RaskolLife01QA] Enabling RaskolLife01QA" server.log \
+              && grep -Eq '\[RaskolClasses\] RaskolClasses v[^[:space:]]+ запущен' server.log; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat server.log
+              echo "::error::Paper exited before LIFE-01 startup."
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat server.log
+            echo "::error::Paper/LuckPerms/LIFE-01 startup did not complete."
+            exit 1
+          fi
+
+          NODE_PATH="$GITHUB_WORKSPACE/tools/paper-qa/node_modules" \
+            node "$GITHUB_WORKSPACE/tools/lp01-qa/bot.js" > bot.log 2>&1 &
+          BOT_PID=$!
+
+          passed=0
+          for attempt in $(seq 1 240); do
+            if grep -Fq "[RASKOL-LIFE01-QA] LIFE01_RUNTIME_PASS" server.log; then
+              passed=1
+              break
+            fi
+            if grep -Fq "[RASKOL-LP01-QA] LP01_RUNTIME_FAIL" server.log; then
+              cat server.log
+              cat bot.log
+              echo "::error::LIFE-01 runtime probe failed."
+              exit 1
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat server.log
+              cat bot.log
+              echo "::error::Paper exited during LIFE-01."
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$passed" -ne 1 ]; then
+            cat server.log
+            cat bot.log
+            echo "::error::LIFE-01 runtime pass marker was not emitted."
+            exit 1
+          fi
+
+          grep -E 'LIFE01_ONLINE_RESTORE_PASS|LIFE01_PENDING_RESET_PASS|LIFE01_RUNTIME_PASS' server.log
+          cat bot.log
+          wait "$SERVER_PID" || true
+          SERVER_PID=""
+          if [ -n "$BOT_PID" ]; then
+            kill -TERM "$BOT_PID" 2>/dev/null || true
+            wait "$BOT_PID" 2>/dev/null || true
+            BOT_PID=""
+          fi
+
+      - name: Upload LIFE-01 Paper runtime log
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: paper-26.2-life01-online-resource-restore-log
+          path: runtime/*.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -543,7 +1018,7 @@ jobs:
   # -----------------------------------------------------------
   signing-verification:
     name: RIPS Official Signing Check
-    needs: [build, code-quality, paper-runtime-qa]
+    needs: [build, code-quality, paper-runtime-qa, paper-lp01-qa, paper-life01-qa]
     if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.16.0')
     runs-on: ubuntu-24.04
     environment:
@@ -661,7 +1136,7 @@ jobs:
   # -----------------------------------------------------------
   release:
     name: Signed Release Publication
-    needs: [build, code-quality, paper-runtime-qa]
+    needs: [build, code-quality, paper-runtime-qa, paper-lp01-qa, paper-life01-qa]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     environment:

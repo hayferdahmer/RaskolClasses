@@ -1,0 +1,8 @@
+# © 2026 hayferdahmer. All rights reserved. RASKOL Proprietary License v2.0, see LICENSE.
+# SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
+name: RaskolLife01QA
+version: 1.0.0
+main: dev.raskol.qa.Lp01RuntimeQaPlugin
+api-version: '1.21'
+softdepend: [LuckPerms, RaskolClasses]
+description: Isolated online-player resource restoration verification for CI.

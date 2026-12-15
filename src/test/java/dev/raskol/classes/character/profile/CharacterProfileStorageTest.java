@@ -345,6 +345,57 @@ class CharacterProfileStorageTest {
     }
 
     @Test
+    void resetSpecializationAtomicallyClearsMainAndAllSelectedTreesAcrossReload() throws Exception {
+        UUID playerId = UUID.fromString("4a3b2c1d-0e9f-4a3b-8c7d-6e5f4a3b2c1d");
+        File file = new File(tempDir.toFile(), "reset-specialization.yml");
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            CharacterProfileStorage storage = new CharacterProfileStorage(file, writer, LOGGER, () -> 100L);
+            storage.ensureProfile(playerId);
+            storage.setSpecializationMain(playerId, "fire");
+            storage.setSpecializationRanks(playerId, "fire", Map.of("inferno", 1));
+            storage.setSpecializationRanks(playerId, "arcane", Map.of("arcane_blast", 2));
+            storage.setSpecializationRanks(playerId, "frost", Map.of("ice_lance", 1));
+
+            storage.resetSpecialization(playerId, List.of("fire", "arcane", "frost"));
+
+            assertEquals(null, storage.getSpecializationMain(playerId));
+            assertEquals(List.of(), storage.storedSpecializationTreeIds(playerId));
+            org.junit.jupiter.api.Assertions.assertTrue(storage.saveIfDirty());
+            org.junit.jupiter.api.Assertions.assertTrue(writer.closeAndAwait(java.time.Duration.ofSeconds(5)));
+        }
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            CharacterProfileStorage reloaded = new CharacterProfileStorage(file, writer, LOGGER, () -> 300L);
+            assertEquals(null, reloaded.getSpecializationMain(playerId));
+            assertEquals(List.of(), reloaded.storedSpecializationTreeIds(playerId));
+            org.junit.jupiter.api.Assertions.assertFalse(reloaded.isDirty());
+        }
+    }
+
+    @Test
+    void invalidTreeIdPreventsPartialMainSpecializationReset() throws Exception {
+        UUID playerId = UUID.fromString("3b2c1d0e-9f8a-4b3c-8d7e-6f5a4b3c2d1e");
+        File file = new File(tempDir.toFile(), "invalid-reset-specialization.yml");
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            CharacterProfileStorage storage = new CharacterProfileStorage(file, writer, LOGGER, () -> 100L);
+            storage.ensureProfile(playerId);
+            storage.setSpecializationMain(playerId, "fire");
+            storage.setSpecializationRanks(playerId, "fire", Map.of("inferno", 1));
+            storage.setSpecializationRanks(playerId, "arcane", Map.of("arcane_blast", 2));
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> storage.resetSpecialization(playerId, List.of("fire", "invalid tree")));
+
+            assertEquals("fire", storage.getSpecializationMain(playerId));
+            assertEquals(Map.of("inferno", 1), storage.getSpecializationRanks(playerId, "fire"));
+            assertEquals(Map.of("arcane_blast", 2), storage.getSpecializationRanks(playerId, "arcane"));
+        }
+    }
+
+    @Test
     void clearingOneSpecializationTreePreservesOtherTreesAndMainSpecAcrossReload() throws Exception {
         UUID playerId = UUID.fromString("5d4c3b2a-1f0e-4d5c-8b7a-6c5d4e3f2a1b");
         File file = new File(tempDir.toFile(), "single-specialization-reset.yml");

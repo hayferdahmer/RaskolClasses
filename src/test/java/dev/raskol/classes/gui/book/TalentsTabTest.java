@@ -3,6 +3,8 @@
 package dev.raskol.classes.gui.book;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.UUID;
@@ -17,6 +19,16 @@ class TalentsTabTest {
     @AfterEach
     void clearSession() {
         TalentsTab.clearSession(playerId);
+    }
+
+    @Test
+    void closingBookClearsTreeAndNodeResetConfirmations() {
+        TalentsTab.armResetConfirmation(playerId, System.currentTimeMillis());
+        TalentsTab.armNodeResetConfirmation(playerId, "fire:inferno:1");
+
+        assertTrue(TalentsTab.hasPendingConfirmation(playerId));
+        TalentsTab.clearPendingConfirmations(playerId);
+        assertFalse(TalentsTab.hasPendingConfirmation(playerId));
     }
 
     @Test

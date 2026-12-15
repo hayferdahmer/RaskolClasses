@@ -356,12 +356,12 @@ public final class RaskolClasses extends JavaPlugin {
 
     /** Создаёт игровые сервисы и принадлежащие им ранние задачи в исходном порядке. */
     private void initializeCoreServices(PluginManager pluginManager) {
-        this.classProvider = new ClassProvider(this, raskolConfig);
+        this.storageWriter = new AsyncStorageWriter(getLogger());
+        this.classProvider = new ClassProvider(this);
         if (!classProvider.isAvailable()) {
             getLogger().warning("LuckPerms не найден — определение классов отключено");
         }
 
-        this.storageWriter = new AsyncStorageWriter(getLogger());
         this.characterProfiles = new CharacterProfileStorage(
                 new File(getDataFolder(), CharacterProfileStorage.FILE_NAME), storageWriter, getLogger());
         Spec2StorageMigration.migrate(getDataFolder(), characterProfiles, getLogger());
@@ -793,6 +793,16 @@ public final class RaskolClasses extends JavaPlugin {
                 asyncCompletionDispatcher.close();
             }
         });
+        // Игроки могут оставаться онлайн при /reload или disable плагина.
+        // Снимаем Bukkit-атрибуты Spec2 до остановки сервисов; resyncOnline()
+        // повторно применит актуальные модификаторы при следующем enable.
+        shutdown.run("Spec2 player modifiers", () -> {
+            if (spec2Applier != null) {
+                for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) {
+                    spec2Applier.remove(online.getUniqueId());
+                }
+            }
+        });
 
         // Сначала останавливаем producers, затем сохраняем финальные снимки.
         shutdown.run("global purge runtime", () -> {
@@ -1016,6 +1026,12 @@ public final class RaskolClasses extends JavaPlugin {
         shutdown.run("cooldown state cleanup", () -> {
             if (cooldowns != null) {
                 cooldowns.clear();
+            }
+        });
+        shutdown.run("class baseline snapshot", () -> {
+            if (classProvider != null
+                    && !classProvider.saveClassBaselineIfDirty().join()) {
+                throw new IllegalStateException("Не удалось поставить class baseline в очередь сохранения");
             }
         });
         shutdown.run("class provider", () -> {

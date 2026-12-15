@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.spec.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,13 @@ import dev.raskol.classes.spec.model.Spec2Node;
 import dev.raskol.classes.spec.model.Spec2Tree;
 
 final class Spec2ServiceTest {
+
+    @Test
+    void specializationResetIsFreeWithoutInvestedPointsAndUsesExistingFormulaOtherwise() {
+        assertEquals(0, Spec2Service.specializationResetCost(0, 250, 10));
+        assertEquals(0, Spec2Service.specializationResetCost(-1, 250, 10));
+        assertEquals(290, Spec2Service.specializationResetCost(4, 250, 10));
+    }
 
     @Test
     void secondaryPurchaseRemainsBlockedUntilTheMainUltimateIsFullyPurchased() {
