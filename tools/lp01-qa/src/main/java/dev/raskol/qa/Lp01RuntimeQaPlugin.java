@@ -75,6 +75,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 case 2 -> seedAndPersistResource();
                 case 3 -> transitionWhilePluginDisabled();
                 case 4 -> verifyMageCleanup();
+                case 5 -> { /* final delayed idempotency assertion is scheduled by phase 4 */ }
                 default -> fail("Unknown phase " + phase);
             }
         } catch (Exception exception) {
