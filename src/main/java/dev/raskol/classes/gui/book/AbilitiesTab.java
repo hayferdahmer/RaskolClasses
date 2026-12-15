@@ -81,7 +81,7 @@ public final class AbilitiesTab implements BookTabView {
                 meta.lore(List.of(
                         Component.empty(),
                         Component.text(
-                                "Для этого класса ещё не настроены способности или установки.",
+                                "Способности появятся здесь после настройки класса или разблокировки талантов.",
                                 NamedTextColor.DARK_GRAY)));
             });
             ctx.inv().setItem(BookSlots.SLOT_INSTALL, empty);
