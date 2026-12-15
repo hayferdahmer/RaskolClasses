@@ -269,10 +269,14 @@ public final class LuckPermsBackend {
             }
             Player online = plugin.getServer().getPlayer(uuid);
             CompletableFuture<Boolean> cleanup = prepareClassReconciliation(uuid, resolution);
+            if (online == null || plugin.getSpec2Service() == null) {
+                // Offline cleanup may persist the resource reset marker, but the
+                // baseline stays old until Spec2 can reconcile on the next join.
+                abortClassReconciliation(uuid, resolution, cleanup);
+                return;
+            }
             try {
-                if (online != null && plugin.getSpec2Service() != null) {
-                    plugin.getSpec2Service().reconcile(uuid);
-                }
+                plugin.getSpec2Service().reconcile(uuid);
             } catch (RuntimeException exception) {
                 plugin.getLogger()
                         .log(
@@ -433,21 +437,21 @@ public final class LuckPermsBackend {
                 }
                 Player online = plugin.getServer().getPlayer(uuid);
                 CompletableFuture<Boolean> cleanup = prepareClassReconciliation(uuid, resolution);
-                boolean reconciled = false;
+                if (online == null || plugin.getSpec2Service() == null) {
+                    // Keep the durable baseline unchanged until an online Spec2 reconcile succeeds.
+                    abortClassReconciliation(uuid, resolution, cleanup);
+                    return;
+                }
                 try {
-                    if (online != null && plugin.getSpec2Service() != null) {
-                        plugin.getSpec2Service().reconcile(uuid);
-                    }
-                    reconciled = true;
+                    plugin.getSpec2Service().reconcile(uuid);
+                    completeClassReconciliation(uuid, resolution, cleanup);
                 } catch (RuntimeException exception) {
                     plugin.getLogger()
                             .log(
                                     java.util.logging.Level.SEVERE,
                                     "Не удалось повторно согласовать class transition для " + uuid,
                                     exception);
-                }
-                if (reconciled) {
-                    completeClassReconciliation(uuid, resolution, cleanup);
+                    abortClassReconciliation(uuid, resolution, cleanup);
                 }
             });
         } catch (RuntimeException exception) {
