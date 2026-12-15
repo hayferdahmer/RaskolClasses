@@ -629,7 +629,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          java -Xms512M -Xmx1G -jar paper.jar --nogui > server.log 2>&1 &
+          java -Xms512M -Xmx1G -Draskol.rips.development=true -jar paper.jar --nogui > server.log 2>&1 &
           SERVER_PID=$!
           BOT_PID=""
           trap 'if [ -n "$BOT_PID" ]; then kill -TERM "$BOT_PID" 2>/dev/null || true; fi; kill -TERM "$SERVER_PID" 2>/dev/null || true' EXIT
@@ -637,7 +637,7 @@ jobs:
           READY=0
           for attempt in $(seq 1 150); do
             if grep -Fq "Done (" server.log \
-              && grep -Fq "[RaskolClasses] Enabling RaskolClasses" server.log \
+              && grep -Eq '\[RaskolClasses\] RaskolClasses v[^[:space:]]+ запущен' server.log \
               && grep -Fq "[LuckPerms] Loading server plugin LuckPerms" server.log \
               && grep -Fq "[RaskolLp01QA] Enabling RaskolLp01QA" server.log; then
               READY=1
