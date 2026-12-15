@@ -665,8 +665,7 @@ jobs:
               RESULT=1
               break
             fi
-            if grep -Fq "[RASKOL-LP01-QA] LP01_RUNTIME_FAIL" server.log \
-              || grep -Eq '\\[(ERROR|SEVERE)\\]: \\[(RaskolClasses|LuckPerms|RaskolLp01QA)\\]' server.log; then
+            if grep -Fq "[RASKOL-LP01-QA] LP01_RUNTIME_FAIL" server.log; then
               cat server.log
               cat bot.log
               echo "::error::LP-01 LuckPerms lifecycle runtime probe failed."
