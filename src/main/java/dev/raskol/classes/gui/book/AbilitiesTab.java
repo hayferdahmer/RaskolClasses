@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -119,9 +120,13 @@ public final class AbilitiesTab implements BookTabView {
             if (left) {
                 plugin.getInstallations().tryPlace(player);
             } else {
-                if (countInstallScrolls(plugin, player, type) > 0) {
+                if (countInstallScrolls(plugin, player, type) > 0
+                        || hasDroppedInstallScroll(plugin, player, type)) {
                     player.sendMessage(Component.text(
-                            BookItems.msg(plugin, "book.msg.scroll.dup", "Свиток уже в инвентаре — дубль не выдан."),
+                            BookItems.msg(
+                                    plugin,
+                                    "book.msg.scroll.dup",
+                                    "Свиток уже в инвентаре или выброшен рядом — дубль не выдан."),
                             NamedTextColor.GRAY));
                 } else {
                     giveScroll(plugin, player, plugin.getInstallToken().create(type, pc), pc, type.displayName());
@@ -154,9 +159,13 @@ public final class AbilitiesTab implements BookTabView {
                 plugin.getFx().onAttempt(player, def.id(), def.cooldownMillis());
             }
         } else {
-            if (countAbilityScrolls(plugin, player, def.id()) > 0) {
+            if (countAbilityScrolls(plugin, player, def.id()) > 0
+                    || hasDroppedAbilityScroll(plugin, player, def.id())) {
                 player.sendMessage(Component.text(
-                        BookItems.msg(plugin, "book.msg.scroll.dup", "Свиток уже в инвентаре — дубль не выдан."),
+                        BookItems.msg(
+                                plugin,
+                                "book.msg.scroll.dup",
+                                "Свиток уже в инвентаре или выброшен рядом — дубль не выдан."),
                         NamedTextColor.GRAY));
             } else {
                 giveScroll(plugin, player, plugin.getTokens().create(def, pc), pc, def.displayName());
@@ -174,7 +183,10 @@ public final class AbilitiesTab implements BookTabView {
                     .append(Component.text(displayName, pc.getColor())));
             return;
         }
-        leftovers.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+        leftovers.values().forEach(item -> {
+            Item dropped = player.getWorld().dropItemNaturally(player.getLocation(), item);
+            dropped.setOwner(player.getUniqueId());
+        });
         player.sendMessage(Component.text("Инвентарь заполнен: свиток выброшен рядом с тобой.", NamedTextColor.YELLOW));
     }
 
@@ -295,6 +307,34 @@ public final class AbilitiesTab implements BookTabView {
             case HERESY_CIRCLE ->
                 "Пентаграмма: круг 6 блоков 25 с: врагам маг-урон и запрет лечения; чернокнижнику +3 Скверны/с; в аду урон ×6";
         };
+    }
+
+    private static boolean hasDroppedAbilityScroll(RaskolClasses plugin, Player player, String id) {
+        if (id == null) {
+            return false;
+        }
+        UUID owner = player.getUniqueId();
+        for (Item dropped : player.getWorld().getEntitiesByClass(Item.class)) {
+            if (owner.equals(dropped.getOwner())
+                    && id.equals(plugin.getTokens().readId(dropped.getItemStack()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasDroppedInstallScroll(RaskolClasses plugin, Player player, InstallationType type) {
+        if (type == null) {
+            return false;
+        }
+        UUID owner = player.getUniqueId();
+        for (Item dropped : player.getWorld().getEntitiesByClass(Item.class)) {
+            if (owner.equals(dropped.getOwner())
+                    && plugin.getInstallToken().readType(dropped.getItemStack()) == type) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int countAbilityScrolls(RaskolClasses plugin, Player player, String id) {
