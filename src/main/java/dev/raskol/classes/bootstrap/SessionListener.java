@@ -53,33 +53,90 @@ public final class SessionListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
-        reconcilePlayer(event.getPlayer());
+        Player player = event.getPlayer();
+        plugin.getResources().deferJoinRestore(player.getUniqueId());
+        reconcilePlayer(player, true);
         plugin.saveCharacterProfilesIfDirty();
     }
 
     /** Разовая синхронизация онлайна при старте плагина (игроки, зашедшие до enable). */
     public void resyncOnline() {
         for (Player online : plugin.getServer().getOnlinePlayers()) {
-            reconcilePlayer(online);
+            reconcilePlayer(online, false);
         }
         plugin.saveCharacterProfilesIfDirty();
     }
 
     /**
-     * Сначала сравнивает durable class baseline и при подтверждённой смене
-     * ставит reset ресурса, затем выполняет Spec2 reconcile. LOWEST на join
-     * гарантирует, что ResourceService ещё не восстановил старое значение.
+     * LuckPerms user загружается асинхронно. Bukkit-состояние меняется только
+     * после возврата на основной поток; ResourceService ждёт завершения этой
+     * сверки на PlayerJoin, чтобы не восстановить старый ресурс до проверки класса.
      */
-    private void reconcilePlayer(Player player) {
+    private void reconcilePlayer(Player player, boolean restoreResourceAfterward) {
         UUID playerId = player.getUniqueId();
         plugin.ensureCharacterProfile(playerId);
         plugin.getClassProvider().invalidate(playerId);
-        dev.raskol.classes.classsystem.ClassGroupResolver.Resolution resolution =
-                plugin.getClassProvider().resolveDetailedForJoin(player);
-        java.util.concurrent.CompletableFuture<Boolean> cleanup =
-                plugin.getClassProvider().prepareClassReconciliation(playerId, resolution);
-        plugin.getSpec2Service().reconcile(playerId);
-        plugin.getClassProvider().completeClassReconciliation(playerId, resolution, cleanup);
-        plugin.getHpSync().sync(player);
+        plugin.getClassProvider().resolveDetailedForJoin(player).whenComplete((resolution, loadError) -> {
+            runOnMainThread(() -> {
+                if (!plugin.isEnabled() || !player.isOnline()) {
+                    return;
+                }
+                if (loadError != null || resolution == null) {
+                    plugin.getLogger().warning("Class Lock: не удалось разрешить LuckPerms state для "
+                            + playerId + "; destructive cleanup пропущен");
+                    finishJoinReconciliation(player, null,
+                            java.util.concurrent.CompletableFuture.completedFuture(false),
+                            false, restoreResourceAfterward);
+                    return;
+                }
+
+                java.util.concurrent.CompletableFuture<Boolean> cleanup =
+                        plugin.getClassProvider().prepareClassReconciliation(playerId, resolution);
+                boolean reconcileSucceeded = false;
+                try {
+                    plugin.getSpec2Service().reconcile(playerId);
+                    plugin.getHpSync().sync(player);
+                    reconcileSucceeded = true;
+                } catch (RuntimeException exception) {
+                    plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                            "Не удалось согласовать Spec2 после проверки класса " + playerId, exception);
+                }
+                finishJoinReconciliation(player, resolution, cleanup,
+                        reconcileSucceeded, restoreResourceAfterward);
+            });
+        });
+    }
+
+    private void finishJoinReconciliation(
+            Player player,
+            dev.raskol.classes.classsystem.ClassGroupResolver.Resolution resolution,
+            java.util.concurrent.CompletableFuture<Boolean> cleanup,
+            boolean reconcileSucceeded,
+            boolean restoreResourceAfterward) {
+        java.util.concurrent.CompletableFuture<Boolean> baseline = reconcileSucceeded
+                ? plugin.getClassProvider().completeClassReconciliation(player.getUniqueId(), resolution, cleanup)
+                : java.util.concurrent.CompletableFuture.completedFuture(false);
+        baseline.whenComplete((saved, error) -> runOnMainThread(() -> {
+            if (restoreResourceAfterward && player.isOnline()) {
+                plugin.getResources().restoreDeferredJoin(player);
+            }
+            if (error != null || !Boolean.TRUE.equals(saved)) {
+                plugin.getLogger().warning("Class Lock: reconciliation не подтверждён для "
+                        + player.getUniqueId() + "; baseline не продвинут");
+            }
+        }));
+    }
+
+    private void runOnMainThread(Runnable task) {
+        try {
+            if (org.bukkit.Bukkit.isPrimaryThread()) {
+                task.run();
+            } else {
+                plugin.getServer().getScheduler().runTask(plugin, task);
+            }
+        } catch (RuntimeException exception) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING,
+                    "Class Lock: не удалось вернуть reconciliation на основной поток", exception);
+        }
     }
 }
