@@ -3,6 +3,7 @@
 package dev.raskol.qa;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Locale;
@@ -99,6 +100,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 case "seed" -> tickSeed();
                 case "transition" -> tickTransition();
                 case "verify" -> tickVerify();
+                case "verify-corrupt" -> tickVerifyCorrupt();
                 case "life01" -> tickLife01();
                 default -> fail("Unsupported mode " + mode);
             }
@@ -152,7 +154,8 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 if (requireRaskolAbsent()) {
                     runConsole("lp creategroup class_mage");
                     runConsole("lp group class_mage setweight 20");
-                    runConsole("lp user " + playerId + " parent set class_mage");
+                    String target = System.getProperty("raskol.lp01.target", "class_mage");
+                    runConsole("lp user " + playerId + " parent set " + target);
                 }
             }
             if (ticks < 60) {
@@ -336,6 +339,35 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             return -1.0;
         }
         return ((Number) state.getClass().getMethod("getValue").invoke(state)).doubleValue();
+    }
+
+
+    private void tickVerifyCorrupt() throws Exception {
+        if (ticks < 80) {
+            return;
+        }
+        File baselineFile = new File(
+                new File(getDataFolder().getParentFile(), "RaskolClasses"),
+                "class-baselines.yml");
+        String baselineContents = Files.readString(baselineFile.toPath());
+        YamlConfiguration resources = loadRaskolFile("resources.yml");
+        double storedResource = resources.getDouble(playerId.toString(), 0.0);
+        boolean pendingReset = resources.getBoolean("pending-resets." + playerId, false);
+        if (!baselineContents.contains("class_future")) {
+            fail("Corrupt/unknown baseline was overwritten during authoritative LuckPerms transition");
+            return;
+        }
+        if (storedResource < 10.0 || pendingReset) {
+            fail("Corrupt baseline triggered destructive resource cleanup"
+                    + " resource=" + storedResource + " pendingReset=" + pendingReset);
+            return;
+        }
+        getLogger().info(PREFIX + " LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS"
+                + " unknownBaselinePreserved=true"
+                + " resourcePreserved=" + storedResource
+                + " pendingReset=" + pendingReset
+                + " player=" + playerId);
+        finishAndShutdown();
     }
 
     private boolean requireRaskolAbsent() {
