@@ -162,13 +162,15 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 return;
             }
             String baseline = baselineClass();
-            if (!"WARRIOR".equals(baseline)) {
-                fail("Baseline changed while RaskolClasses was absent: " + baseline);
+            String expectedBaseline = System.getProperty("raskol.lp01.expected-baseline", "WARRIOR");
+            if (!expectedBaseline.equals(baseline)) {
+                fail("Baseline changed while RaskolClasses was absent: " + baseline
+                        + " expected=" + expectedBaseline);
                 return;
             }
             getLogger().info(PREFIX + " LP01_OFFLINE_TRANSITION_PASS"
                     + " primaryGroupChange=" + System.getProperty("raskol.lp01.target", "class_mage")
-                    + " durableBaselineStill=WARRIOR"
+                    + " durableBaselineStill=" + System.getProperty("raskol.lp01.expected-baseline", "WARRIOR")
                     + " player=" + playerId);
             finishAndShutdown();
         }
