@@ -79,6 +79,29 @@ public final class LuckPermsBackend {
         return resolveUser(api.getUserManager().getUser(player.getUniqueId()));
     }
 
+    /**
+     * Join/startup path: make sure LuckPerms has loaded the user before deciding
+     * that the authoritative state is NO_CLASS. A missing in-memory LP user is
+     * UNAVAILABLE, never evidence that an old class should be destructively cleared.
+     */
+    public ClassGroupResolver.Resolution resolveDetailedForJoin(Player player) {
+        if (api == null || player == null) {
+            return ClassGroupResolver.unavailable();
+        }
+        try {
+            User user = api.getUserManager().getUser(player.getUniqueId());
+            if (user == null) {
+                user = api.getUserManager().loadUser(player.getUniqueId()).join();
+            }
+            return resolveUser(user);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().warning(
+                    "Не удалось загрузить LuckPerms user для безопасной сверки class baseline "
+                            + player.getUniqueId() + ": " + exception.getMessage());
+            return ClassGroupResolver.unavailable();
+        }
+    }
+
     /** Резолв по LP-User; работает и для офлайн-событий. */
     private ClassGroupResolver.Resolution resolveUser(User user) {
         if (user == null) {
