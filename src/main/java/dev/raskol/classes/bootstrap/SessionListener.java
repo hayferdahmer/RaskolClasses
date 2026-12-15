@@ -63,7 +63,8 @@ public final class SessionListener implements Listener {
     /** Разовая синхронизация онлайна при старте плагина (игроки, зашедшие до enable). */
     public void resyncOnline() {
         for (Player online : plugin.getServer().getOnlinePlayers()) {
-            reconcilePlayer(online, false);
+            plugin.getResources().deferJoinRestore(online.getUniqueId());
+            reconcilePlayer(online, true);
         }
         plugin.saveCharacterProfilesIfDirty();
     }
