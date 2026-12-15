@@ -78,9 +78,7 @@ public final class ClassProvider {
 
     /** Commits the new baseline only after specialization reconciliation and required cleanup succeeded. */
     public CompletableFuture<Boolean> completeClassReconciliation(
-            UUID playerId,
-            ClassGroupResolver.Resolution resolution,
-            CompletableFuture<Boolean> cleanupCompletion) {
+            UUID playerId, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanupCompletion) {
         return backend == null
                 ? CompletableFuture.completedFuture(false)
                 : backend.completeClassReconciliation(playerId, resolution, cleanupCompletion);
@@ -128,9 +126,7 @@ public final class ClassProvider {
     }
 
     public CompletableFuture<Boolean> saveClassBaselineIfDirty() {
-        return backend == null
-                ? CompletableFuture.completedFuture(true)
-                : backend.saveClassBaselineIfDirty();
+        return backend == null ? CompletableFuture.completedFuture(true) : backend.saveClassBaselineIfDirty();
     }
 
     public void forget(UUID playerId) {
