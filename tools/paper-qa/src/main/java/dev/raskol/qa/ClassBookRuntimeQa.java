@@ -132,6 +132,17 @@ final class ClassBookRuntimeQa {
         Field tabField = ClassBook.class.getDeclaredField("tab");
         tabField.setAccessible(true);
         require(tabField.get(holder) == expected, "Navigation opened the wrong tab; expected " + expected);
+        if (expected == ClassBook.Tab.SPECS) {
+            for (int specSlot : new int[] {20, 22, 24}) {
+                ItemStack card = current.getItem(specSlot);
+                require(card != null && card.getType() != Material.BLACK_STAINED_GLASS_PANE,
+                        "Specialization card was not rendered at slot " + specSlot);
+            }
+        } else if (expected == ClassBook.Tab.TALENTS) {
+            ItemStack emptyTree = current.getItem(13);
+            require(emptyTree != null && emptyTree.getType() == Material.BARRIER,
+                    "Unselected specialization did not render the locked talent-tree state");
+        }
         qaPlugin.getLogger().info(PASS + "TAB_PASS tab=" + expected);
     }
 
