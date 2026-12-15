@@ -6,6 +6,7 @@ import java.io.File;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
@@ -92,15 +93,16 @@ public final class ResourceService implements Listener {
      * (класс сменился оффлайн — старое значение ресурса не восстанавливаем).
      */
     public void markResetOnJoin(UUID uuid) {
+        markResetOnJoinAndPersist(uuid);
+    }
+
+    /** Помечает оффлайн-смену класса и возвращает подтверждение записи pending-reset marker. */
+    public CompletableFuture<Boolean> markResetOnJoinAndPersist(UUID uuid) {
         if (uuid == null) {
-            return;
+            return CompletableFuture.completedFuture(false);
         }
         markResetIntent(uuid);
-        runOnMainThread(() -> {
-            if (resetOnJoin.contains(uuid)) {
-                persistResetMarker(uuid);
-            }
-        });
+        return persistResetMarkerOnMainThread(uuid);
     }
 
     /**
@@ -195,16 +197,17 @@ public final class ResourceService implements Listener {
      * следующего входа/выхода, чтобы рестарт сервера не восстановил старую шкалу.
      */
     public void clear(UUID uuid) {
+        clearAndPersist(uuid);
+    }
+
+    /** Сбрасывает ресурс и возвращает подтверждение записи маркера до фиксации class baseline. */
+    public CompletableFuture<Boolean> clearAndPersist(UUID uuid) {
         if (uuid == null) {
-            return;
+            return CompletableFuture.completedFuture(false);
         }
         markResetIntent(uuid);
         clearRuntimeState(uuid);
-        runOnMainThread(() -> {
-            if (resetOnJoin.contains(uuid)) {
-                persistResetMarker(uuid);
-            }
-        });
+        return persistResetMarkerOnMainThread(uuid);
     }
 
     private void clearRuntimeState(UUID uuid) {
@@ -232,12 +235,26 @@ public final class ResourceService implements Listener {
         store.set(PENDING_RESETS_PATH + "." + uuid, true);
     }
 
-    private void persistResetMarker(UUID uuid) {
+    private CompletableFuture<Boolean> persistResetMarkerOnMainThread(UUID uuid) {
+        if (Bukkit.isPrimaryThread()) {
+            return persistResetMarker(uuid);
+        }
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        try {
+            plugin.getServer().getScheduler().runTask(plugin, () -> persistResetMarker(uuid)
+                    .whenComplete((saved, error) -> complete(result, saved, error)));
+        } catch (RuntimeException exception) {
+            result.completeExceptionally(exception);
+        }
+        return result;
+    }
+
+    private CompletableFuture<Boolean> persistResetMarker(UUID uuid) {
         resetOnJoin.add(uuid);
         resetGenerations.putIfAbsent(uuid, 1L);
         store.set(uuid.toString(), null);
         store.set(PENDING_RESETS_PATH + "." + uuid, true);
-        persistAsync("маркер сброса ресурса для " + uuid, null);
+        return persistAsync("маркер сброса ресурса для " + uuid, null);
     }
 
     private void runOnMainThread(Runnable action) {
@@ -252,14 +269,16 @@ public final class ResourceService implements Listener {
      * Формирует YAML-снимок на основном потоке и передаёт в общий последовательный writer.
      * Фоновый поток получает только неизменяемую строку и файл.
      */
-    private void persistAsync(String operation, Consumer<Boolean> completion) {
+    private CompletableFuture<Boolean> persistAsync(String operation, Consumer<Boolean> completion) {
         String snapshot = store.saveToString();
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
         plugin.storageWriter().submit(file, snapshot).whenComplete((saved, error) -> {
             boolean successful = error == null && Boolean.TRUE.equals(saved);
             if (!successful) {
                 LOGGER.severe("Не удалось асинхронно сохранить resources.yml (" + operation
                         + "); состояние останется доступным для следующего сохранения");
             }
+            result.complete(successful);
             if (completion != null) {
                 try {
                     runOnMainThread(() -> completion.accept(successful));
@@ -269,6 +288,15 @@ public final class ResourceService implements Listener {
                 }
             }
         });
+        return result;
+    }
+
+    private static void complete(CompletableFuture<Boolean> target, Boolean saved, Throwable error) {
+        if (error != null) {
+            target.completeExceptionally(error);
+        } else {
+            target.complete(Boolean.TRUE.equals(saved));
+        }
     }
 
     public void saveAll() {
