@@ -49,12 +49,21 @@ public final class ClassTab implements BookTabView {
 
     private ItemStack passiveItem(RaskolClasses plugin, PlayerClass pc, String id) {
         RaskolConfig cfg = plugin.getRaskolConfig();
+        boolean enabled = cfg.passiveEnabled(pc, id);
         ItemStack item = new ItemStack(Material.EXPERIENCE_BOTTLE);
         item.editMeta(meta -> {
-            meta.displayName(Component.text(cfg.passiveDisplayName(pc, id, id), NamedTextColor.GOLD));
+            meta.displayName(Component.text(
+                    cfg.passiveDisplayName(pc, id, id),
+                    enabled ? NamedTextColor.GOLD : NamedTextColor.DARK_GRAY));
             List<Component> lore = new ArrayList<>();
-            lore.add(Component.text(cfg.passiveDescription(pc, id, ""), NamedTextColor.GRAY));
-            lore.add(Component.text(passiveNumbers(plugin, pc, id), NamedTextColor.WHITE));
+            lore.add(Component.text(
+                    cfg.passiveDescription(pc, id, ""),
+                    enabled ? NamedTextColor.GRAY : NamedTextColor.DARK_GRAY));
+            if (enabled) {
+                lore.add(Component.text(passiveNumbers(plugin, pc, id), NamedTextColor.WHITE));
+            } else {
+                lore.add(Component.text("Пассив отключён конфигурацией.", NamedTextColor.RED));
+            }
             meta.lore(lore);
         });
         return item;
