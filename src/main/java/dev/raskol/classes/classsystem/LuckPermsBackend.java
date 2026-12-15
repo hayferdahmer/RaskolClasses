@@ -50,11 +50,14 @@ public final class LuckPermsBackend {
 
     private ResourceService resourceService;
 
-    public LuckPermsBackend(ClassProvider provider, RaskolClasses plugin, ClassBaselineStorage baselineStorage) {
+    public LuckPermsBackend(ClassProvider provider, RaskolClasses plugin) {
         this.provider = provider;
         this.plugin = plugin;
-        this.baselineStorage = baselineStorage;
         this.api = LuckPermsProvider.get(); // бросит, если LP не загружен
+        this.baselineStorage = new ClassBaselineStorage(
+                new java.io.File(plugin.getDataFolder(), ClassBaselineStorage.FILE_NAME),
+                plugin.storageWriter(),
+                plugin.getLogger());
         this.subscription = api.getEventBus().subscribe(plugin, UserDataRecalculateEvent.class, this::onRecalculate);
     }
 
@@ -358,6 +361,10 @@ public final class LuckPermsBackend {
      * класс сохраняется между выходами: LP может пересчитать оффлайн-пользователя,
      * и тогда смена класса должна пройти через тот же cleanup, что и онлайн-смена.
      */
+    public CompletableFuture<Boolean> saveClassBaselineIfDirty() {
+        return baselineStorage.saveIfDirty();
+    }
+
     public void forget(UUID uuid) {
         conflictWarnings.remove(uuid);
     }
