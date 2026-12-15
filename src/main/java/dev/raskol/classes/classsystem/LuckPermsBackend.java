@@ -4,9 +4,8 @@ package dev.raskol.classes.classsystem;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -35,8 +34,8 @@ import net.luckperms.api.node.types.WeightNode;
  *
  * 1.15.5 (аудит 2.6-78): ранее resourceService.clear(uuid) вызывался на ЛЮБОЙ
  * пересчёт данных LP (vault-синхронизация, выдача несвязанной группы, временная
- * нода) — шкала ресурса обнулялась посреди боя. Теперь бэкенд держит lastClass
- * и сбрасывает ресурс только при prev != now. Оффлайн-смена класса помечается
+ * нода) — шкала ресурса обнулялась посреди боя. Теперь бэкенд сверяет durable baseline
+ * и сбрасывает ресурс только при подтверждённой смене класса. Оффлайн-смена помечается
  * resetOnJoin: ResourceService обнулит шкалу при входе вместо восстановления старой.
  */
 public final class LuckPermsBackend {
@@ -75,7 +74,7 @@ public final class LuckPermsBackend {
 
     public ClassGroupResolver.Resolution resolveDetailed(Player player) {
         if (api == null || player == null) {
-            return ClassGroupResolver.resolve(null, List.of());
+            return ClassGroupResolver.unavailable();
         }
         return resolveUser(api.getUserManager().getUser(player.getUniqueId()));
     }
@@ -83,7 +82,7 @@ public final class LuckPermsBackend {
     /** Резолв по LP-User; работает и для офлайн-событий. */
     private ClassGroupResolver.Resolution resolveUser(User user) {
         if (user == null) {
-            return ClassGroupResolver.resolve(null, List.of());
+            return ClassGroupResolver.unavailable();
         }
         List<String> inheritedNames = user.getInheritedGroups(user.getQueryOptions()).stream()
                 .map(Group::getName)
@@ -224,6 +223,10 @@ public final class LuckPermsBackend {
             provider.invalidate(uuid);
             return;
         }
+        if (!resolution.authoritative()) {
+            provider.invalidate(uuid);
+            return;
+        }
         conflictWarnings.remove(uuid);
         provider.invalidate(uuid);
 
@@ -255,7 +258,7 @@ public final class LuckPermsBackend {
     public CompletableFuture<Boolean> prepareClassReconciliation(
             UUID uuid, ClassGroupResolver.Resolution resolution) {
         if (uuid == null || resolution == null || !baselineStorage.isAvailable()
-                || resolution.status() == ClassGroupResolver.Status.CONFLICT) {
+                || !resolution.authoritative()) {
             return CompletableFuture.completedFuture(false);
         }
 
@@ -303,7 +306,7 @@ public final class LuckPermsBackend {
             CompletableFuture<Boolean> cleanupCompletion) {
         if (uuid == null || resolution == null || cleanupCompletion == null
                 || !baselineStorage.isAvailable()
-                || resolution.status() == ClassGroupResolver.Status.CONFLICT) {
+                || !resolution.authoritative()) {
             return CompletableFuture.completedFuture(false);
         }
         return cleanupCompletion.thenCompose(successful -> {
