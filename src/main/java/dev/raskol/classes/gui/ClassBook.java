@@ -14,6 +14,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
@@ -58,10 +59,12 @@ public final class ClassBook implements InventoryHolder {
     private Inventory inventory;
     private final UUID owner;
     private final Tab tab;
+    private final PlayerClass renderedClass;
 
-    private ClassBook(UUID owner, Tab tab) {
+    private ClassBook(UUID owner, Tab tab, PlayerClass renderedClass) {
         this.owner = owner;
         this.tab = tab;
+        this.renderedClass = renderedClass;
     }
 
     @Override
@@ -77,7 +80,7 @@ public final class ClassBook implements InventoryHolder {
                     NamedTextColor.GRAY));
             return;
         }
-        ClassBook book = new ClassBook(player.getUniqueId(), tab);
+        ClassBook book = new ClassBook(player.getUniqueId(), tab, pc);
         Inventory inv = Bukkit.createInventory(
                 book,
                 BookSlots.SIZE,
@@ -94,7 +97,7 @@ public final class ClassBook implements InventoryHolder {
 
     public void refresh(RaskolClasses plugin, Player player) {
         PlayerClass pc = plugin.getClassProvider().getClassOf(player);
-        if (pc == null || inventory == null) {
+        if (pc == null || pc != renderedClass || inventory == null) {
             return;
         }
         fill(plugin, player, pc);
@@ -161,6 +164,13 @@ public final class ClassBook implements InventoryHolder {
             }
             PlayerClass pc = plugin.getClassProvider().getClassOf(player);
             if (pc == null) {
+                player.closeInventory();
+                return;
+            }
+            if (pc != book.renderedClass) {
+                player.closeInventory();
+                player.sendMessage(Component.text(
+                        "Класс изменился. Книга закрыта — открой её заново.", NamedTextColor.YELLOW));
                 return;
             }
             if (slot == BookSlots.SLOT_CLOSE) {
@@ -191,6 +201,14 @@ public final class ClassBook implements InventoryHolder {
             BookTabView view = VIEWS.get(book.tab);
             if (view != null) {
                 view.onClick(new RenderCtx(plugin, player, pc, book.inventory, book), slot, left, right);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onClose(InventoryCloseEvent event) {
+            if (event.getInventory().getHolder() instanceof ClassBook book) {
+                SpecsTab.clearSession(book.owner);
+                TalentsTab.clearPendingConfirmations(book.owner);
             }
         }
 
