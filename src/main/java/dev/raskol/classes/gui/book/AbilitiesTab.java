@@ -5,6 +5,7 @@ package dev.raskol.classes.gui.book;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 import org.bukkit.Material;
@@ -46,10 +47,12 @@ public final class AbilitiesTab implements BookTabView {
         RaskolClasses plugin = ctx.plugin();
         Player player = ctx.player();
         PlayerClass pc = ctx.pc();
+        boolean hasContent = false;
         for (int i = 0; i < BookSlots.ABILITY_SLOTS.length; i++) {
             AbilityDef def = plugin.getAbilities().getBySlot(pc, i + 1);
             if (def != null) {
                 ctx.inv().setItem(BookSlots.ABILITY_SLOTS[i], abilityItem(plugin, player, pc, def));
+                hasContent = true;
             }
         }
         // 1.14.0: древесные способности (только открытые узлами)
@@ -64,10 +67,22 @@ public final class AbilitiesTab implements BookTabView {
             }
             ctx.inv().setItem(BookSlots.TREE_ABILITY_SLOTS[slotIdx], abilityItem(plugin, player, pc, def, true));
             slotIdx++;
+            hasContent = true;
         }
         InstallationType type = InstallationType.forClass(pc);
         if (type != null) {
             ctx.inv().setItem(BookSlots.SLOT_INSTALL, installItem(plugin, player, pc, type));
+            hasContent = true;
+        }
+        if (!hasContent) {
+            ItemStack empty = new ItemStack(Material.BARRIER);
+            empty.editMeta(meta -> {
+                meta.displayName(Component.text("Пока нет доступных способностей", NamedTextColor.GRAY));
+                meta.lore(List.of(
+                        Component.empty(),
+                        Component.text("Для этого класса ещё не настроены способности или установки.", NamedTextColor.DARK_GRAY)));
+            });
+            ctx.inv().setItem(BookSlots.SLOT_INSTALL, empty);
         }
     }
 
@@ -107,11 +122,7 @@ public final class AbilitiesTab implements BookTabView {
                             BookItems.msg(plugin, "book.msg.scroll.dup", "Свиток уже в инвентаре — дубль не выдан."),
                             NamedTextColor.GRAY));
                 } else {
-                    player.getInventory().addItem(plugin.getInstallToken().create(type, pc));
-                    player.sendMessage(Component.text(
-                                    BookItems.msg(plugin, "book.msg.scroll.got", "Свиток получен: "),
-                                    NamedTextColor.GRAY)
-                            .append(Component.text(type.displayName(), pc.getColor())));
+                    giveScroll(plugin, player, plugin.getInstallToken().create(type, pc), pc, type.displayName());
                 }
             }
             ctx.refresh();
@@ -146,16 +157,29 @@ public final class AbilitiesTab implements BookTabView {
                         BookItems.msg(plugin, "book.msg.scroll.dup", "Свиток уже в инвентаре — дубль не выдан."),
                         NamedTextColor.GRAY));
             } else {
-                player.getInventory().addItem(plugin.getTokens().create(def, pc));
-                player.sendMessage(Component.text(
-                                BookItems.msg(plugin, "book.msg.scroll.got", "Свиток получен: "), NamedTextColor.GRAY)
-                        .append(Component.text(def.displayName(), pc.getColor())));
+                giveScroll(plugin, player, plugin.getTokens().create(def, pc), pc, def.displayName());
             }
         }
         ctx.refresh();
     }
 
     /* ------------------------------ предмет-билдеры ------------------------------ */
+    private void giveScroll(
+            RaskolClasses plugin, Player player, ItemStack scroll, PlayerClass pc, String displayName) {
+        Map<Integer, ItemStack> leftovers = player.getInventory().addItem(scroll);
+        if (leftovers.isEmpty()) {
+            player.sendMessage(Component.text(
+                            BookItems.msg(plugin, "book.msg.scroll.got", "Свиток получен: "),
+                            NamedTextColor.GRAY)
+                    .append(Component.text(displayName, pc.getColor())));
+            return;
+        }
+        leftovers.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+        player.sendMessage(Component.text(
+                "Инвентарь заполнен: свиток выброшен рядом с тобой.", NamedTextColor.YELLOW));
+    }
+
+
 
     private ItemStack abilityItem(RaskolClasses plugin, Player player, PlayerClass pc, AbilityDef def) {
         return abilityItem(plugin, player, pc, def, false);
