@@ -12,8 +12,7 @@ class ClassTransitionPolicyTest {
 
     @Test
     void firstKnownClassSeedsBaselineWithoutCleanup() {
-        ClassGroupResolver.Resolution current =
-                ClassGroupResolver.resolve("class_mage", List.of("class_mage"));
+        ClassGroupResolver.Resolution current = ClassGroupResolver.resolve("class_mage", List.of("class_mage"));
 
         assertEquals(
                 ClassTransitionPolicy.Decision.INITIALIZE,
@@ -42,8 +41,7 @@ class ClassTransitionPolicyTest {
 
     @Test
     void authoritativeNoClassAfterKnownClassRequiresCleanup() {
-        ClassGroupResolver.Resolution current =
-                ClassGroupResolver.resolve("default", List.of("default"));
+        ClassGroupResolver.Resolution current = ClassGroupResolver.resolve("default", List.of("default"));
 
         assertEquals(
                 ClassTransitionPolicy.Decision.CLEANUP,
