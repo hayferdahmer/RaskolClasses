@@ -408,6 +408,7 @@ jobs:
           MATRIX_READY=0
           for attempt in $(seq 1 120); do
             if grep -Fq "[RASKOL-HP-QA] PLAN_B_HIGH_HP_PASS" server.log \
+              && grep -Fq "[RASKOL-CLASSBOOK-QA] CLASS_BOOK_RUNTIME_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] PATH_B_SETTLEMENT_MATRIX_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_PASS" server.log \
               && grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_PASS" server.log \
@@ -421,7 +422,8 @@ jobs:
               MATRIX_READY=1
               break
             fi
-            if grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_FAIL" server.log \
+            if grep -Fq "[RASKOL-CLASSBOOK-QA] CLASS_BOOK_RUNTIME_FAIL" server.log \
+              || grep -Fq "[RASKOL-COMBAT-QA] BURST_CANCELLATION_MATRIX_FAIL" server.log \
               || grep -Fq "[RASKOL-COMBAT-QA] BLACK_MASS_NESTED_CONTEXT_FAIL" server.log \
               || grep -Eq 'ERROR|SEVERE' server.log; then
               cat server.log
