@@ -161,6 +161,13 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             if (ticks < 60) {
                 return;
             }
+            String targetGroup = System.getProperty("raskol.lp01.target", "class_mage");
+            String actualPrimaryGroup = luckPermsPrimaryGroup();
+            if (!targetGroup.equalsIgnoreCase(actualPrimaryGroup)) {
+                fail("LuckPerms primary group did not change as requested: expected="
+                        + targetGroup + " actual=" + actualPrimaryGroup);
+                return;
+            }
             String baseline = baselineClass();
             String expectedBaseline = System.getProperty("raskol.lp01.expected-baseline", "WARRIOR");
             if (!expectedBaseline.equals(baseline)) {
@@ -174,6 +181,18 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                     + " player=" + playerId);
             finishAndShutdown();
         }
+    }
+
+
+    private String luckPermsPrimaryGroup() throws Exception {
+        Class<?> providerType = Class.forName("net.luckperms.api.LuckPermsProvider");
+        Object luckPerms = providerType.getMethod("get").invoke(null);
+        Object userManager = luckPerms.getClass().getMethod("getUserManager").invoke(luckPerms);
+        Object user = userManager.getClass().getMethod("getUser", UUID.class).invoke(userManager, playerId);
+        if (user == null) {
+            throw new IllegalStateException("LuckPerms user is not loaded for " + playerId);
+        }
+        return (String) user.getClass().getMethod("getPrimaryGroup").invoke(user);
     }
 
     private void tickVerify() throws Exception {
