@@ -15,7 +15,6 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.inventory.ClickType;
@@ -30,7 +29,6 @@ import dev.raskol.classes.gui.book.SpecsTab;
 import dev.raskol.classes.gui.book.TalentsTab;
 import dev.raskol.classes.install.InstallationType;
 
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
  * Paper integration checks for the real Class Book inventory and registered Bukkit handlers.
