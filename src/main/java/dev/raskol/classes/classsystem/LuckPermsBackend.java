@@ -58,8 +58,7 @@ public final class LuckPermsBackend {
                 new java.io.File(plugin.getDataFolder(), ClassBaselineStorage.FILE_NAME),
                 plugin.storageWriter(),
                 plugin.getLogger());
-        this.subscription = api.getEventBus()
-                .subscribe(plugin, UserDataRecalculateEvent.class, this::onRecalculate);
+        this.subscription = api.getEventBus().subscribe(plugin, UserDataRecalculateEvent.class, this::onRecalculate);
     }
 
     /** Ресурс-сервис для сброса шкалы при смене класса. */
@@ -99,8 +98,8 @@ public final class LuckPermsBackend {
             }
             return resolveUser(user);
         } catch (RuntimeException exception) {
-            plugin.getLogger().warning(
-                    "Не удалось загрузить LuckPerms user для безопасной сверки class baseline "
+            plugin.getLogger()
+                    .warning("Не удалось загрузить LuckPerms user для безопасной сверки class baseline "
                             + player.getUniqueId() + ": " + exception.getMessage());
             return ClassGroupResolver.unavailable();
         }
@@ -159,8 +158,7 @@ public final class LuckPermsBackend {
 
             api.getUserManager().saveUser(user).join();
             ClassGroupResolver.Resolution resolution = resolveUser(user);
-            if (resolution.status() != ClassGroupResolver.Status.RESOLVED
-                    || resolution.playerClass() != targetClass) {
+            if (resolution.status() != ClassGroupResolver.Status.RESOLVED || resolution.playerClass() != targetClass) {
                 restoreClassGroups(user, previousClassNodes, previousPrimary);
                 return false;
             }
@@ -172,8 +170,8 @@ public final class LuckPermsBackend {
             if (user != null && snapshotCaptured) {
                 restoreClassGroups(user, previousClassNodes, previousPrimary);
             }
-            plugin.getLogger().warning(
-                    "Не удалось заменить class-группу игрока " + uuid + ": " + exception.getMessage());
+            plugin.getLogger()
+                    .warning("Не удалось заменить class-группу игрока " + uuid + ": " + exception.getMessage());
             return false;
         }
     }
@@ -186,8 +184,7 @@ public final class LuckPermsBackend {
 
         int requiredWeight = 15;
         for (PlayerClass playerClass : PlayerClass.values()) {
-            String otherGroupName =
-                    "class_" + playerClass.name().toLowerCase(java.util.Locale.ROOT);
+            String otherGroupName = "class_" + playerClass.name().toLowerCase(java.util.Locale.ROOT);
             if (groupName.equalsIgnoreCase(otherGroupName)) {
                 continue;
             }
@@ -207,12 +204,10 @@ public final class LuckPermsBackend {
     }
 
     private static boolean isClassGroup(String groupName) {
-        return groupName != null
-                && groupName.toLowerCase(java.util.Locale.ROOT).startsWith("class_");
+        return groupName != null && groupName.toLowerCase(java.util.Locale.ROOT).startsWith("class_");
     }
 
-    private void restoreClassGroups(
-            User user, List<InheritanceNode> previousClassNodes, String previousPrimary) {
+    private void restoreClassGroups(User user, List<InheritanceNode> previousClassNodes, String previousPrimary) {
         try {
             for (InheritanceNode node : user.getNodes(NodeType.INHERITANCE)) {
                 if (isClassGroup(node.getGroupName())) {
@@ -228,9 +223,8 @@ public final class LuckPermsBackend {
             api.getUserManager().saveUser(user).join();
             provider.invalidate(user.getUniqueId());
         } catch (Exception exception) {
-            plugin.getLogger()
-                    .severe("Не удалось откатить class-группы игрока " + user.getUniqueId() + ": "
-                            + exception.getMessage());
+            plugin.getLogger().severe(
+                    "Не удалось откатить class-группы игрока " + user.getUniqueId() + ": " + exception.getMessage());
         }
     }
 
