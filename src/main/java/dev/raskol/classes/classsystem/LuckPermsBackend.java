@@ -98,18 +98,25 @@ public final class LuckPermsBackend {
             return CompletableFuture.completedFuture(ClassGroupResolver.unavailable());
         }
         UUID playerId = player.getUniqueId();
-        User cached = api.getUserManager().getUser(playerId);
-        CompletableFuture<User> loaded =
-                cached == null ? api.getUserManager().loadUser(playerId) : CompletableFuture.completedFuture(cached);
-        return loaded.handle((user, error) -> {
-            if (error != null || user == null) {
-                plugin.getLogger()
-                        .warning("Не удалось загрузить LuckPerms user для безопасной сверки class baseline "
-                                + playerId + (error == null ? "" : ": " + error.getMessage()));
-                return ClassGroupResolver.unavailable();
-            }
-            return resolveUser(user);
-        });
+        try {
+            User cached = api.getUserManager().getUser(playerId);
+            CompletableFuture<User> loaded = cached == null
+                    ? api.getUserManager().loadUser(playerId)
+                    : CompletableFuture.completedFuture(cached);
+            return loaded.handle((user, error) -> {
+                if (error != null || user == null) {
+                    plugin.getLogger()
+                            .warning("Не удалось загрузить LuckPerms user для безопасной сверки class baseline "
+                                    + playerId + (error == null ? "" : ": " + error.getMessage()));
+                    return ClassGroupResolver.unavailable();
+                }
+                return resolveUser(user);
+            });
+        } catch (RuntimeException exception) {
+            plugin.getLogger().warning("Не удалось запустить загрузку LuckPerms user для " + playerId
+                    + ": " + exception.getMessage());
+            return CompletableFuture.completedFuture(ClassGroupResolver.unavailable());
+        }
     }
 
     /** Резолв по LP-User; работает и для офлайн-событий. */
