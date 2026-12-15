@@ -172,9 +172,8 @@ public final class LuckPermsBackend {
             if (user != null && snapshotCaptured) {
                 restoreClassGroups(user, previousClassNodes, previousPrimary);
             }
-            plugin.getLogger()
-                    .warning(
-                            "Не удалось заменить class-группу игрока " + uuid + ": " + exception.getMessage());
+            plugin.getLogger().warning(
+                    "Не удалось заменить class-группу игрока " + uuid + ": " + exception.getMessage());
             return false;
         }
     }
@@ -355,10 +354,9 @@ public final class LuckPermsBackend {
                     : baselineStorage.record(uuid, current);
         }).whenComplete((saved, error) -> {
             if (error != null || !Boolean.TRUE.equals(saved)) {
-                plugin.getLogger()
-                        .warning(
-                                "ClassBaselineStorage: baseline игрока " + uuid
-                                        + " не подтверждён; при следующем входе переход будет проверен повторно");
+                plugin.getLogger().warning(
+                        "ClassBaselineStorage: baseline игрока " + uuid
+                                + " не подтверждён; при следующем входе переход будет проверен повторно");
             }
         });
     }
