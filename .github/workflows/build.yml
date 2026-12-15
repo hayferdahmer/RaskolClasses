@@ -803,6 +803,8 @@ jobs:
   # -----------------------------------------------------------
   paper-life01-qa:
     name: RASKOL Watchtower | LIFE-01 Online Resource Restore
+    # Explicitly disabled until every LP-01 acceptance criterion is verified and approved.
+    if: false
     needs: [build, paper-lp01-qa, paper-runtime-qa]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
