@@ -786,6 +786,18 @@ jobs:
             server-transition.log server-verify-corrupt.log
           cat ../runtime/bot-seed.log ../runtime/bot-transition.log ../runtime/bot-verify.log \
             bot-transition.log bot-verify-corrupt.log
+
+          # A separate copy forces the Spec2 reconcile call to fail after class cleanup.
+          # The old durable baseline must remain in place while the reset marker persists.
+          cd ../runtime
+          cp -a . ../runtime-lp01-spec2-failure
+          cd ../runtime-lp01-spec2-failure
+          mv plugins/RaskolClasses.jar plugins/RaskolClasses.jar.disabled
+          run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0 class_warrior MAGE
+          mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
+          run_phase verify-spec2-failure "[RASKOL-LP01-QA] LP01_SPEC2_RECONCILIATION_FAILURE_NO_COMMIT_PASS" 1
+          grep -E 'LP01_OFFLINE_TRANSITION_PASS|LP01_SPEC2_RECONCILIATION_FAILURE_NO_COMMIT_PASS' \
+            server-transition.log server-verify-spec2-failure.log
       - name: Upload LP-01 Paper runtime log
         if: always()
         uses: actions/upload-artifact@v5
@@ -794,6 +806,7 @@ jobs:
           path: |
             runtime/*.log
             runtime-lp01-fail-closed/*.log
+            runtime-lp01-spec2-failure/*.log
           if-no-files-found: ignore
           retention-days: 14
 
