@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
@@ -50,22 +51,35 @@ public final class SessionListener implements Listener {
         plugin.saveCharacterProfilesIfDirty();
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
-        plugin.ensureCharacterProfile(player.getUniqueId());
-        plugin.getSpec2Service().reconcile(player.getUniqueId());
-        plugin.getHpSync().sync(player);
+        reconcilePlayer(event.getPlayer());
         plugin.saveCharacterProfilesIfDirty();
     }
 
     /** Разовая синхронизация онлайна при старте плагина (игроки, зашедшие до enable). */
     public void resyncOnline() {
         for (Player online : plugin.getServer().getOnlinePlayers()) {
-            plugin.ensureCharacterProfile(online.getUniqueId());
-            plugin.getSpec2Service().reconcile(online.getUniqueId());
-            plugin.getHpSync().sync(online);
+            reconcilePlayer(online);
         }
         plugin.saveCharacterProfilesIfDirty();
+    }
+
+    /**
+     * Сначала сравнивает durable class baseline и при подтверждённой смене
+     * ставит reset ресурса, затем выполняет Spec2 reconcile. LOWEST на join
+     * гарантирует, что ResourceService ещё не восстановил старое значение.
+     */
+    private void reconcilePlayer(Player player) {
+        UUID playerId = player.getUniqueId();
+        plugin.ensureCharacterProfile(playerId);
+        plugin.getClassProvider().invalidate(playerId);
+        dev.raskol.classes.classsystem.ClassGroupResolver.Resolution resolution =
+                plugin.getClassProvider().resolveDetailed(player);
+        java.util.concurrent.CompletableFuture<Boolean> cleanup =
+                plugin.getClassProvider().prepareClassReconciliation(playerId, resolution);
+        plugin.getSpec2Service().reconcile(playerId);
+        plugin.getClassProvider().completeClassReconciliation(playerId, resolution, cleanup);
+        plugin.getHpSync().sync(player);
     }
 }
