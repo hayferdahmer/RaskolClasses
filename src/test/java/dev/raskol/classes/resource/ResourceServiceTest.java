@@ -36,8 +36,7 @@ class ResourceServiceTest {
                             writer, file, snapshot.saveToString())
                     .get(5, TimeUnit.SECONDS);
 
-            assertTrue(
-                    persisted, "completion must not report success before the atomic file write succeeds");
+            assertTrue(persisted, "completion must not report success before the atomic file write succeeds");
         }
 
         YamlConfiguration reloaded = SafeStorage.loadWithFallback(file, LOGGER);
