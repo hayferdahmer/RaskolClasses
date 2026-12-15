@@ -37,6 +37,7 @@ public final class SessionListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID quitUuid = event.getPlayer().getUniqueId();
+        plugin.getResources().cancelDeferredJoinRestore(quitUuid);
         plugin.getResists().clear(quitUuid);
         plugin.getAttributes().clear(quitUuid);
         plugin.getSpec2Service().clear(quitUuid);
