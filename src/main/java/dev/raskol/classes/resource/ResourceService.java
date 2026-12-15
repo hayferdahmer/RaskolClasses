@@ -372,6 +372,7 @@ public final class ResourceService implements Listener {
         if (resetOnJoin.contains(uuid) || store.getBoolean(PENDING_RESETS_PATH + "." + uuid, false)) {
             long resetGeneration = resetGeneration(uuid);
             clearRuntimeState(uuid);
+            restoredPlayers.add(uuid);
             store.set(key, null);
             store.set(PENDING_RESETS_PATH + "." + uuid, null);
             persistAsync("завершение сброса ресурса при входе " + uuid, successful -> {
