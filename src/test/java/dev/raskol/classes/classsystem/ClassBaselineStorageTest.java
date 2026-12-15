@@ -48,6 +48,28 @@ class ClassBaselineStorageTest {
     }
 
     @Test
+    void detectsWarriorToMageChangeAfterStorageRecreation() throws Exception {
+        Path file = tempDir.resolve(ClassBaselineStorage.FILE_NAME);
+        UUID playerId = UUID.randomUUID();
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            ClassBaselineStorage beforeRestart = new ClassBaselineStorage(file.toFile(), writer, LOGGER);
+            assertTrue(beforeRestart.record(playerId, PlayerClass.WARRIOR).get(5, TimeUnit.SECONDS));
+        }
+
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            ClassBaselineStorage afterRestart = new ClassBaselineStorage(file.toFile(), writer, LOGGER);
+            ClassGroupResolver.Resolution current =
+                    ClassGroupResolver.resolve("class_mage", java.util.List.of("class_mage"));
+
+            assertEquals(PlayerClass.WARRIOR, afterRestart.get(playerId));
+            assertEquals(
+                    ClassTransitionPolicy.Decision.CLEANUP,
+                    ClassTransitionPolicy.decide(afterRestart.isAvailable(), afterRestart.get(playerId), current));
+        }
+    }
+
+    @Test
     void missingBaselineFileStartsEmptyWithoutTreatingItAsCorrupt() {
         try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
             ClassBaselineStorage storage = new ClassBaselineStorage(
