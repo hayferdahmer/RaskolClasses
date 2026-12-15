@@ -135,7 +135,7 @@ public final class ClassBaselineStorage {
             return CompletableFuture.completedFuture(false);
         }
         if (baselines.get(uuid) == playerClass) {
-            return CompletableFuture.completedFuture(true);
+            return dirty ? saveSnapshot() : CompletableFuture.completedFuture(true);
         }
         baselines.put(uuid, playerClass);
         markDirty();
@@ -147,7 +147,7 @@ public final class ClassBaselineStorage {
             return CompletableFuture.completedFuture(false);
         }
         if (baselines.remove(uuid) == null) {
-            return CompletableFuture.completedFuture(true);
+            return dirty ? saveSnapshot() : CompletableFuture.completedFuture(true);
         }
         markDirty();
         return saveSnapshot();
