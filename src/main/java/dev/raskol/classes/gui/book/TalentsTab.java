@@ -93,6 +93,15 @@ public final class TalentsTab implements BookTabView {
         RESET_ARM.remove(uuid);
     }
 
+    /** Сбрасывает только незавершённые подтверждения при закрытии/смене вкладки. */
+    public static void clearPendingConfirmations(UUID uuid) {
+        if (uuid == null) {
+            return;
+        }
+        NODE_RESET_ARM.remove(uuid);
+        RESET_ARM.remove(uuid);
+    }
+
     /** Изменяет только дерево просмотра; основная специализация хранится отдельно в Spec2Storage. */
     static void selectView(UUID uuid, String treeId) {
         if (uuid == null || treeId == null) {
