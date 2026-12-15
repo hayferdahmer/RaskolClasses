@@ -927,7 +927,7 @@ jobs:
             if grep -Fq "Done (" server.log \
               && grep -Fq "[LuckPerms] Loading server plugin LuckPerms" server.log \
               && grep -Fq "[RaskolLife01QA] Enabling RaskolLife01QA" server.log \
-              && grep -Eq '\\[RaskolClasses\\] RaskolClasses v[^[:space:]]+ запущен' server.log; then
+              && grep -Eq '\[RaskolClasses\] RaskolClasses v[^[:space:]]+ запущен' server.log; then
               ready=1
               break
             fi
