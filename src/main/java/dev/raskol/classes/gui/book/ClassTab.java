@@ -53,12 +53,10 @@ public final class ClassTab implements BookTabView {
         ItemStack item = new ItemStack(Material.EXPERIENCE_BOTTLE);
         item.editMeta(meta -> {
             meta.displayName(Component.text(
-                    cfg.passiveDisplayName(pc, id, id),
-                    enabled ? NamedTextColor.GOLD : NamedTextColor.DARK_GRAY));
+                    cfg.passiveDisplayName(pc, id, id), enabled ? NamedTextColor.GOLD : NamedTextColor.DARK_GRAY));
             List<Component> lore = new ArrayList<>();
             lore.add(Component.text(
-                    cfg.passiveDescription(pc, id, ""),
-                    enabled ? NamedTextColor.GRAY : NamedTextColor.DARK_GRAY));
+                    cfg.passiveDescription(pc, id, ""), enabled ? NamedTextColor.GRAY : NamedTextColor.DARK_GRAY));
             if (enabled) {
                 lore.add(Component.text(passiveNumbers(plugin, pc, id), NamedTextColor.WHITE));
             } else {
@@ -78,23 +76,23 @@ public final class ClassTab implements BookTabView {
                         + " · порог HP " + percent(cfg.passiveDouble(pc, id, "threshold", 0.20))
                         + " · КД " + cfg.passiveInt(pc, id, "cooldown-seconds", 6) + " с";
             case "predator" ->
-                "порог HP " + percent(cfg.passiveDouble(pc, id, "threshold", 0.80))
-                        + " · ×" + number(cfg.passiveDouble(pc, id, "multiplier", 1.20));
-            case "grace" -> "×" + number(cfg.passiveDouble(pc, id, "multiplier", 1.15))
-                    + " к исходящему лечению";
+                "порог HP " + percent(cfg.passiveDouble(pc, id, "threshold", 0.80)) + " · ×"
+                        + number(cfg.passiveDouble(pc, id, "multiplier", 1.20));
+            case "grace" -> "×" + number(cfg.passiveDouble(pc, id, "multiplier", 1.15)) + " к исходящему лечению";
             case "mana_soaked" ->
                 "порог маны " + number(cfg.passiveDouble(pc, id, "threshold", 50.0))
                         + " · −" + percent(cfg.passiveDouble(pc, id, "reduction", 0.15))
                         + " входящего урона";
             case "poisoned_blades" -> {
-                String dot = plugin.getConfig().getString(
-                        "classes." + pc.name() + ".passives." + id + ".dot", "poison_passive");
+                String dot = plugin.getConfig()
+                        .getString("classes." + pc.name() + ".passives." + id + ".dot", "poison_passive");
                 yield percent(cfg.passiveDouble(pc, id, "chance", 0.30))
                         + " шанс · DoT " + (dot == null ? "poison_passive" : dot)
                         + " · КД " + cfg.passiveInt(pc, id, "cooldown-seconds", 3) + " с";
             }
-            case "sadism" -> "+" + number(cfg.passiveDouble(pc, id, "bonus", 3.0))
-                    + " урона со спины · КД " + cfg.passiveInt(pc, id, "cooldown-seconds", 2) + " с";
+            case "sadism" ->
+                    "+" + number(cfg.passiveDouble(pc, id, "bonus", 3.0)) + " урона со спины · КД "
+                            + cfg.passiveInt(pc, id, "cooldown-seconds", 2) + " с";
             case "black_mass" ->
                 percent(cfg.passiveDouble(pc, id, "lifesteal", 0.0666)) + " lifesteal · "
                         + percent(cfg.passiveDouble(pc, id, "reflect", 0.0666))
