@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.classsystem;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.PluginManager;
@@ -19,12 +21,12 @@ public final class ClassProvider {
     private final ClassCache cache = new ClassCache();
     private final LuckPermsBackend backend;
 
-    public ClassProvider(RaskolClasses plugin) {
+    public ClassProvider(RaskolClasses plugin, ClassBaselineStorage baselineStorage) {
         LuckPermsBackend resolved = null;
         PluginManager pluginManager = plugin.getServer().getPluginManager();
         if (pluginManager.getPlugin("LuckPerms") != null) {
             try {
-                resolved = new LuckPermsBackend(this, plugin);
+                resolved = new LuckPermsBackend(this, plugin, baselineStorage);
             } catch (NoClassDefFoundError | Exception e) {
                 plugin.getLogger().warning("LuckPerms API недоступен: " + e.getMessage());
                 resolved = null;
@@ -41,6 +43,36 @@ public final class ClassProvider {
     /** Источник класса для диагностики: LuckPerms — каноническая группа. */
     public String sourceOf() {
         return backend != null ? "lp" : "off";
+    }
+
+    /** Resolves the current authoritative LuckPerms state without guessing on conflicts. */
+    public ClassGroupResolver.Resolution resolveDetailed(Player player) {
+        UUID id = player.getUniqueId();
+        if (backend == null) {
+            cache.put(id, null);
+            return ClassGroupResolver.resolve(null, List.of());
+        }
+        ClassGroupResolver.Resolution resolution = backend.resolveDetailed(player);
+        cache.put(id, resolution.playerClass());
+        return resolution;
+    }
+
+    /** Runs class-scoped cleanup before ResourceService restores a player's saved resource. */
+    public CompletableFuture<Boolean> prepareClassReconciliation(
+            UUID playerId, ClassGroupResolver.Resolution resolution) {
+        return backend == null
+                ? CompletableFuture.completedFuture(false)
+                : backend.prepareClassReconciliation(playerId, resolution);
+    }
+
+    /** Commits the new baseline only after specialization reconciliation and required cleanup succeeded. */
+    public void completeClassReconciliation(
+            UUID playerId,
+            ClassGroupResolver.Resolution resolution,
+            CompletableFuture<Boolean> cleanupCompletion) {
+        if (backend != null) {
+            backend.completeClassReconciliation(playerId, resolution, cleanupCompletion);
+        }
     }
 
     public PlayerClass getClassOf(Player player) {
