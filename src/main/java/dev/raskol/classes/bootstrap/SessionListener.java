@@ -112,8 +112,7 @@ public final class SessionListener implements Listener {
                 if (!reconcileSucceeded) {
                     plugin.getClassProvider().abortClassReconciliation(playerId, resolution, cleanup);
                 }
-                finishJoinReconciliation(
-                        player, resolution, cleanup, reconcileSucceeded, restoreResourceAfterward);
+                finishJoinReconciliation(player, resolution, cleanup, reconcileSucceeded, restoreResourceAfterward);
             });
         });
     }
