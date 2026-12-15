@@ -114,7 +114,8 @@ public final class ClassBaselineStorage {
     private static void rejectUnknownKeys(ConfigurationSection section, java.util.Set<String> allowed, String context) {
         for (String key : section.getKeys(false)) {
             if (!allowed.contains(key)) {
-                throw new IllegalStateException("Неизвестное поле " + key + " в " + FILE_NAME + " (" + context + "); запись запрещена");
+                throw new IllegalStateException(
+                        "Неизвестное поле " + key + " в " + FILE_NAME + " (" + context + "); запись запрещена");
             }
         }
     }
