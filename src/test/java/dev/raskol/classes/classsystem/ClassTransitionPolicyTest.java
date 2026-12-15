@@ -42,7 +42,8 @@ class ClassTransitionPolicyTest {
 
     @Test
     void authoritativeNoClassAfterKnownClassRequiresCleanup() {
-        ClassGroupResolver.Resolution current = ClassGroupResolver.resolve("default", List.of("default"));
+        ClassGroupResolver.Resolution current =
+                ClassGroupResolver.resolve("default", List.of("default"));
 
         assertEquals(
                 ClassTransitionPolicy.Decision.CLEANUP,
@@ -63,7 +64,8 @@ class ClassTransitionPolicyTest {
     void unavailableLuckPermsSnapshotDoesNotTriggerCleanup() {
         assertEquals(
                 ClassTransitionPolicy.Decision.SKIP,
-                ClassTransitionPolicy.decide(true, PlayerClass.WARRIOR, ClassGroupResolver.unavailable()));
+                ClassTransitionPolicy.decide(
+                        true, PlayerClass.WARRIOR, ClassGroupResolver.unavailable()));
     }
 
     @Test
