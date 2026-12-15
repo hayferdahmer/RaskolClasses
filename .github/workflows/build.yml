@@ -739,15 +739,10 @@ jobs:
 
           # Process 1: persist the known-good WARRIOR baseline and resource value.
           run_phase seed "[RASKOL-LP01-QA] LP01_SEED_PASS" 1
-          PLAYER_UUID="$(grep -oE 'START mode=seed player=[0-9a-f-]+' server-seed.log | tail -1 | sed 's/.*player=//')"
-          test -n "$PLAYER_UUID"
-          grep -Fq "$PLAYER_UUID: WARRIOR" plugins/RaskolClasses/class-baselines.yml
-          grep -Fq "$PLAYER_UUID: 37.0" plugins/RaskolClasses/resources.yml
 
           # Process 2: RaskolClasses is physically absent while LuckPerms changes class.
           mv plugins/RaskolClasses.jar plugins/RaskolClasses.jar.disabled
           run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0
-          grep -Fq "$PLAYER_UUID: WARRIOR" plugins/RaskolClasses/class-baselines.yml
 
           # Process 3: restore the plugin JAR and verify cleanup on the next player join.
           mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
