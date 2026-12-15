@@ -56,7 +56,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             fail("Unexpected RaskolClasses presence for mode " + mode);
             return;
         }
-        if (!"seed".equals(mode) && !"transition".equals(mode) && !"verify".equals(mode) && !"life01".equals(mode)) {
+        if (!"seed".equals(mode) && !"transition".equals(mode) && !"verify".equals(mode) && !"life01".equals(mode) && !"verify-corrupt".equals(mode)) {
             fail("Unknown mode " + mode);
             return;
         }
@@ -167,7 +167,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 return;
             }
             getLogger().info(PREFIX + " LP01_OFFLINE_TRANSITION_PASS"
-                    + " primaryGroupChange=class_mage"
+                    + " primaryGroupChange=" + System.getProperty("raskol.lp01.target", "class_mage")
                     + " durableBaselineStill=WARRIOR"
                     + " player=" + playerId);
             finishAndShutdown();
