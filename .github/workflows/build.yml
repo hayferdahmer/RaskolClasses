@@ -589,9 +589,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mvn -B -f tools/lp01-qa/pom.xml compile
-          jar --create --file tools/lp01-qa/target/paper-lp01-qa-1.0.0.jar -C tools/lp01-qa/target/classes .
-          test -f tools/lp01-qa/target/paper-lp01-qa-1.0.0.jar
+          PLUGIN_JAR="$(find "$GITHUB_WORKSPACE/artifacts" -maxdepth 1 -name 'raskol-classes-*.jar' -print -quit)"
+          test -n "$PLUGIN_JAR"
+          for attempt in 1 2 3; do
+            echo "LP-01 QA Maven build attempt ${attempt}/3"
+            set +e
+            mvn -B -f tools/paper-qa/pom.xml package "-Draskol.jar=$PLUGIN_JAR" 2>&1 | tee /tmp/lp01-paper-qa-maven.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then
+              break
+            fi
+            if ! grep -Eqi 'HTTP Status: 429|status 429|Too Many Requests' /tmp/lp01-paper-qa-maven.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit "$status"
+            fi
+            sleep $((attempt * 15))
+          done
+          cp tools/paper-qa/lp01-plugin.yml tools/paper-qa/target/classes/plugin.yml
+          jar --create --file tools/paper-qa/target/paper-lp01-qa.jar -C tools/paper-qa/target/classes .
+          test -f tools/paper-qa/target/paper-lp01-qa.jar
 
       - name: Prepare isolated Paper server with LuckPerms
         shell: bash
@@ -601,7 +620,7 @@ jobs:
           cp artifacts/raskol-classes-*.jar runtime/plugins/RaskolClasses.jar
           cp src/main/resources/config.yml runtime/plugins/RaskolClasses/config.yml
           cp LuckPerms.jar runtime/plugins/LuckPerms.jar
-          cp tools/lp01-qa/target/paper-lp01-qa-1.0.0.jar runtime/plugins/RaskolLp01QA.jar
+          cp tools/paper-qa/target/paper-lp01-qa.jar runtime/plugins/RaskolLp01QA.jar
           printf 'eula=true\n' > runtime/eula.txt
           cat > runtime/server.properties <<'PROPERTIES'
           online-mode=false
