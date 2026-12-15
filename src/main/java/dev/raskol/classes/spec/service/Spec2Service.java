@@ -492,8 +492,10 @@ public final class Spec2Service {
             return ResetAllResult.NO_RANKS;
         }
         if (!free) {
-            int cost = plugin.getConfig().getInt("spec2.respec-base-cost", 250)
-                    + plugin.getConfig().getInt("spec2.respec-per-level", 10) * spent;
+            int cost = specializationResetCost(
+                    spent,
+                    plugin.getConfig().getInt("spec2.respec-base-cost", 250),
+                    plugin.getConfig().getInt("spec2.respec-per-level", 10));
             if (!economy.available()) {
                 return ResetAllResult.NO_ECONOMY;
             }
