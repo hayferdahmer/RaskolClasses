@@ -15,9 +15,7 @@ public final class ClassTransitionPolicy {
     private ClassTransitionPolicy() {}
 
     public static Decision decide(
-            boolean baselineAvailable,
-            PlayerClass previous,
-            ClassGroupResolver.Resolution current) {
+            boolean baselineAvailable, PlayerClass previous, ClassGroupResolver.Resolution current) {
         if (!baselineAvailable || current == null || !current.authoritative()) {
             return Decision.SKIP;
         }
