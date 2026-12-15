@@ -39,6 +39,10 @@ public final class SessionListener implements Listener {
         plugin.getResists().clear(quitUuid);
         plugin.getAttributes().clear(quitUuid);
         plugin.getSpec2Service().clear(quitUuid);
+        // Классовые proc-кулдауны и незавершённые proc-reservations не переживают сессию.
+        if (plugin.getPassives() != null) {
+            plugin.getPassives().clear(quitUuid);
+        }
         // 1.14.7 (Sprint 4, P1-3): GUI-сессия книги не переживает выход
         TalentsTab.clearSession(quitUuid);
         SpecsTab.clearSession(quitUuid);
