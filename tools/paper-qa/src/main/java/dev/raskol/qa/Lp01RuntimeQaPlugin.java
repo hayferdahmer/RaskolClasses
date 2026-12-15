@@ -3,8 +3,13 @@
 package dev.raskol.qa;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
@@ -14,6 +19,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.Plugin;
+
+import dev.raskol.classes.RaskolClasses;
+import dev.raskol.classes.bootstrap.SessionListener;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -47,7 +55,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             fail("Unexpected RaskolClasses presence for mode " + mode);
             return;
         }
-        if (!"seed".equals(mode) && !"transition".equals(mode) && !"verify".equals(mode)) {
+        if (!"seed".equals(mode) && !"transition".equals(mode) && !"verify".equals(mode) && !"life01".equals(mode)) {
             fail("Unknown mode " + mode);
             return;
         }
@@ -91,6 +99,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 case "seed" -> tickSeed();
                 case "transition" -> tickTransition();
                 case "verify" -> tickVerify();
+                case "life01" -> tickLife01();
                 default -> fail("Unsupported mode " + mode);
             }
         } catch (Exception exception) {
@@ -219,6 +228,114 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                     + " player=" + playerId);
             finishAndShutdown();
         }
+    }
+
+    /**
+     * LIFE-01: an already-online player is reconciled during plugin startup,
+     * then the durable resource value is restored exactly once. A pending reset
+     * must take precedence over the stored value.
+     */
+    private void tickLife01() throws Exception {
+        Object raskol = requireRaskol();
+        Object resources = raskol.getClass().getMethod("getResources").invoke(raskol);
+
+        if (phase == 1) {
+            if (ticks == 1) {
+                runConsole("lp creategroup class_warrior");
+                runConsole("lp group class_warrior setweight 15");
+                runConsole("lp user " + playerId + " parent set class_warrior");
+            }
+            if (!"WARRIOR".equals(baselineClass())) {
+                return;
+            }
+            phase = 2;
+            ticks = 0;
+            return;
+        }
+
+        if (phase == 2) {
+            if (ticks == 1) {
+                invoke(resources, "add", new Class<?>[] {UUID.class, double.class}, playerId, 47.0);
+                invoke(resources, "saveAll", new Class<?>[0]);
+            }
+            if (loadRaskolFile("resources.yml").getDouble(playerId.toString(), 0.0) < 46.0) {
+                return;
+            }
+
+            removeRuntimeResourceState(resources);
+            SessionListener sessions = new SessionListener((RaskolClasses) raskol);
+            sessions.resyncOnline();
+            sessions.resyncOnline();
+            phase = 3;
+            ticks = 0;
+            return;
+        }
+
+        if (phase == 3) {
+            double restored = runtimeResourceValue(resources);
+            if (restored < 46.0) {
+                return;
+            }
+            if (Math.abs(restored - 47.0) > 0.0001) {
+                fail("Repeated resyncOnline changed restored resource: " + restored);
+                return;
+            }
+            getLogger().info("[RASKOL-LIFE01-QA] LIFE01_ONLINE_RESTORE_PASS"
+                    + " value=" + restored
+                    + " repeatedResync=idempotent"
+                    + " player=" + playerId);
+            Object result = invoke(
+                    resources, "markResetOnJoinAndPersist", new Class<?>[] {UUID.class}, playerId);
+            ((CompletableFuture<?>) result).get(5, TimeUnit.SECONDS);
+            phase = 4;
+            ticks = 0;
+            return;
+        }
+
+        if (phase == 4) {
+            new SessionListener((RaskolClasses) raskol).resyncOnline();
+            phase = 5;
+            ticks = 0;
+            return;
+        }
+
+        if (phase == 5) {
+            double restored = runtimeResourceValue(resources);
+            boolean pending = loadRaskolFile("resources.yml")
+                    .getBoolean("pending-resets." + playerId, false);
+            if (restored > 0.0001 || pending) {
+                return;
+            }
+            getLogger().info("[RASKOL-LIFE01-QA] LIFE01_PENDING_RESET_PASS"
+                    + " value=" + restored
+                    + " pendingMarker=" + pending
+                    + " player=" + playerId);
+            getLogger().info("[RASKOL-LIFE01-QA] LIFE01_RUNTIME_PASS"
+                    + " onlineRestore=true"
+                    + " repeatedRestore=idempotent"
+                    + " pendingResetWins=true");
+            finishAndShutdown();
+        }
+    }
+
+    private void removeRuntimeResourceState(Object resources) throws Exception {
+        Field statesField = resources.getClass().getDeclaredField("states");
+        statesField.setAccessible(true);
+        ((Map<?, ?>) statesField.get(resources)).remove(playerId);
+
+        Field restoredField = resources.getClass().getDeclaredField("restoredPlayers");
+        restoredField.setAccessible(true);
+        ((Set<?>) restoredField.get(resources)).remove(playerId);
+    }
+
+    private double runtimeResourceValue(Object resources) throws Exception {
+        Field statesField = resources.getClass().getDeclaredField("states");
+        statesField.setAccessible(true);
+        Object state = ((Map<?, ?>) statesField.get(resources)).get(playerId);
+        if (state == null) {
+            return -1.0;
+        }
+        return ((Number) state.getClass().getMethod("getValue").invoke(state)).doubleValue();
     }
 
     private boolean requireRaskolAbsent() {
