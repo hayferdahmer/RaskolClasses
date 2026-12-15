@@ -127,7 +127,7 @@ public final class SessionListener implements Listener {
         java.util.concurrent.CompletableFuture<Boolean> baseline = reconcileSucceeded
                 ? plugin.getClassProvider().completeClassReconciliation(player.getUniqueId(), resolution, cleanup)
                 : java.util.concurrent.CompletableFuture.completedFuture(false);
-        baseline.whenComplete((saved, error) -> runOnMainThread(() -> {
+        baseline.whenComplete((saved, error) -> runOnNextTick(() -> {
             if (restoreResourceAfterward && player.isOnline()) {
                 plugin.getResources().restoreDeferredJoin(player);
             }
@@ -137,6 +137,19 @@ public final class SessionListener implements Listener {
                                 + "; baseline не продвинут");
             }
         }));
+    }
+
+    /** ResourceService's normal-priority join handler must observe the deferral gate first. */
+    private void runOnNextTick(Runnable task) {
+        try {
+            plugin.getServer().getScheduler().runTask(plugin, task);
+        } catch (RuntimeException exception) {
+            plugin.getLogger()
+                    .log(
+                            java.util.logging.Level.WARNING,
+                            "Class Lock: не удалось отложить завершение join reconciliation",
+                            exception);
+        }
     }
 
     private void runOnMainThread(Runnable task) {
