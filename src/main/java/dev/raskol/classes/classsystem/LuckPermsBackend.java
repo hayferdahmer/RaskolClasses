@@ -282,6 +282,7 @@ public final class LuckPermsBackend {
                                 java.util.logging.Level.SEVERE,
                                 "Не удалось согласовать специализацию после смены class-группы " + uuid,
                                 exception);
+                abortClassReconciliation(uuid, resolution, cleanup);
                 return;
             }
             completeClassReconciliation(uuid, resolution, cleanup);
@@ -404,6 +405,26 @@ public final class LuckPermsBackend {
                         scheduleQueuedReconciliation(uuid, queued);
                     }
                 });
+    }
+
+    /** Снимает незавершённую попытку, если Spec2 reconciliation завершился исключением. */
+    public void abortClassReconciliation(
+            UUID uuid, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanup) {
+        if (uuid == null || resolution == null || cleanup == null) {
+            return;
+        }
+        ReconciliationAttempt attempt = activeReconciliations.get(uuid);
+        if (attempt == null
+                || attempt.status() != resolution.status()
+                || attempt.targetClass() != resolution.playerClass()
+                || attempt.cleanup() != cleanup) {
+            return;
+        }
+        activeReconciliations.remove(uuid, attempt);
+        ClassGroupResolver.Resolution queued = queuedReconciliations.remove(uuid);
+        if (queued != null) {
+            scheduleQueuedReconciliation(uuid, queued);
+        }
     }
 
     /** Выполняет отложенное последнее наблюдение после завершения текущего UUID-перехода. */
