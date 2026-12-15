@@ -284,13 +284,12 @@ public final class SpecsTab implements BookTabView {
             return null;
         }
         return switch (role) {
-            case FIGHTER ->
-                    "Пассив: +" + rolePercent(plugin, "FIGHTER.damage-mult", 0.02) + "% урона";
-            case TANK -> "Пассив: +" + rolePercent(plugin, "TANK.cc-resist", 0.05)
-                    + "% ccResist, +" + rolePercent(plugin, "TANK.heal-received", 0.05)
-                    + "% получаемого лечения";
-            case HEALER -> "Пассив: +" + rolePercent(plugin, "HEALER.heal-mult", 0.05)
-                    + "% исходящего лечения";
+            case FIGHTER -> "Пассив: +" + rolePercent(plugin, "FIGHTER.damage-mult", 0.02) + "% урона";
+            case TANK ->
+                    "Пассив: +" + rolePercent(plugin, "TANK.cc-resist", 0.05)
+                            + "% ccResist, +" + rolePercent(plugin, "TANK.heal-received", 0.05)
+                            + "% получаемого лечения";
+            case HEALER -> "Пассив: +" + rolePercent(plugin, "HEALER.heal-mult", 0.05) + "% исходящего лечения";
         };
     }
 
