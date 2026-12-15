@@ -49,7 +49,8 @@ class ClassTransitionPolicyTest {
         ClassGroupResolver.Resolution current =
                 ClassGroupResolver.resolve("class_mage", List.of("class_mage", "class_warrior"));
 
-        assertEquals(ClassTransitionPolicy.Decision.SKIP, ClassTransitionPolicy.decide(true, PlayerClass.WARRIOR, current));
+        assertEquals(
+                ClassTransitionPolicy.Decision.SKIP, ClassTransitionPolicy.decide(true, PlayerClass.WARRIOR, current));
     }
 
     @Test
