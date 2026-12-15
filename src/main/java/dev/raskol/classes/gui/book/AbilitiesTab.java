@@ -80,7 +80,9 @@ public final class AbilitiesTab implements BookTabView {
                 meta.displayName(Component.text("Пока нет доступных способностей", NamedTextColor.GRAY));
                 meta.lore(List.of(
                         Component.empty(),
-                        Component.text("Для этого класса ещё не настроены способности или установки.", NamedTextColor.DARK_GRAY)));
+                        Component.text(
+                                "Для этого класса ещё не настроены способности или установки.",
+                                NamedTextColor.DARK_GRAY)));
             });
             ctx.inv().setItem(BookSlots.SLOT_INSTALL, empty);
         }
@@ -178,8 +180,6 @@ public final class AbilitiesTab implements BookTabView {
         player.sendMessage(Component.text(
                 "Инвентарь заполнен: свиток выброшен рядом с тобой.", NamedTextColor.YELLOW));
     }
-
-
 
     private ItemStack abilityItem(RaskolClasses plugin, Player player, PlayerClass pc, AbilityDef def) {
         return abilityItem(plugin, player, pc, def, false);
