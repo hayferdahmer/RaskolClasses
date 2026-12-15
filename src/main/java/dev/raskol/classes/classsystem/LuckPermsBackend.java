@@ -77,7 +77,12 @@ public final class LuckPermsBackend {
         if (api == null || player == null) {
             return ClassGroupResolver.resolve(null, List.of());
         }
-        return resolveUser(api.getUserManager().getUser(player.getUniqueId()));
+        ClassGroupResolver.Resolution resolution =
+                resolveUser(api.getUserManager().getUser(player.getUniqueId()));
+        // Seed the baseline on the first successful class lookup as well as on LP
+        // recalculation events, so a later group change is not mistaken for first sighting.
+        lastClass.putIfAbsent(player.getUniqueId(), new ClassState(resolution.playerClass()));
+        return resolution;
     }
 
     /** Резолв по LP-User; работает и для офлайн-событий. */
