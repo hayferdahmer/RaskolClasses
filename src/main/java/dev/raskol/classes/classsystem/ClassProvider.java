@@ -50,7 +50,7 @@ public final class ClassProvider {
         UUID id = player.getUniqueId();
         if (backend == null) {
             cache.put(id, null);
-            return ClassGroupResolver.resolve(null, List.of());
+            return ClassGroupResolver.unavailable();
         }
         ClassGroupResolver.Resolution resolution = backend.resolveDetailed(player);
         cache.put(id, resolution.playerClass());
@@ -84,7 +84,7 @@ public final class ClassProvider {
 
         if (backend != null) {
             ClassGroupResolver.Resolution resolution = backend.resolveDetailed(player);
-            if (resolution.status() == ClassGroupResolver.Status.CONFLICT) {
+            if (!resolution.authoritative()) {
                 cache.put(id, null);
                 return null;
             }
