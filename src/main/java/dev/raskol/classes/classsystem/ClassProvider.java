@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 package dev.raskol.classes.classsystem;
 
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -21,12 +20,12 @@ public final class ClassProvider {
     private final ClassCache cache = new ClassCache();
     private final LuckPermsBackend backend;
 
-    public ClassProvider(RaskolClasses plugin, ClassBaselineStorage baselineStorage) {
+    public ClassProvider(RaskolClasses plugin) {
         LuckPermsBackend resolved = null;
         PluginManager pluginManager = plugin.getServer().getPluginManager();
         if (pluginManager.getPlugin("LuckPerms") != null) {
             try {
-                resolved = new LuckPermsBackend(this, plugin, baselineStorage);
+                resolved = new LuckPermsBackend(this, plugin);
             } catch (NoClassDefFoundError | Exception e) {
                 plugin.getLogger().warning("LuckPerms API недоступен: " + e.getMessage());
                 resolved = null;
@@ -126,6 +125,12 @@ public final class ClassProvider {
 
     public void invalidate(UUID playerId) {
         cache.invalidate(playerId);
+    }
+
+    public CompletableFuture<Boolean> saveClassBaselineIfDirty() {
+        return backend == null
+                ? CompletableFuture.completedFuture(true)
+                : backend.saveClassBaselineIfDirty();
     }
 
     public void forget(UUID playerId) {
