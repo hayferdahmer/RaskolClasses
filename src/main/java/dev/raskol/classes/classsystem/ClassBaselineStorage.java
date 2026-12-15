@@ -67,14 +67,14 @@ public final class ClassBaselineStorage {
             YamlConfiguration yaml = loaded.configuration();
             rejectUnknownKeys(yaml, java.util.Set.of("schema-version", PLAYERS_PATH), "root");
             Object rawVersion = yaml.get("schema-version");
-            if (!(rawVersion instanceof Number number)
-                    || number.doubleValue() != SCHEMA_VERSION) {
+            if (!(rawVersion instanceof Number number) || number.doubleValue() != SCHEMA_VERSION) {
                 throw new IllegalStateException("Неподдерживаемая schema-version в " + FILE_NAME);
             }
 
             ConfigurationSection players = yaml.getConfigurationSection(PLAYERS_PATH);
             if (yaml.contains(PLAYERS_PATH) && players == null) {
-                throw new IllegalStateException("Раздел players в " + FILE_NAME + " должен быть YAML-разделом");
+                throw new IllegalStateException(
+                        "Раздел players в " + FILE_NAME + " должен быть YAML-разделом");
             }
             if (players == null) {
                 return;
@@ -85,12 +85,14 @@ public final class ClassBaselineStorage {
                 try {
                     uuid = UUID.fromString(rawUuid);
                 } catch (IllegalArgumentException exception) {
-                    throw new IllegalStateException("Некорректный UUID в " + FILE_NAME + ": " + rawUuid, exception);
+                    throw new IllegalStateException(
+                            "Некорректный UUID в " + FILE_NAME + ": " + rawUuid, exception);
                 }
 
                 Object rawClass = players.get(rawUuid);
                 if (!(rawClass instanceof String className)) {
-                    throw new IllegalStateException("Baseline класса игрока " + rawUuid + " должен быть строкой");
+                    throw new IllegalStateException(
+                            "Baseline класса игрока " + rawUuid + " должен быть строкой");
                 }
 
                 PlayerClass playerClass;
@@ -173,7 +175,8 @@ public final class ClassBaselineStorage {
                 }
             }
             if (!Boolean.TRUE.equals(successful)) {
-                logger.severe("ClassBaselineStorage: не удалось сохранить class-baselines.yml; baseline останется dirty");
+                logger.severe(
+                        "ClassBaselineStorage: не удалось сохранить class-baselines.yml; baseline останется dirty");
             }
             return Boolean.TRUE.equals(successful);
         });
