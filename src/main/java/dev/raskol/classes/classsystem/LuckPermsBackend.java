@@ -113,8 +113,9 @@ public final class LuckPermsBackend {
                 return resolveUser(user);
             });
         } catch (RuntimeException exception) {
-            plugin.getLogger().warning("Не удалось запустить загрузку LuckPerms user для " + playerId
-                    + ": " + exception.getMessage());
+            plugin.getLogger()
+                    .warning("Не удалось запустить загрузку LuckPerms user для " + playerId + ": "
+                            + exception.getMessage());
             return CompletableFuture.completedFuture(ClassGroupResolver.unavailable());
         }
     }
@@ -462,8 +463,11 @@ public final class LuckPermsBackend {
                 }
             });
         } catch (RuntimeException exception) {
-            plugin.getLogger().log(java.util.logging.Level.WARNING,
-                    "Не удалось поставить повторную class reconciliation в очередь для " + uuid, exception);
+            plugin.getLogger()
+                    .log(
+                            java.util.logging.Level.WARNING,
+                            "Не удалось поставить повторную class reconciliation в очередь для " + uuid,
+                            exception);
         }
     }
 
