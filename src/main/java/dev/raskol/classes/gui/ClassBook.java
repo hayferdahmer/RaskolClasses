@@ -97,7 +97,13 @@ public final class ClassBook implements InventoryHolder {
 
     public void refresh(RaskolClasses plugin, Player player) {
         PlayerClass pc = plugin.getClassProvider().getClassOf(player);
-        if (!classMatches(renderedClass, pc) || inventory == null) {
+        if (inventory == null) {
+            return;
+        }
+        if (!classMatches(renderedClass, pc)) {
+            player.closeInventory();
+            player.sendMessage(Component.text(
+                    "Класс изменился. Книга закрыта — открой её заново.", NamedTextColor.YELLOW));
             return;
         }
         fill(plugin, player, pc);
