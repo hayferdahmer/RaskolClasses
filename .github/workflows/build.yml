@@ -984,7 +984,7 @@ jobs:
   # -----------------------------------------------------------
   signing-verification:
     name: RIPS Official Signing Check
-    needs: [build, code-quality, paper-runtime-qa, paper-lp01-qa]
+    needs: [build, code-quality, paper-runtime-qa, paper-lp01-qa, paper-life01-qa]
     if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.16.0')
     runs-on: ubuntu-24.04
     environment:
@@ -1102,7 +1102,7 @@ jobs:
   # -----------------------------------------------------------
   release:
     name: Signed Release Publication
-    needs: [build, code-quality, paper-runtime-qa, paper-lp01-qa]
+    needs: [build, code-quality, paper-runtime-qa, paper-lp01-qa, paper-life01-qa]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     environment:
