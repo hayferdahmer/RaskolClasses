@@ -45,6 +45,14 @@ public final class SpecsTab implements BookTabView {
     private static final long RESET_ARM_MILLIS = 30_000L;
     private static final Map<UUID, Long> RESET_ARM = new ConcurrentHashMap<>();
 
+    static void armResetConfirmation(UUID uuid, long timestamp) {
+        RESET_ARM.put(uuid, timestamp);
+    }
+
+    static boolean hasPendingResetConfirmation(UUID uuid) {
+        return RESET_ARM.containsKey(uuid);
+    }
+
     public static void clearSession(UUID uuid) {
         if (uuid != null) {
             RESET_ARM.remove(uuid);
@@ -95,7 +103,7 @@ public final class SpecsTab implements BookTabView {
             Long armed = RESET_ARM.get(uuid);
             long now = System.currentTimeMillis();
             if (armed == null || now - armed > RESET_ARM_MILLIS) {
-                RESET_ARM.put(uuid, now);
+                armResetConfirmation(uuid, now);
                 player.sendMessage(Component.text(
                         "Смена специализации взведена: ПКМ по кристаллу ещё раз в течение 30 секунд. "
                                 + "Будут очищены ранги всех деревьев.",
