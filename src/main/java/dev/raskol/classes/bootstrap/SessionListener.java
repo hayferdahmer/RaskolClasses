@@ -102,6 +102,9 @@ public final class SessionListener implements Listener {
                     plugin.getLogger().log(java.util.logging.Level.SEVERE,
                             "Не удалось согласовать Spec2 после проверки класса " + playerId, exception);
                 }
+                if (!reconcileSucceeded) {
+                    plugin.getClassProvider().abortClassReconciliation(playerId, resolution, cleanup);
+                }
                 finishJoinReconciliation(player, resolution, cleanup,
                         reconcileSucceeded, restoreResourceAfterward);
             });
