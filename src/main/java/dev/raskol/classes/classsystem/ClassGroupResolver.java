@@ -14,6 +14,7 @@ import java.util.TreeSet;
 public final class ClassGroupResolver {
 
     public enum Status {
+        UNAVAILABLE,
         NO_CLASS,
         RESOLVED,
         CONFLICT
@@ -23,11 +24,19 @@ public final class ClassGroupResolver {
         public Resolution {
             classGroups = Set.copyOf(classGroups);
         }
+
+        public boolean authoritative() {
+            return status == Status.NO_CLASS || status == Status.RESOLVED;
+        }
     }
 
     private static final String PREFIX = "class_";
 
     private ClassGroupResolver() {}
+
+    public static Resolution unavailable() {
+        return new Resolution(Status.UNAVAILABLE, null, Set.of());
+    }
 
     public static Resolution resolve(String primaryGroup, Collection<String> inheritedGroupNames) {
         String primary = normalize(primaryGroup);
