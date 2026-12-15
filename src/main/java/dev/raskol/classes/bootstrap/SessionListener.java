@@ -83,8 +83,9 @@ public final class SessionListener implements Listener {
                     return;
                 }
                 if (loadError != null || resolution == null) {
-                    plugin.getLogger().warning("Class Lock: не удалось разрешить LuckPerms state для "
-                            + playerId + "; destructive cleanup пропущен");
+                    plugin.getLogger()
+                            .warning("Class Lock: не удалось разрешить LuckPerms state для " + playerId
+                                    + "; destructive cleanup пропущен");
                     finishJoinReconciliation(player, null,
                             java.util.concurrent.CompletableFuture.completedFuture(false),
                             false, restoreResourceAfterward);
@@ -99,14 +100,17 @@ public final class SessionListener implements Listener {
                     plugin.getHpSync().sync(player);
                     reconcileSucceeded = true;
                 } catch (RuntimeException exception) {
-                    plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                            "Не удалось согласовать Spec2 после проверки класса " + playerId, exception);
+                    plugin.getLogger()
+                            .log(
+                                    java.util.logging.Level.SEVERE,
+                                    "Не удалось согласовать Spec2 после проверки класса " + playerId,
+                                    exception);
                 }
                 if (!reconcileSucceeded) {
                     plugin.getClassProvider().abortClassReconciliation(playerId, resolution, cleanup);
                 }
-                finishJoinReconciliation(player, resolution, cleanup,
-                        reconcileSucceeded, restoreResourceAfterward);
+                finishJoinReconciliation(
+                        player, resolution, cleanup, reconcileSucceeded, restoreResourceAfterward);
             });
         });
     }
@@ -125,8 +129,9 @@ public final class SessionListener implements Listener {
                 plugin.getResources().restoreDeferredJoin(player);
             }
             if (error != null || !Boolean.TRUE.equals(saved)) {
-                plugin.getLogger().warning("Class Lock: reconciliation не подтверждён для "
-                        + player.getUniqueId() + "; baseline не продвинут");
+                plugin.getLogger()
+                        .warning("Class Lock: reconciliation не подтверждён для " + player.getUniqueId()
+                                + "; baseline не продвинут");
             }
         }));
     }
@@ -139,8 +144,11 @@ public final class SessionListener implements Listener {
                 plugin.getServer().getScheduler().runTask(plugin, task);
             }
         } catch (RuntimeException exception) {
-            plugin.getLogger().log(java.util.logging.Level.WARNING,
-                    "Class Lock: не удалось вернуть reconciliation на основной поток", exception);
+            plugin.getLogger()
+                    .log(
+                            java.util.logging.Level.WARNING,
+                            "Class Lock: не удалось вернуть reconciliation на основной поток",
+                            exception);
         }
     }
 }
