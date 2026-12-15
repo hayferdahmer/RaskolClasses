@@ -14,9 +14,7 @@ class ClassTransitionPolicyTest {
     void firstKnownClassSeedsBaselineWithoutCleanup() {
         ClassGroupResolver.Resolution current = ClassGroupResolver.resolve("class_mage", List.of("class_mage"));
 
-        assertEquals(
-                ClassTransitionPolicy.Decision.INITIALIZE,
-                ClassTransitionPolicy.decide(true, null, current));
+        assertEquals(ClassTransitionPolicy.Decision.INITIALIZE, ClassTransitionPolicy.decide(true, null, current));
     }
 
     @Test
@@ -51,9 +49,7 @@ class ClassTransitionPolicyTest {
         ClassGroupResolver.Resolution current =
                 ClassGroupResolver.resolve("class_mage", List.of("class_mage", "class_warrior"));
 
-        assertEquals(
-                ClassTransitionPolicy.Decision.SKIP,
-                ClassTransitionPolicy.decide(true, PlayerClass.WARRIOR, current));
+        assertEquals(ClassTransitionPolicy.Decision.SKIP, ClassTransitionPolicy.decide(true, PlayerClass.WARRIOR, current));
     }
 
     @Test
@@ -65,11 +61,8 @@ class ClassTransitionPolicyTest {
 
     @Test
     void corruptBaselineStorageDoesNotTriggerCleanupOrInitialization() {
-        ClassGroupResolver.Resolution current =
-                ClassGroupResolver.resolve("class_mage", List.of("class_mage"));
+        ClassGroupResolver.Resolution current = ClassGroupResolver.resolve("class_mage", List.of("class_mage"));
 
-        assertEquals(
-                ClassTransitionPolicy.Decision.SKIP,
-                ClassTransitionPolicy.decide(false, null, current));
+        assertEquals(ClassTransitionPolicy.Decision.SKIP, ClassTransitionPolicy.decide(false, null, current));
     }
 }
