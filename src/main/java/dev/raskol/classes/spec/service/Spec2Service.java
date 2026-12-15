@@ -536,8 +536,10 @@ public final class Spec2Service {
 
         int spent = spentGlobal(uuid);
         if (!free && spent > 0) {
-            int cost = plugin.getConfig().getInt("spec2.respec-base-cost", 250)
-                    + plugin.getConfig().getInt("spec2.respec-per-level", 10) * spent;
+            int cost = specializationResetCost(
+                    spent,
+                    plugin.getConfig().getInt("spec2.respec-base-cost", 250),
+                    plugin.getConfig().getInt("spec2.respec-per-level", 10));
             if (!economy.available()) {
                 return ResetSpecializationResult.NO_ECONOMY;
             }
