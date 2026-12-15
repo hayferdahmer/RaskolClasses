@@ -73,8 +73,7 @@ public final class ClassBaselineStorage {
 
             ConfigurationSection players = yaml.getConfigurationSection(PLAYERS_PATH);
             if (yaml.contains(PLAYERS_PATH) && players == null) {
-                throw new IllegalStateException(
-                        "Раздел players в " + FILE_NAME + " должен быть YAML-разделом");
+                throw new IllegalStateException("Раздел players в " + FILE_NAME + " должен быть YAML-разделом");
             }
             if (players == null) {
                 return;
@@ -85,14 +84,12 @@ public final class ClassBaselineStorage {
                 try {
                     uuid = UUID.fromString(rawUuid);
                 } catch (IllegalArgumentException exception) {
-                    throw new IllegalStateException(
-                            "Некорректный UUID в " + FILE_NAME + ": " + rawUuid, exception);
+                    throw new IllegalStateException("Некорректный UUID в " + FILE_NAME + ": " + rawUuid, exception);
                 }
 
                 Object rawClass = players.get(rawUuid);
                 if (!(rawClass instanceof String className)) {
-                    throw new IllegalStateException(
-                            "Baseline класса игрока " + rawUuid + " должен быть строкой");
+                    throw new IllegalStateException("Baseline класса игрока " + rawUuid + " должен быть строкой");
                 }
 
                 PlayerClass playerClass;
