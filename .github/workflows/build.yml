@@ -532,9 +532,7 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: paper-26.2-runtime-log
-          path: |
-            runtime/*.log
-            runtime-lp01-fail-closed/*.log
+          path: runtime/*.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -793,7 +791,9 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: paper-26.2-lp01-luckperms-runtime-log
-          path: runtime/*.log
+          path: |
+            runtime/*.log
+            runtime-lp01-fail-closed/*.log
           if-no-files-found: ignore
           retention-days: 14
 
