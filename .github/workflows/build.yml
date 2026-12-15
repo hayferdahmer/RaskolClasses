@@ -759,7 +759,7 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: paper-26.2-lp01-luckperms-runtime-log
-          path: runtime/server.log
+          path: runtime/*.log
           if-no-files-found: ignore
           retention-days: 14
 
