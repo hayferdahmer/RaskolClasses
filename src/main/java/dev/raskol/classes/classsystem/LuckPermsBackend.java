@@ -263,8 +263,12 @@ public final class LuckPermsBackend {
         }
 
         PlayerClass previous = baselineStorage.get(uuid);
-        PlayerClass current = resolution.playerClass();
-        if (previous == null || previous == current) {
+        ClassTransitionPolicy.Decision decision =
+                ClassTransitionPolicy.decide(baselineStorage.isAvailable(), previous, resolution);
+        if (decision == ClassTransitionPolicy.Decision.SKIP) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (decision != ClassTransitionPolicy.Decision.CLEANUP) {
             return CompletableFuture.completedFuture(true);
         }
 
