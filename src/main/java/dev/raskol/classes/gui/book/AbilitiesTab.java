@@ -166,19 +166,16 @@ public final class AbilitiesTab implements BookTabView {
     }
 
     /* ------------------------------ предмет-билдеры ------------------------------ */
-    private void giveScroll(
-            RaskolClasses plugin, Player player, ItemStack scroll, PlayerClass pc, String displayName) {
+    private void giveScroll(RaskolClasses plugin, Player player, ItemStack scroll, PlayerClass pc, String displayName) {
         Map<Integer, ItemStack> leftovers = player.getInventory().addItem(scroll);
         if (leftovers.isEmpty()) {
             player.sendMessage(Component.text(
-                            BookItems.msg(plugin, "book.msg.scroll.got", "Свиток получен: "),
-                            NamedTextColor.GRAY)
+                            BookItems.msg(plugin, "book.msg.scroll.got", "Свиток получен: "), NamedTextColor.GRAY)
                     .append(Component.text(displayName, pc.getColor())));
             return;
         }
         leftovers.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
-        player.sendMessage(Component.text(
-                "Инвентарь заполнен: свиток выброшен рядом с тобой.", NamedTextColor.YELLOW));
+        player.sendMessage(Component.text("Инвентарь заполнен: свиток выброшен рядом с тобой.", NamedTextColor.YELLOW));
     }
 
     private ItemStack abilityItem(RaskolClasses plugin, Player player, PlayerClass pc, AbilityDef def) {
