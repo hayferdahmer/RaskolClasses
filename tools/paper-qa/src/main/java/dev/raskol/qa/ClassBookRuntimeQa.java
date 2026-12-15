@@ -25,6 +25,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import dev.raskol.classes.RaskolClasses;
+import dev.raskol.classes.ability.AbilityDef;
 import dev.raskol.classes.classsystem.PlayerClass;
 import dev.raskol.classes.gui.ClassBook;
 import dev.raskol.classes.gui.book.SpecsTab;
@@ -209,8 +210,43 @@ final class ClassBookRuntimeQa {
             }
         }
         require(delivered != null, "Full inventory did not drop the installation scroll nearby");
+        require(player.getUniqueId().equals(delivered.getOwner()),
+                "Dropped installation scroll is not reserved for its requesting player");
+        dispatchClick(player, SLOT_INSTALL, ClickType.RIGHT);
+        long installationDropCount = player.getWorld().getEntitiesByClass(Item.class).stream()
+                .filter(item -> !previousDrops.contains(item.getUniqueId()))
+                .filter(item -> player.getUniqueId().equals(item.getOwner()))
+                .filter(item -> raskol.getInstallToken().readType(item.getItemStack()) == expected)
+                .count();
+        require(installationDropCount == 1,
+                "Repeated full-inventory click created a duplicate installation scroll");
         delivered.remove();
         qaPlugin.getLogger().info(PASS + "FULL_INVENTORY_SCROLL_DROPPED type=" + expected);
+        qaPlugin.getLogger().info(PASS + "FULL_INVENTORY_DUPLICATE_BLOCK_PASS type=" + expected);
+
+        AbilityDef ability = raskol.getAbilities().getBySlot(PlayerClass.WARRIOR, 1);
+        require(ability != null, "Warrior ability slot 1 is unavailable for overflow probe");
+        dispatchClick(player, 11, ClickType.RIGHT);
+        Item abilityDrop = null;
+        for (Item item : player.getWorld().getEntitiesByClass(Item.class)) {
+            if (!previousDrops.contains(item.getUniqueId())
+                    && player.getUniqueId().equals(item.getOwner())
+                    && ability.id().equals(raskol.getTokens().readId(item.getItemStack()))) {
+                abilityDrop = item;
+                break;
+            }
+        }
+        require(abilityDrop != null, "Full inventory did not drop the ability scroll nearby");
+        dispatchClick(player, 11, ClickType.RIGHT);
+        long abilityDropCount = player.getWorld().getEntitiesByClass(Item.class).stream()
+                .filter(item -> !previousDrops.contains(item.getUniqueId()))
+                .filter(item -> player.getUniqueId().equals(item.getOwner()))
+                .filter(item -> ability.id().equals(raskol.getTokens().readId(item.getItemStack())))
+                .count();
+        require(abilityDropCount == 1, "Repeated full-inventory click created a duplicate ability scroll");
+        abilityDrop.remove();
+        qaPlugin.getLogger().info(PASS + "FULL_INVENTORY_ABILITY_SCROLL_DROPPED id=" + ability.id());
+        qaPlugin.getLogger().info(PASS + "FULL_INVENTORY_DUPLICATE_BLOCK_PASS type=ABILITY");
     }
 
     private static InventoryClickEvent dispatchClick(Player player, int slot, ClickType click) {
@@ -296,7 +332,8 @@ final class ClassBookRuntimeQa {
         }
         for (Item item : player.getWorld().getEntitiesByClass(Item.class)) {
             if (!previousDrops.contains(item.getUniqueId())
-                    && raskol.getInstallToken().readType(item.getItemStack()) == InstallationType.WAR_BANNER) {
+                    && (raskol.getInstallToken().readType(item.getItemStack()) == InstallationType.WAR_BANNER
+                            || raskol.getTokens().readId(item.getItemStack()) != null)) {
                 item.remove();
             }
         }
