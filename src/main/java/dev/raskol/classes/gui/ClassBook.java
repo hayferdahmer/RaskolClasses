@@ -13,8 +13,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
@@ -102,8 +102,8 @@ public final class ClassBook implements InventoryHolder {
         }
         if (!classMatches(renderedClass, pc)) {
             player.closeInventory();
-            player.sendMessage(Component.text(
-                    "Класс изменился. Книга закрыта — открой её заново.", NamedTextColor.YELLOW));
+            player.sendMessage(
+                    Component.text("Класс изменился. Книга закрыта — открой её заново.", NamedTextColor.YELLOW));
             return;
         }
         fill(plugin, player, pc);
@@ -179,8 +179,8 @@ public final class ClassBook implements InventoryHolder {
             }
             if (!classMatches(book.renderedClass, pc)) {
                 player.closeInventory();
-                player.sendMessage(Component.text(
-                        "Класс изменился. Книга закрыта — открой её заново.", NamedTextColor.YELLOW));
+                player.sendMessage(
+                        Component.text("Класс изменился. Книга закрыта — открой её заново.", NamedTextColor.YELLOW));
                 return;
             }
             if (slot == BookSlots.SLOT_CLOSE) {
