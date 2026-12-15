@@ -77,6 +77,15 @@ public final class ClassProvider {
                 : backend.prepareClassReconciliation(playerId, resolution);
     }
 
+    public void abortClassReconciliation(
+            UUID playerId,
+            ClassGroupResolver.Resolution resolution,
+            CompletableFuture<Boolean> cleanupCompletion) {
+        if (backend != null) {
+            backend.abortClassReconciliation(playerId, resolution, cleanupCompletion);
+        }
+    }
+
     /** Commits the new baseline only after specialization reconciliation and required cleanup succeeded. */
     public CompletableFuture<Boolean> completeClassReconciliation(
             UUID playerId, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanupCompletion) {
