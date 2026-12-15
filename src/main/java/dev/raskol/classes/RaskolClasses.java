@@ -54,7 +54,6 @@ import dev.raskol.classes.character.progression.CharacterExperienceCurve;
 import dev.raskol.classes.character.progression.CharacterExperienceListener;
 import dev.raskol.classes.character.progression.CharacterExperienceService;
 import dev.raskol.classes.classsystem.CharacterLevelService;
-import dev.raskol.classes.classsystem.ClassBaselineStorage;
 import dev.raskol.classes.classsystem.ClassProvider;
 import dev.raskol.classes.combat.CombatService;
 import dev.raskol.classes.combat.ManaSoakedService;
@@ -179,7 +178,6 @@ public final class RaskolClasses extends JavaPlugin {
 
     private RaskolConfig raskolConfig;
     private ClassProvider classProvider;
-    private ClassBaselineStorage classBaselines;
     private CharacterLevelService characterLevels;
     private CharacterProfileStorage characterProfiles;
     private CharacterExperienceService characterExperience;
@@ -359,9 +357,7 @@ public final class RaskolClasses extends JavaPlugin {
     /** Создаёт игровые сервисы и принадлежащие им ранние задачи в исходном порядке. */
     private void initializeCoreServices(PluginManager pluginManager) {
         this.storageWriter = new AsyncStorageWriter(getLogger());
-        this.classBaselines = new ClassBaselineStorage(
-                new File(getDataFolder(), ClassBaselineStorage.FILE_NAME), storageWriter, getLogger());
-        this.classProvider = new ClassProvider(this, classBaselines);
+        this.classProvider = new ClassProvider(this);
         if (!classProvider.isAvailable()) {
             getLogger().warning("LuckPerms не найден — определение классов отключено");
         }
@@ -1033,7 +1029,7 @@ public final class RaskolClasses extends JavaPlugin {
             }
         });
         shutdown.run("class baseline snapshot", () -> {
-            if (classBaselines != null && !classBaselines.saveIfDirty().join()) {
+            if (classProvider != null && !classProvider.saveClassBaselineIfDirty().join()) {
                 throw new IllegalStateException("Не удалось поставить class baseline в очередь сохранения");
             }
         });
