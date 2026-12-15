@@ -1033,8 +1033,8 @@ public final class RaskolClasses extends JavaPlugin {
             }
         });
         shutdown.run("class baseline snapshot", () -> {
-            if (classBaselines != null) {
-                classBaselines.saveIfDirty().join();
+            if (classBaselines != null && !classBaselines.saveIfDirty().join()) {
+                throw new IllegalStateException("Не удалось поставить class baseline в очередь сохранения");
             }
         });
         shutdown.run("class provider", () -> {
