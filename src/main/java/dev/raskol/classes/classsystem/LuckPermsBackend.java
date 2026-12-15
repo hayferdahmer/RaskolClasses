@@ -223,8 +223,9 @@ public final class LuckPermsBackend {
             api.getUserManager().saveUser(user).join();
             provider.invalidate(user.getUniqueId());
         } catch (Exception exception) {
-            plugin.getLogger().severe(
-                    "Не удалось откатить class-группы игрока " + user.getUniqueId() + ": " + exception.getMessage());
+            plugin.getLogger()
+                    .severe("Не удалось откатить class-группы игрока " + user.getUniqueId() + ": "
+                            + exception.getMessage());
         }
     }
 
@@ -266,10 +267,11 @@ public final class LuckPermsBackend {
                     plugin.getSpec2Service().reconcile(uuid);
                 }
             } catch (RuntimeException exception) {
-                plugin.getLogger().log(
-                        java.util.logging.Level.SEVERE,
-                        "Не удалось согласовать специализацию после смены class-группы " + uuid,
-                        exception);
+                plugin.getLogger()
+                        .log(
+                                java.util.logging.Level.SEVERE,
+                                "Не удалось согласовать специализацию после смены class-группы " + uuid,
+                                exception);
                 return;
             }
             completeClassReconciliation(uuid, resolution, cleanup);
@@ -280,10 +282,8 @@ public final class LuckPermsBackend {
      * Сравнивает только два авторитетных наблюдения. При CONFLICT/недоступном
      * хранилище baseline не меняется и разрушительная очистка не запускается.
      */
-    public CompletableFuture<Boolean> prepareClassReconciliation(
-            UUID uuid, ClassGroupResolver.Resolution resolution) {
-        if (uuid == null || resolution == null || !baselineStorage.isAvailable()
-                || !resolution.authoritative()) {
+    public CompletableFuture<Boolean> prepareClassReconciliation(UUID uuid, ClassGroupResolver.Resolution resolution) {
+        if (uuid == null || resolution == null || !baselineStorage.isAvailable() || !resolution.authoritative()) {
             return CompletableFuture.completedFuture(false);
         }
 
@@ -330,12 +330,9 @@ public final class LuckPermsBackend {
 
     /** Фиксирует baseline только после успешной очистки и reconcile Spec2. */
     public CompletableFuture<Boolean> completeClassReconciliation(
-            UUID uuid,
-            ClassGroupResolver.Resolution resolution,
-            CompletableFuture<Boolean> cleanupCompletion) {
+            UUID uuid, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanupCompletion) {
         if (uuid == null || resolution == null || cleanupCompletion == null
-                || !baselineStorage.isAvailable()
-                || !resolution.authoritative()) {
+                || !baselineStorage.isAvailable() || !resolution.authoritative()) {
             return CompletableFuture.completedFuture(false);
         }
         return cleanupCompletion.thenCompose(successful -> {
