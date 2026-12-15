@@ -320,10 +320,11 @@ public final class LuckPermsBackend {
                     ? resourceService.clearAndPersist(uuid)
                     : resourceService.markResetOnJoinAndPersist(uuid);
         } catch (RuntimeException exception) {
-            plugin.getLogger().log(
-                    java.util.logging.Level.SEVERE,
-                    "Не удалось безопасно очистить class-scoped состояние игрока " + uuid,
-                    exception);
+            plugin.getLogger()
+                    .log(
+                            java.util.logging.Level.SEVERE,
+                            "Не удалось безопасно очистить class-scoped состояние игрока " + uuid,
+                            exception);
             return CompletableFuture.completedFuture(false);
         }
     }
