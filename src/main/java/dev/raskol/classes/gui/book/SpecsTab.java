@@ -297,7 +297,7 @@ public final class SpecsTab implements BookTabView {
         double percent = dev.raskol.classes.config.ConfigReads.finiteDouble(
                         plugin.getConfig(), "spec2.role-passives." + path, fallback)
                 * 100.0;
-        if (percent == Math.rint(percent)) {
+        if (Math.abs(percent - Math.rint(percent)) < 1.0e-9) {
             return Long.toString(Math.round(percent));
         }
         return String.format(java.util.Locale.ROOT, "%.1f", percent);
