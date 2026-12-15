@@ -86,9 +86,12 @@ public final class SessionListener implements Listener {
                     plugin.getLogger()
                             .warning("Class Lock: не удалось разрешить LuckPerms state для " + playerId
                                     + "; destructive cleanup пропущен");
-                    finishJoinReconciliation(player, null,
+                    finishJoinReconciliation(
+                            player,
+                            null,
                             java.util.concurrent.CompletableFuture.completedFuture(false),
-                            false, restoreResourceAfterward);
+                            false,
+                            restoreResourceAfterward);
                     return;
                 }
 
