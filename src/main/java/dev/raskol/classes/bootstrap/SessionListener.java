@@ -75,7 +75,7 @@ public final class SessionListener implements Listener {
         plugin.ensureCharacterProfile(playerId);
         plugin.getClassProvider().invalidate(playerId);
         dev.raskol.classes.classsystem.ClassGroupResolver.Resolution resolution =
-                plugin.getClassProvider().resolveDetailed(player);
+                plugin.getClassProvider().resolveDetailedForJoin(player);
         java.util.concurrent.CompletableFuture<Boolean> cleanup =
                 plugin.getClassProvider().prepareClassReconciliation(playerId, resolution);
         plugin.getSpec2Service().reconcile(playerId);
