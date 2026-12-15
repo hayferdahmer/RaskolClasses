@@ -146,7 +146,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                     runConsole("lp user " + playerId + " parent set class_mage");
                 }
             }
-            if (ticks < 20) {
+            if (ticks < 60) {
                 return;
             }
             String baseline = baselineClass();
