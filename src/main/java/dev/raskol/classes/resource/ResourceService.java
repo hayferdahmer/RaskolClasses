@@ -241,8 +241,13 @@ public final class ResourceService implements Listener {
         }
         CompletableFuture<Boolean> result = new CompletableFuture<>();
         try {
-            plugin.getServer().getScheduler().runTask(plugin, () -> persistResetMarker(uuid)
-                    .whenComplete((saved, error) -> complete(result, saved, error)));
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                try {
+                    persistResetMarker(uuid).whenComplete((saved, error) -> complete(result, saved, error));
+                } catch (RuntimeException exception) {
+                    result.completeExceptionally(exception);
+                }
+            });
         } catch (RuntimeException exception) {
             result.completeExceptionally(exception);
         }
