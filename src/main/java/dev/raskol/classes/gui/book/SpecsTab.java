@@ -258,8 +258,7 @@ public final class SpecsTab implements BookTabView {
                     lore.add(Component.text("Прокачка разблокирована", NamedTextColor.GREEN));
                 } else {
                     lore.add(Component.text(
-                            "Прокачка закрыта: полностью изучи ульту основного пути",
-                            NamedTextColor.RED));
+                            "Прокачка закрыта: полностью изучи ульту основного пути", NamedTextColor.RED));
                 }
                 lore.add(Component.text(
                         "Смена основного пути: кнопка «Смена специализации» ниже", NamedTextColor.DARK_GRAY));
