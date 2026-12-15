@@ -66,13 +66,13 @@ public final class ClassProvider {
     }
 
     /** Commits the new baseline only after specialization reconciliation and required cleanup succeeded. */
-    public void completeClassReconciliation(
+    public CompletableFuture<Boolean> completeClassReconciliation(
             UUID playerId,
             ClassGroupResolver.Resolution resolution,
             CompletableFuture<Boolean> cleanupCompletion) {
-        if (backend != null) {
-            backend.completeClassReconciliation(playerId, resolution, cleanupCompletion);
-        }
+        return backend == null
+                ? CompletableFuture.completedFuture(false)
+                : backend.completeClassReconciliation(playerId, resolution, cleanupCompletion);
     }
 
     public PlayerClass getClassOf(Player player) {
