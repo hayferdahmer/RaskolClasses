@@ -47,6 +47,14 @@ public final class LuckPermsBackend {
     private final ClassBaselineStorage baselineStorage;
 
     private final Set<UUID> conflictWarnings = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<UUID, ReconciliationAttempt> activeReconciliations = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, ClassGroupResolver.Resolution> queuedReconciliations =
+            new ConcurrentHashMap<>();
+
+    private record ReconciliationAttempt(
+            ClassGroupResolver.Status status,
+            PlayerClass targetClass,
+            CompletableFuture<Boolean> cleanup) {}
 
     private ResourceService resourceService;
 
@@ -295,8 +303,31 @@ public final class LuckPermsBackend {
         if (decision == ClassTransitionPolicy.Decision.SKIP) {
             return CompletableFuture.completedFuture(false);
         }
+
+        ReconciliationAttempt existing = activeReconciliations.get(uuid);
+        if (existing != null) {
+            if (existing.status() == resolution.status() && existing.targetClass() == resolution.playerClass()) {
+                return existing.cleanup();
+            }
+            queuedReconciliations.put(uuid, resolution);
+            return CompletableFuture.completedFuture(false);
+        }
+
+        CompletableFuture<Boolean> cleanup = new CompletableFuture<>();
+        ReconciliationAttempt attempt =
+                new ReconciliationAttempt(resolution.status(), resolution.playerClass(), cleanup);
+        ReconciliationAttempt raced = activeReconciliations.putIfAbsent(uuid, attempt);
+        if (raced != null) {
+            if (raced.status() == resolution.status() && raced.targetClass() == resolution.playerClass()) {
+                return raced.cleanup();
+            }
+            queuedReconciliations.put(uuid, resolution);
+            return CompletableFuture.completedFuture(false);
+        }
+
         if (decision != ClassTransitionPolicy.Decision.CLEANUP) {
-            return CompletableFuture.completedFuture(true);
+            cleanup.complete(true);
+            return cleanup;
         }
 
         try {
@@ -315,19 +346,24 @@ public final class LuckPermsBackend {
             }
 
             if (resourceService == null) {
-                return CompletableFuture.completedFuture(false);
+                cleanup.complete(false);
+                return cleanup;
             }
             Player online = plugin.getServer().getPlayer(uuid);
-            return online != null
+            CompletableFuture<Boolean> persisted = online != null
                     ? resourceService.clearAndPersist(uuid)
                     : resourceService.markResetOnJoinAndPersist(uuid);
+            persisted.whenComplete((successful, error) ->
+                    cleanup.complete(error == null && Boolean.TRUE.equals(successful)));
+            return cleanup;
         } catch (RuntimeException exception) {
             plugin.getLogger()
                     .log(
                             java.util.logging.Level.SEVERE,
                             "Не удалось безопасно очистить class-scoped состояние игрока " + uuid,
                             exception);
-            return CompletableFuture.completedFuture(false);
+            cleanup.complete(false);
+            return cleanup;
         }
     }
 
@@ -341,6 +377,13 @@ public final class LuckPermsBackend {
                 || !resolution.authoritative()) {
             return CompletableFuture.completedFuture(false);
         }
+        ReconciliationAttempt attempt = activeReconciliations.get(uuid);
+        if (attempt == null
+                || attempt.status() != resolution.status()
+                || attempt.targetClass() != resolution.playerClass()
+                || attempt.cleanup() != cleanupCompletion) {
+            return CompletableFuture.completedFuture(false);
+        }
         return cleanupCompletion
                 .thenCompose(successful -> {
                     if (!Boolean.TRUE.equals(successful)) {
@@ -350,12 +393,46 @@ public final class LuckPermsBackend {
                     return current == null ? baselineStorage.remove(uuid) : baselineStorage.record(uuid, current);
                 })
                 .whenComplete((saved, error) -> {
+                    activeReconciliations.remove(uuid, attempt);
                     if (error != null || !Boolean.TRUE.equals(saved)) {
                         plugin.getLogger()
                                 .warning("ClassBaselineStorage: baseline игрока " + uuid
                                         + " не подтверждён; при следующем входе переход будет проверен повторно");
                     }
+                    ClassGroupResolver.Resolution queued = queuedReconciliations.remove(uuid);
+                    if (queued != null) {
+                        scheduleQueuedReconciliation(uuid, queued);
+                    }
                 });
+    }
+
+    /** Выполняет отложенное последнее наблюдение после завершения текущего UUID-перехода. */
+    private void scheduleQueuedReconciliation(UUID uuid, ClassGroupResolver.Resolution resolution) {
+        try {
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                if (!plugin.isEnabled()) {
+                    return;
+                }
+                Player online = plugin.getServer().getPlayer(uuid);
+                CompletableFuture<Boolean> cleanup = prepareClassReconciliation(uuid, resolution);
+                boolean reconciled = false;
+                try {
+                    if (online != null && plugin.getSpec2Service() != null) {
+                        plugin.getSpec2Service().reconcile(uuid);
+                    }
+                    reconciled = true;
+                } catch (RuntimeException exception) {
+                    plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                            "Не удалось повторно согласовать class transition для " + uuid, exception);
+                }
+                if (reconciled) {
+                    completeClassReconciliation(uuid, resolution, cleanup);
+                }
+            });
+        } catch (RuntimeException exception) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING,
+                    "Не удалось поставить повторную class reconciliation в очередь для " + uuid, exception);
+        }
     }
 
     /**
@@ -377,5 +454,7 @@ public final class LuckPermsBackend {
             subscription.close();
         }
         conflictWarnings.clear();
+        queuedReconciliations.clear();
+        activeReconciliations.clear();
     }
 }
