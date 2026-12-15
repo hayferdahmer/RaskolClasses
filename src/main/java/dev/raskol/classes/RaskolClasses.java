@@ -793,6 +793,16 @@ public final class RaskolClasses extends JavaPlugin {
                 asyncCompletionDispatcher.close();
             }
         });
+        // Игроки могут оставаться онлайн при /reload или disable плагина.
+        // Снимаем Bukkit-атрибуты Spec2 до остановки сервисов; resyncOnline()
+        // повторно применит актуальные модификаторы при следующем enable.
+        shutdown.run("Spec2 player modifiers", () -> {
+            if (spec2Applier != null) {
+                for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) {
+                    spec2Applier.remove(online.getUniqueId());
+                }
+            }
+        });
 
         // Сначала останавливаем producers, затем сохраняем финальные снимки.
         shutdown.run("global purge runtime", () -> {
