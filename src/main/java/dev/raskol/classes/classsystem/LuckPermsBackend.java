@@ -87,22 +87,24 @@ public final class LuckPermsBackend {
      * that the authoritative state is NO_CLASS. A missing in-memory LP user is
      * UNAVAILABLE, never evidence that an old class should be destructively cleared.
      */
-    public ClassGroupResolver.Resolution resolveDetailedForJoin(Player player) {
+    public CompletableFuture<ClassGroupResolver.Resolution> resolveDetailedForJoin(Player player) {
         if (api == null || player == null) {
-            return ClassGroupResolver.unavailable();
+            return CompletableFuture.completedFuture(ClassGroupResolver.unavailable());
         }
-        try {
-            User user = api.getUserManager().getUser(player.getUniqueId());
-            if (user == null) {
-                user = api.getUserManager().loadUser(player.getUniqueId()).join();
+        UUID playerId = player.getUniqueId();
+        User cached = api.getUserManager().getUser(playerId);
+        CompletableFuture<User> loaded = cached == null
+                ? api.getUserManager().loadUser(playerId)
+                : CompletableFuture.completedFuture(cached);
+        return loaded.handle((user, error) -> {
+            if (error != null || user == null) {
+                plugin.getLogger()
+                        .warning("Не удалось загрузить LuckPerms user для безопасной сверки class baseline "
+                                + playerId + (error == null ? "" : ": " + error.getMessage()));
+                return ClassGroupResolver.unavailable();
             }
             return resolveUser(user);
-        } catch (RuntimeException exception) {
-            plugin.getLogger()
-                    .warning("Не удалось загрузить LuckPerms user для безопасной сверки class baseline "
-                            + player.getUniqueId() + ": " + exception.getMessage());
-            return ClassGroupResolver.unavailable();
-        }
+        });
     }
 
     /** Резолв по LP-User; работает и для офлайн-событий. */
