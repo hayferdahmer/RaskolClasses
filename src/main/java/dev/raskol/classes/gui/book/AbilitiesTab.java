@@ -120,8 +120,7 @@ public final class AbilitiesTab implements BookTabView {
             if (left) {
                 plugin.getInstallations().tryPlace(player);
             } else {
-                if (countInstallScrolls(plugin, player, type) > 0
-                        || hasDroppedInstallScroll(plugin, player, type)) {
+                if (countInstallScrolls(plugin, player, type) > 0 || hasDroppedInstallScroll(plugin, player, type)) {
                     player.sendMessage(Component.text(
                             BookItems.msg(
                                     plugin,
@@ -315,8 +314,7 @@ public final class AbilitiesTab implements BookTabView {
         }
         UUID owner = player.getUniqueId();
         for (Item dropped : player.getWorld().getEntitiesByClass(Item.class)) {
-            if (owner.equals(dropped.getOwner())
-                    && id.equals(plugin.getTokens().readId(dropped.getItemStack()))) {
+            if (owner.equals(dropped.getOwner()) && id.equals(plugin.getTokens().readId(dropped.getItemStack()))) {
                 return true;
             }
         }
@@ -329,8 +327,7 @@ public final class AbilitiesTab implements BookTabView {
         }
         UUID owner = player.getUniqueId();
         for (Item dropped : player.getWorld().getEntitiesByClass(Item.class)) {
-            if (owner.equals(dropped.getOwner())
-                    && plugin.getInstallToken().readType(dropped.getItemStack()) == type) {
+            if (owner.equals(dropped.getOwner()) && plugin.getInstallToken().readType(dropped.getItemStack()) == type) {
                 return true;
             }
         }
