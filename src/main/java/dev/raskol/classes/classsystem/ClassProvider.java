@@ -78,9 +78,7 @@ public final class ClassProvider {
     }
 
     public void abortClassReconciliation(
-            UUID playerId,
-            ClassGroupResolver.Resolution resolution,
-            CompletableFuture<Boolean> cleanupCompletion) {
+            UUID playerId, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanupCompletion) {
         if (backend != null) {
             backend.abortClassReconciliation(playerId, resolution, cleanupCompletion);
         }
