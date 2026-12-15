@@ -661,12 +661,14 @@ jobs:
             local mode="$1"
             local marker="$2"
             local require_raskol="$3"
+            local target="${4:-class_mage}"
             local log="server-$mode.log"
             local bot_log="bot-$mode.log"
 
             java -Xms512M -Xmx1G \
               -Draskol.rips.development=true \
               -Draskol.lp01.mode="$mode" \
+              -Draskol.lp01.target="${target:-class_mage}" \
               -jar paper.jar --nogui > "$log" 2>&1 &
             SERVER_PID=$!
 
@@ -766,9 +768,22 @@ jobs:
           # Process 3: restore the plugin JAR and verify cleanup on the next player join.
           mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
           run_phase verify "[RASKOL-LP01-QA] LP01_RUNTIME_PASS" 1
-          grep -E 'LP01_SEED_PASS|LP01_OFFLINE_TRANSITION_PASS|WARRIOR_TO_MAGE_CLEANUP_PASS|LP01_RUNTIME_PASS' \
-            server-seed.log server-transition.log server-verify.log
-          cat bot-seed.log bot-transition.log bot-verify.log
+
+          # Clone the isolated server state for a real LuckPerms transition with an
+          # unknown durable baseline. The production plugin must fail closed.
+          cp -a . ../runtime-lp01-fail-closed
+          cd ../runtime-lp01-fail-closed
+          mv plugins/RaskolClasses.jar plugins/RaskolClasses.jar.disabled
+          run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0 class_warrior
+          mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
+          sed -i 's/MAGE/class_future/' plugins/RaskolClasses/class-baselines.yml
+          run_phase verify-corrupt "[RASKOL-LP01-QA] LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS" 1
+
+          grep -E 'LP01_SEED_PASS|LP01_OFFLINE_TRANSITION_PASS|WARRIOR_TO_MAGE_CLEANUP_PASS|LP01_RUNTIME_PASS|LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS' \
+            ../runtime/server-seed.log ../runtime/server-transition.log ../runtime/server-verify.log \
+            server-transition.log server-verify-corrupt.log
+          cat ../runtime/bot-seed.log ../runtime/bot-transition.log ../runtime/bot-verify.log \
+            bot-transition.log bot-verify-corrupt.log
       - name: Upload LP-01 Paper runtime log
         if: always()
         uses: actions/upload-artifact@v5
