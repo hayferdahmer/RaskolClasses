@@ -56,13 +56,22 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             fail("Unexpected RaskolClasses presence for mode " + mode);
             return;
         }
-        if (!"seed".equals(mode) && !"transition".equals(mode) && !"verify".equals(mode) && !"life01".equals(mode) && !"verify-corrupt".equals(mode)) {
+        if (!"seed".equals(mode) && !"transition".equals(mode) && !"verify".equals(mode) && !"life01".equals(mode) && !"verify-corrupt".equals(mode)
+                && !"verify-spec2-failure".equals(mode)) {
             fail("Unknown mode " + mode);
             return;
         }
         if (Bukkit.getPluginManager().getPlugin("LuckPerms") == null) {
             fail("LuckPerms is not installed");
             return;
+        }
+        if ("verify-spec2-failure".equals(mode)) {
+            try {
+                disableSpec2ServiceForFailureProbe();
+            } catch (ReflectiveOperationException exception) {
+                fail("Could not inject isolated Spec2 reconciliation failure: " + exception);
+                return;
+            }
         }
         Bukkit.getPluginManager().registerEvents(this, this);
         getLogger().info(PREFIX + " Waiting for protocol client; mode=" + mode);
@@ -101,6 +110,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 case "transition" -> tickTransition();
                 case "verify" -> tickVerify();
                 case "verify-corrupt" -> tickVerifyCorrupt();
+                case "verify-spec2-failure" -> tickVerifySpec2Failure();
                 case "life01" -> tickLife01();
                 default -> fail("Unsupported mode " + mode);
             }
@@ -386,6 +396,42 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
         getLogger().info(PREFIX + " LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS"
                 + " unknownBaselinePreserved=true"
                 + " resourcePreserved=" + storedResource
+                + " pendingReset=" + pendingReset
+                + " player=" + playerId);
+        finishAndShutdown();
+    }
+
+
+    private void disableSpec2ServiceForFailureProbe() throws ReflectiveOperationException {
+        Plugin raskol = Bukkit.getPluginManager().getPlugin("RaskolClasses");
+        if (raskol == null || !raskol.isEnabled()) {
+            throw new IllegalStateException("RaskolClasses must be enabled for the Spec2 failure probe");
+        }
+        Field serviceField = raskol.getClass().getDeclaredField("spec2Service");
+        serviceField.setAccessible(true);
+        if (serviceField.get(raskol) == null) {
+            throw new IllegalStateException("Spec2 service was already unavailable");
+        }
+        serviceField.set(raskol, null);
+    }
+
+    private void tickVerifySpec2Failure() throws Exception {
+        if (ticks < 100) {
+            return;
+        }
+        String baseline = baselineClass();
+        YamlConfiguration resources = loadRaskolFile("resources.yml");
+        boolean pendingReset = resources.getBoolean("pending-resets." + playerId, false);
+        if (!"MAGE".equals(baseline)) {
+            fail("Baseline advanced despite injected Spec2 reconciliation failure: " + baseline);
+            return;
+        }
+        if (!pendingReset) {
+            fail("Expected persisted resource reset marker after class cleanup failure path");
+            return;
+        }
+        getLogger().info(PREFIX + " LP01_SPEC2_RECONCILIATION_FAILURE_NO_COMMIT_PASS"
+                + " baselineStill=" + baseline
                 + " pendingReset=" + pendingReset
                 + " player=" + playerId);
         finishAndShutdown();
