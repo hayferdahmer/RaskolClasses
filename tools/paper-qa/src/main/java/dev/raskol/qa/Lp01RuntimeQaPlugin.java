@@ -1,0 +1,276 @@
+// © 2026 hayferdahmer. All rights reserved. RASKOL Proprietary License v2.0, see LICENSE.
+// SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
+package dev.raskol.qa;
+
+import java.io.File;
+import java.lang.reflect.Method;
+import java.util.Locale;
+import java.util.UUID;
+
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Three-process LP-01 integration probe:
+ * 1) persist WARRIOR baseline and a non-zero resource;
+ * 2) change LuckPerms to MAGE while RaskolClasses is absent;
+ * 3) start a fresh Paper process and verify transition cleanup on player join.
+ *
+ * Paper closes a plugin classloader on disable, so this intentionally uses real
+ * server process restarts rather than PluginManager.disablePlugin/enablePlugin.
+ */
+public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
+
+    private static final String PREFIX = "[RASKOL-LP01-QA]";
+    private static final String FAIL = PREFIX + " LP01_RUNTIME_FAIL";
+
+    private String mode;
+    private Player player;
+    private UUID playerId;
+    private int phase;
+    private int ticks;
+    private boolean started;
+    private boolean finished;
+    private boolean pendingResetObserved;
+
+    @Override
+    public void onEnable() {
+        mode = System.getProperty("raskol.lp01.mode", "verify").toLowerCase(Locale.ROOT);
+        boolean raskolPresent = Bukkit.getPluginManager().getPlugin("RaskolClasses") != null;
+        if ("transition".equals(mode) == raskolPresent) {
+            fail("Unexpected RaskolClasses presence for mode " + mode);
+            return;
+        }
+        if (!"seed".equals(mode) && !"transition".equals(mode) && !"verify".equals(mode)) {
+            fail("Unknown mode " + mode);
+            return;
+        }
+        if (Bukkit.getPluginManager().getPlugin("LuckPerms") == null) {
+            fail("LuckPerms is not installed");
+            return;
+        }
+        Bukkit.getPluginManager().registerEvents(this, this);
+        getLogger().info(PREFIX + " Waiting for protocol client; mode=" + mode);
+        Bukkit.getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        if (started || finished) {
+            return;
+        }
+        started = true;
+        player = event.getPlayer();
+        playerId = player.getUniqueId();
+        getLogger().info(PREFIX + " START mode=" + mode + " player=" + playerId);
+        phase = 1;
+        ticks = 0;
+    }
+
+    private void tick() {
+        if (finished || !started) {
+            return;
+        }
+        if (player == null || !player.isOnline()) {
+            fail("Protocol client disconnected during mode " + mode);
+            return;
+        }
+        ticks++;
+        if (ticks > 2400) {
+            fail("Timeout in mode " + mode + " phase " + phase);
+            return;
+        }
+        try {
+            switch (mode) {
+                case "seed" -> tickSeed();
+                case "transition" -> tickTransition();
+                case "verify" -> tickVerify();
+                default -> fail("Unsupported mode " + mode);
+            }
+        } catch (Exception exception) {
+            fail("Mode " + mode + " phase " + phase + " threw " + exception);
+        }
+    }
+
+    private void tickSeed() throws Exception {
+        if (phase == 1) {
+            initializeWarriorBaseline();
+            return;
+        }
+        if (phase == 2) {
+            if (ticks == 1) {
+                Object resources = requireRaskol().getClass().getMethod("getResources").invoke(requireRaskol());
+                invoke(resources, "add", new Class<?>[] {UUID.class, double.class}, playerId, 37.0);
+                invoke(resources, "saveAll", new Class<?>[0]);
+            }
+            YamlConfiguration data = loadRaskolFile("resources.yml");
+            if (data.getDouble(playerId.toString(), 0.0) < 30.0) {
+                return;
+            }
+            getLogger().info(PREFIX + " LP01_SEED_PASS baseline=WARRIOR resource=37.0 player=" + playerId);
+            finishAndShutdown();
+        }
+    }
+
+    private void initializeWarriorBaseline() {
+        if (ticks == 1) {
+            runConsole("lp creategroup class_warrior");
+            runConsole("lp group class_warrior setweight 15");
+            runConsole("lp user " + playerId + " parent set class_warrior");
+        }
+        String baseline = baselineClass();
+        if (baseline == null) {
+            return;
+        }
+        if (!"WARRIOR".equals(baseline)) {
+            fail("Expected initial WARRIOR baseline, got " + baseline);
+            return;
+        }
+        getLogger().info(PREFIX + " INITIAL_WARRIOR_BASELINE_PASS");
+        phase = 2;
+        ticks = 0;
+    }
+
+    private void tickTransition() {
+        if (phase == 1) {
+            if (ticks == 1) {
+                if (requireRaskolAbsent()) {
+                    runConsole("lp creategroup class_mage");
+                    runConsole("lp group class_mage setweight 20");
+                    runConsole("lp user " + playerId + " parent set class_mage");
+                }
+            }
+            if (ticks < 60) {
+                return;
+            }
+            String baseline = baselineClass();
+            if (!"WARRIOR".equals(baseline)) {
+                fail("Baseline changed while RaskolClasses was absent: " + baseline);
+                return;
+            }
+            getLogger().info(PREFIX + " LP01_OFFLINE_TRANSITION_PASS"
+                    + " primaryGroupChange=class_mage"
+                    + " durableBaselineStill=WARRIOR"
+                    + " player=" + playerId);
+            finishAndShutdown();
+        }
+    }
+
+    private void tickVerify() throws Exception {
+        YamlConfiguration resources = loadRaskolFile("resources.yml");
+        if (resources.getBoolean("pending-resets." + playerId, false)) {
+            pendingResetObserved = true;
+        }
+
+        if (phase == 1) {
+            String baseline = baselineClass();
+            boolean pendingReset = resources.getBoolean("pending-resets." + playerId, false);
+            double storedResource = resources.getDouble(playerId.toString(), 0.0);
+            if (!"MAGE".equals(baseline) || pendingReset || storedResource >= 1.0) {
+                return;
+            }
+            getLogger().info(PREFIX + " WARRIOR_TO_MAGE_CLEANUP_PASS"
+                    + " baseline=" + baseline
+                    + " oldResource=" + storedResource
+                    + " pendingResetObserved=" + pendingResetObserved);
+            Object resourceService = requireRaskol().getClass().getMethod("getResources").invoke(requireRaskol());
+            invoke(resourceService, "add", new Class<?>[] {UUID.class, double.class}, playerId, 11.0);
+            invoke(resourceService, "saveAll", new Class<?>[0]);
+            phase = 2;
+            ticks = 0;
+            return;
+        }
+
+        if (phase == 2) {
+            double storedResource = resources.getDouble(playerId.toString(), 0.0);
+            if (storedResource < 10.0) {
+                return;
+            }
+            runConsole("lp user " + playerId + " permission set raskol.qa.noop true");
+            phase = 3;
+            ticks = 0;
+            return;
+        }
+
+        if (phase == 3 && ticks >= 40) {
+            String baseline = baselineClass();
+            YamlConfiguration latest = loadRaskolFile("resources.yml");
+            double resourceValue = latest.getDouble(playerId.toString(), 0.0);
+            boolean pendingReset = latest.getBoolean("pending-resets." + playerId, false);
+            if (!"MAGE".equals(baseline) || pendingReset || resourceValue < 10.0) {
+                fail("Same-class LuckPerms recalculation was not idempotent"
+                        + " baseline=" + baseline
+                        + " resource=" + resourceValue
+                        + " pendingReset=" + pendingReset);
+                return;
+            }
+            getLogger().info(PREFIX + " LP01_RUNTIME_PASS"
+                    + " serverRestarts=2"
+                    + " baseline=WARRIOR->MAGE"
+                    + " resourceReset=true"
+                    + " sameClassRecalculation=idempotent"
+                    + " resourceAfterNoop=" + resourceValue
+                    + " player=" + playerId);
+            finishAndShutdown();
+        }
+    }
+
+    private boolean requireRaskolAbsent() {
+        if (Bukkit.getPluginManager().getPlugin("RaskolClasses") != null) {
+            fail("RaskolClasses must be absent during the LuckPerms transition phase");
+            return false;
+        }
+        return true;
+    }
+
+    private Plugin requireRaskol() {
+        Plugin plugin = Bukkit.getPluginManager().getPlugin("RaskolClasses");
+        if (plugin == null || !plugin.isEnabled()) {
+            throw new IllegalStateException("RaskolClasses is not enabled in mode " + mode);
+        }
+        return plugin;
+    }
+
+    private String baselineClass() {
+        YamlConfiguration baseline = loadRaskolFile("class-baselines.yml");
+        return baseline.getString("players." + playerId);
+    }
+
+    private YamlConfiguration loadRaskolFile(String name) {
+        File pluginsFolder = getDataFolder().getParentFile();
+        File raskolFolder = new File(pluginsFolder, "RaskolClasses");
+        return YamlConfiguration.loadConfiguration(new File(raskolFolder, name));
+    }
+
+    private void runConsole(String command) {
+        if (!Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command)) {
+            throw new IllegalStateException("Console command was not dispatched: " + command);
+        }
+    }
+
+    private static Object invoke(Object target, String method, Class<?>[] parameterTypes, Object... args)
+            throws Exception {
+        Method reflected = target.getClass().getMethod(method, parameterTypes);
+        return reflected.invoke(target, args);
+    }
+
+    private void finishAndShutdown() {
+        finished = true;
+        Bukkit.getScheduler().runTaskLater(this, Bukkit::shutdown, 20L);
+    }
+
+    private void fail(String reason) {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        getLogger().severe(FAIL + " mode=" + mode + ": " + reason);
+        Bukkit.getScheduler().runTaskLater(this, Bukkit::shutdown, 20L);
+    }
+}
