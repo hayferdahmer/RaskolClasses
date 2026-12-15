@@ -277,7 +277,7 @@ public final class ResourceService implements Listener {
     private CompletableFuture<Boolean> persistAsync(String operation, Consumer<Boolean> completion) {
         String snapshot = store.saveToString();
         CompletableFuture<Boolean> result = new CompletableFuture<>();
-        plugin.storageWriter().submit(file, snapshot).whenComplete((saved, error) -> {
+        persistResourceSnapshot(plugin.storageWriter(), file, snapshot).whenComplete((saved, error) -> {
             boolean successful = error == null && Boolean.TRUE.equals(saved);
             if (!successful) {
                 LOGGER.severe("Не удалось асинхронно сохранить resources.yml (" + operation
@@ -294,6 +294,11 @@ public final class ResourceService implements Listener {
             }
         });
         return result;
+    }
+
+    static CompletableFuture<Boolean> persistResourceSnapshot(
+            dev.raskol.classes.storage.AsyncStorageWriter writer, File file, String snapshot) {
+        return writer.submit(file, snapshot);
     }
 
     private static void complete(CompletableFuture<Boolean> target, Boolean saved, Throwable error) {
