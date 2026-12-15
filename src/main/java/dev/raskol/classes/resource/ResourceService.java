@@ -334,6 +334,13 @@ public final class ResourceService implements Listener {
         }
     }
 
+    /** Снимает gate, если игрок успел выйти до завершения асинхронной сверки. */
+    public void cancelDeferredJoinRestore(UUID uuid) {
+        if (uuid != null) {
+            deferredJoinRestores.remove(uuid);
+        }
+    }
+
     /** Завершает отложенное восстановление после class baseline/Spec2 reconciliation. */
     public void restoreDeferredJoin(Player player) {
         if (player == null) {
