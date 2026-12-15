@@ -35,7 +35,7 @@ public final class ClassBaselineStorage {
     private final Logger logger;
     private final Map<UUID, PlayerClass> baselines = new LinkedHashMap<>();
 
-    private boolean available = true;
+    private volatile boolean available = true;
     private boolean dirty;
     private long generation;
 
