@@ -4,6 +4,7 @@ package dev.raskol.classes.classsystem;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -44,17 +45,16 @@ public final class LuckPermsBackend {
     private final RaskolClasses plugin;
     private final LuckPerms api;
     private final EventSubscription<UserDataRecalculateEvent> subscription;
+    private final ClassBaselineStorage baselineStorage;
 
-    private record ClassState(PlayerClass playerClass) {}
-
-    private final Map<UUID, ClassState> lastClass = new ConcurrentHashMap<>();
     private final Set<UUID> conflictWarnings = ConcurrentHashMap.newKeySet();
 
     private ResourceService resourceService;
 
-    public LuckPermsBackend(ClassProvider provider, RaskolClasses plugin) {
+    public LuckPermsBackend(ClassProvider provider, RaskolClasses plugin, ClassBaselineStorage baselineStorage) {
         this.provider = provider;
         this.plugin = plugin;
+        this.baselineStorage = baselineStorage;
         this.api = LuckPermsProvider.get(); // бросит, если LP не загружен
         this.subscription = api.getEventBus().subscribe(plugin, UserDataRecalculateEvent.class, this::onRecalculate);
     }
@@ -77,12 +77,7 @@ public final class LuckPermsBackend {
         if (api == null || player == null) {
             return ClassGroupResolver.resolve(null, List.of());
         }
-        ClassGroupResolver.Resolution resolution =
-                resolveUser(api.getUserManager().getUser(player.getUniqueId()));
-        // Seed the baseline on the first successful class lookup as well as on LP
-        // recalculation events, so a later group change is not mistaken for first sighting.
-        lastClass.putIfAbsent(player.getUniqueId(), new ClassState(resolution.playerClass()));
-        return resolution;
+        return resolveUser(api.getUserManager().getUser(player.getUniqueId()));
     }
 
     /** Резолв по LP-User; работает и для офлайн-событий. */
@@ -217,7 +212,6 @@ public final class LuckPermsBackend {
     private void onRecalculate(UserDataRecalculateEvent event) {
         UUID uuid = event.getUser().getUniqueId();
         ClassGroupResolver.Resolution resolution = resolveUser(event.getUser());
-        PlayerClass now = resolution.playerClass();
         if (resolution.status() == ClassGroupResolver.Status.CONFLICT) {
             if (conflictWarnings.add(uuid)) {
                 plugin.getLogger()
@@ -225,55 +219,106 @@ public final class LuckPermsBackend {
                                 + uuid
                                 + ": "
                                 + resolution.classGroups()
-                                + "; класс не назначен, требуется оставить одну primary-группу class_<NAME>.");
+                                + "; класс не назначен, baseline сохранён, очистка пропущена.");
             }
-        } else {
-            conflictWarnings.remove(uuid);
-        }
-
-        ClassState previousState = lastClass.put(uuid, new ClassState(now));
-        provider.invalidate(uuid);
-        boolean firstSighting = previousState == null;
-        boolean classChanged = previousState != null && previousState.playerClass() != now;
-        if (!firstSighting && !classChanged) {
+            provider.invalidate(uuid);
             return;
         }
+        conflictWarnings.remove(uuid);
+        provider.invalidate(uuid);
 
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!plugin.isEnabled()) {
                 return;
             }
-
             Player online = plugin.getServer().getPlayer(uuid);
-            if (classChanged) {
-                // Class passives keep per-player proc cooldowns; installations,
-                // attributes and resist modifiers also belong to the old class.
-                if (plugin.getInstallations() != null) {
-                    plugin.getInstallations().removeAllOf(uuid);
+            CompletableFuture<Boolean> cleanup = prepareClassReconciliation(uuid, resolution);
+            try {
+                if (online != null && plugin.getSpec2Service() != null) {
+                    plugin.getSpec2Service().reconcile(uuid);
                 }
-                if (plugin.getAttributes() != null) {
-                    plugin.getAttributes().clear(uuid);
-                    plugin.getAttributes().invalidate(uuid);
-                }
-                if (plugin.getResists() != null) {
-                    plugin.getResists().clear(uuid);
-                }
-                if (plugin.getPassives() != null) {
-                    plugin.getPassives().clear(uuid);
-                }
-                if (resourceService != null) {
-                    if (online != null) {
-                        resourceService.clear(uuid);
-                    } else {
-                        resourceService.markResetOnJoin(uuid);
-                    }
-                }
+            } catch (RuntimeException exception) {
+                plugin.getLogger().log(
+                        java.util.logging.Level.SEVERE,
+                        "Не удалось согласовать специализацию после смены class-группы " + uuid,
+                        exception);
+                return;
+            }
+            completeClassReconciliation(uuid, resolution, cleanup);
+        });
+    }
+
+    /**
+     * Сравнивает только два авторитетных наблюдения. При CONFLICT/недоступном
+     * хранилище baseline не меняется и разрушительная очистка не запускается.
+     */
+    public CompletableFuture<Boolean> prepareClassReconciliation(
+            UUID uuid, ClassGroupResolver.Resolution resolution) {
+        if (uuid == null || resolution == null || !baselineStorage.isAvailable()
+                || resolution.status() == ClassGroupResolver.Status.CONFLICT) {
+            return CompletableFuture.completedFuture(false);
+        }
+
+        PlayerClass previous = baselineStorage.get(uuid);
+        PlayerClass current = resolution.playerClass();
+        if (previous == null || previous == current) {
+            return CompletableFuture.completedFuture(true);
+        }
+
+        try {
+            if (plugin.getInstallations() != null) {
+                plugin.getInstallations().removeAllOf(uuid);
+            }
+            if (plugin.getAttributes() != null) {
+                plugin.getAttributes().clear(uuid);
+                plugin.getAttributes().invalidate(uuid);
+            }
+            if (plugin.getResists() != null) {
+                plugin.getResists().clear(uuid);
+            }
+            if (plugin.getPassives() != null) {
+                plugin.getPassives().clear(uuid);
             }
 
-            // First sighting also needs specialization reconciliation, but must
-            // not erase a resource value as if the player had changed class.
-            if (online != null && plugin.getSpec2Service() != null) {
-                plugin.getSpec2Service().reconcile(uuid);
+            if (resourceService == null) {
+                return CompletableFuture.completedFuture(false);
+            }
+            Player online = plugin.getServer().getPlayer(uuid);
+            return online != null
+                    ? resourceService.clearAndPersist(uuid)
+                    : resourceService.markResetOnJoinAndPersist(uuid);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().log(
+                    java.util.logging.Level.SEVERE,
+                    "Не удалось безопасно очистить class-scoped состояние игрока " + uuid,
+                    exception);
+            return CompletableFuture.completedFuture(false);
+        }
+    }
+
+    /** Фиксирует baseline только после успешной очистки и reconcile Spec2. */
+    public CompletableFuture<Boolean> completeClassReconciliation(
+            UUID uuid,
+            ClassGroupResolver.Resolution resolution,
+            CompletableFuture<Boolean> cleanupCompletion) {
+        if (uuid == null || resolution == null || cleanupCompletion == null
+                || !baselineStorage.isAvailable()
+                || resolution.status() == ClassGroupResolver.Status.CONFLICT) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return cleanupCompletion.thenCompose(successful -> {
+            if (!Boolean.TRUE.equals(successful)) {
+                return CompletableFuture.completedFuture(false);
+            }
+            PlayerClass current = resolution.playerClass();
+            return current == null
+                    ? baselineStorage.remove(uuid)
+                    : baselineStorage.record(uuid, current);
+        }).whenComplete((saved, error) -> {
+            if (error != null || !Boolean.TRUE.equals(saved)) {
+                plugin.getLogger().warning(
+                        "ClassBaselineStorage: baseline игрока " + uuid
+                                + " не подтверждён; при следующем входе переход будет проверен повторно");
             }
         });
     }
@@ -292,7 +337,6 @@ public final class LuckPermsBackend {
         if (subscription != null) {
             subscription.close();
         }
-        lastClass.clear();
         conflictWarnings.clear();
     }
 }
