@@ -56,6 +56,15 @@ class ClassGroupResolverTest {
     }
 
     @Test
+    void unavailableLuckPermsUserIsNotAnAuthoritativeNoClassResult() {
+        ClassGroupResolver.Resolution result = ClassGroupResolver.unavailable();
+
+        assertEquals(ClassGroupResolver.Status.UNAVAILABLE, result.status());
+        assertNull(result.playerClass());
+        org.junit.jupiter.api.Assertions.assertFalse(result.authoritative());
+    }
+
+    @Test
     void normalizesGroupNamesCaseInsensitively() {
         ClassGroupResolver.Resolution result = ClassGroupResolver.resolve("CLASS_ROGUE", List.of("class_rogue"));
 
