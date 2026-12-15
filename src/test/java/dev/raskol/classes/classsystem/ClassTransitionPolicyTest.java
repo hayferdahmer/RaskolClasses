@@ -21,8 +21,7 @@ class ClassTransitionPolicyTest {
 
     @Test
     void warriorToMageRequiresClassScopedCleanup() {
-        ClassGroupResolver.Resolution current =
-                ClassGroupResolver.resolve("class_mage", List.of("class_mage"));
+        ClassGroupResolver.Resolution current = ClassGroupResolver.resolve("class_mage", List.of("class_mage"));
 
         assertEquals(
                 ClassTransitionPolicy.Decision.CLEANUP,
@@ -31,8 +30,7 @@ class ClassTransitionPolicyTest {
 
     @Test
     void repeatedSameClassObservationIsIdempotent() {
-        ClassGroupResolver.Resolution current =
-                ClassGroupResolver.resolve("class_warrior", List.of("class_warrior"));
+        ClassGroupResolver.Resolution current = ClassGroupResolver.resolve("class_warrior", List.of("class_warrior"));
 
         assertEquals(
                 ClassTransitionPolicy.Decision.UNCHANGED,
