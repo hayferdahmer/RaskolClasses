@@ -1,0 +1,6 @@
+name: RaskolLp01QA
+version: 1.0.0
+main: dev.raskol.qa.Lp01RuntimeQaPlugin
+api-version: '1.21'
+softdepend: [LuckPerms, RaskolClasses]
+description: Isolated LuckPerms class-baseline lifecycle verification for CI.
