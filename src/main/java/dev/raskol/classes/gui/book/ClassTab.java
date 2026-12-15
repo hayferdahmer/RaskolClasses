@@ -109,7 +109,7 @@ public final class ClassTab implements BookTabView {
     }
 
     private static String number(double value) {
-        if (value == Math.rint(value)) {
+        if (Math.abs(value - Math.rint(value)) < 1.0e-9) {
             return Long.toString(Math.round(value));
         }
         return String.format(Locale.ROOT, "%.2f", value).replaceAll("0+$", "").replaceAll("\\.$", "");
