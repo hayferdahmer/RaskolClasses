@@ -49,13 +49,13 @@ class ClassBaselineStorageTest {
 
     @Test
     void missingBaselineFileStartsEmptyWithoutTreatingItAsCorrupt() {
-        ClassBaselineStorage storage = new ClassBaselineStorage(
-                tempDir.resolve(ClassBaselineStorage.FILE_NAME).toFile(),
-                new AsyncStorageWriter(LOGGER),
-                LOGGER);
+        try (AsyncStorageWriter writer = new AsyncStorageWriter(LOGGER)) {
+            ClassBaselineStorage storage = new ClassBaselineStorage(
+                    tempDir.resolve(ClassBaselineStorage.FILE_NAME).toFile(), writer, LOGGER);
 
-        assertTrue(storage.isAvailable());
-        assertNull(storage.get(UUID.randomUUID()));
+            assertTrue(storage.isAvailable());
+            assertNull(storage.get(UUID.randomUUID()));
+        }
     }
 
     @Test
