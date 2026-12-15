@@ -61,6 +61,7 @@ public final class ResourceService implements Listener {
     private final Map<UUID, Long> lastGainMs = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> resetOnJoin = ConcurrentHashMap.newKeySet();
     private final java.util.Set<UUID> deferredJoinRestores = ConcurrentHashMap.newKeySet();
+    private final java.util.Set<UUID> restoredPlayers = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> resetGenerations = new ConcurrentHashMap<>();
     private final File file;
     private final YamlConfiguration store;
@@ -212,11 +213,13 @@ public final class ResourceService implements Listener {
     }
 
     private void clearRuntimeState(UUID uuid) {
+        restoredPlayers.remove(uuid);
         states.remove(uuid);
         lastGainMs.remove(uuid);
     }
 
     private void markResetIntent(UUID uuid) {
+        restoredPlayers.remove(uuid);
         resetOnJoin.add(uuid);
         resetGenerations.merge(uuid, 1L, Long::sum);
     }
@@ -361,6 +364,9 @@ public final class ResourceService implements Listener {
 
     private void restorePlayer(Player player) {
         UUID uuid = player.getUniqueId();
+        if (!restoredPlayers.add(uuid)) {
+            return;
+        }
         String key = uuid.toString();
         // 1.15.5 (аудит 2.6-78): класс сменился оффлайн — шкала стартует с нуля
         if (resetOnJoin.contains(uuid) || store.getBoolean(PENDING_RESETS_PATH + "." + uuid, false)) {
@@ -391,6 +397,7 @@ public final class ResourceService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
+        restoredPlayers.remove(uuid);
         store.set(uuid.toString(), stateOf(uuid).getValue());
         boolean pendingReset = resetOnJoin.contains(uuid);
         long resetGeneration = pendingReset ? resetGeneration(uuid) : -1L;
