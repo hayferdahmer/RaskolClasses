@@ -332,25 +332,28 @@ public final class LuckPermsBackend {
     /** Фиксирует baseline только после успешной очистки и reconcile Spec2. */
     public CompletableFuture<Boolean> completeClassReconciliation(
             UUID uuid, ClassGroupResolver.Resolution resolution, CompletableFuture<Boolean> cleanupCompletion) {
-        if (uuid == null || resolution == null || cleanupCompletion == null
-                || !baselineStorage.isAvailable() || !resolution.authoritative()) {
+        if (uuid == null
+                || resolution == null
+                || cleanupCompletion == null
+                || !baselineStorage.isAvailable()
+                || !resolution.authoritative()) {
             return CompletableFuture.completedFuture(false);
         }
-        return cleanupCompletion.thenCompose(successful -> {
-            if (!Boolean.TRUE.equals(successful)) {
-                return CompletableFuture.completedFuture(false);
-            }
-            PlayerClass current = resolution.playerClass();
-            return current == null
-                    ? baselineStorage.remove(uuid)
-                    : baselineStorage.record(uuid, current);
-        }).whenComplete((saved, error) -> {
-            if (error != null || !Boolean.TRUE.equals(saved)) {
-                plugin.getLogger().warning(
-                        "ClassBaselineStorage: baseline игрока " + uuid
-                                + " не подтверждён; при следующем входе переход будет проверен повторно");
-            }
-        });
+        return cleanupCompletion
+                .thenCompose(successful -> {
+                    if (!Boolean.TRUE.equals(successful)) {
+                        return CompletableFuture.completedFuture(false);
+                    }
+                    PlayerClass current = resolution.playerClass();
+                    return current == null ? baselineStorage.remove(uuid) : baselineStorage.record(uuid, current);
+                })
+                .whenComplete((saved, error) -> {
+                    if (error != null || !Boolean.TRUE.equals(saved)) {
+                        plugin.getLogger()
+                                .warning("ClassBaselineStorage: baseline игрока " + uuid
+                                        + " не подтверждён; при следующем входе переход будет проверен повторно");
+                    }
+                });
     }
 
     /**
