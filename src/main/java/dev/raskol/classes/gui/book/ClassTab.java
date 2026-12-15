@@ -91,8 +91,8 @@ public final class ClassTab implements BookTabView {
                         + " · КД " + cfg.passiveInt(pc, id, "cooldown-seconds", 3) + " с";
             }
             case "sadism" ->
-                    "+" + number(cfg.passiveDouble(pc, id, "bonus", 3.0)) + " урона со спины · КД "
-                            + cfg.passiveInt(pc, id, "cooldown-seconds", 2) + " с";
+                "+" + number(cfg.passiveDouble(pc, id, "bonus", 3.0)) + " урона со спины · КД "
+                        + cfg.passiveInt(pc, id, "cooldown-seconds", 2) + " с";
             case "black_mass" ->
                 percent(cfg.passiveDouble(pc, id, "lifesteal", 0.0666)) + " lifesteal · "
                         + percent(cfg.passiveDouble(pc, id, "reflect", 0.0666))
