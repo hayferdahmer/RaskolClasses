@@ -11,7 +11,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -47,6 +51,10 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
     private boolean started;
     private boolean finished;
     private boolean pendingResetObserved;
+    private final AtomicInteger recalculateEvents = new AtomicInteger();
+    private CountDownLatch storageWriterRelease;
+    private int recalculateEventsBefore;
+    private long resetGenerationBefore;
 
     @Override
     public void onEnable() {
@@ -57,7 +65,8 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             return;
         }
         if (!"seed".equals(mode) && !"transition".equals(mode) && !"verify".equals(mode) && !"life01".equals(mode) && !"verify-corrupt".equals(mode)
-                && !"verify-spec2-failure".equals(mode) && !"verify-missing-baseline".equals(mode)) {
+                && !"verify-spec2-exception".equals(mode) && !"verify-concurrent".equals(mode)
+                && !"verify-missing-baseline".equals(mode)) {
             fail("Unknown mode " + mode);
             return;
         }
@@ -65,17 +74,30 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             fail("LuckPerms is not installed");
             return;
         }
-        if ("verify-spec2-failure".equals(mode)) {
+        if ("verify-spec2-exception".equals(mode)) {
             try {
-                disableSpec2ServiceForFailureProbe();
+                injectSpec2ReconcileException();
             } catch (ReflectiveOperationException exception) {
-                fail("Could not inject isolated Spec2 reconciliation failure: " + exception);
+                fail("Could not inject isolated Spec2 reconcile exception: " + exception);
+                return;
+            }
+        }
+        if ("verify-concurrent".equals(mode)) {
+            try {
+                subscribeLuckPermsRecalculateEvents();
+            } catch (ReflectiveOperationException exception) {
+                fail("Could not subscribe to LuckPerms recalculation events: " + exception);
                 return;
             }
         }
         Bukkit.getPluginManager().registerEvents(this, this);
         getLogger().info(PREFIX + " Waiting for protocol client; mode=" + mode);
         Bukkit.getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
+    }
+
+    @Override
+    public void onDisable() {
+        releaseStorageWriter();
     }
 
     @EventHandler
@@ -110,7 +132,8 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 case "transition" -> tickTransition();
                 case "verify" -> tickVerify();
                 case "verify-corrupt" -> tickVerifyCorrupt();
-                case "verify-spec2-failure" -> tickVerifySpec2Failure();
+                case "verify-spec2-exception" -> tickVerifySpec2Exception();
+                case "verify-concurrent" -> tickVerifyConcurrent();
                 case "verify-missing-baseline" -> tickVerifyMissingBaseline();
                 case "life01" -> tickLife01();
                 default -> fail("Unsupported mode " + mode);
@@ -428,42 +451,219 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
         finishAndShutdown();
     }
 
-    private void disableSpec2ServiceForFailureProbe() throws ReflectiveOperationException {
+    private void injectSpec2ReconcileException() throws ReflectiveOperationException {
         Plugin raskol = Bukkit.getPluginManager().getPlugin("RaskolClasses");
         if (raskol == null || !raskol.isEnabled()) {
-            throw new IllegalStateException("RaskolClasses must be enabled for the Spec2 failure probe");
+            throw new IllegalStateException("RaskolClasses must be enabled for the Spec2 exception probe");
         }
-        Field serviceField = raskol.getClass().getDeclaredField("spec2Service");
-        serviceField.setAccessible(true);
-        if (serviceField.get(raskol) == null) {
-            throw new IllegalStateException("Spec2 service was already unavailable");
+        Object service = raskol.getClass().getMethod("getSpec2Service").invoke(raskol);
+        if (service == null) {
+            throw new IllegalStateException("Spec2Service is unavailable before the exception probe");
         }
-        serviceField.set(raskol, null);
+        Field storageField = service.getClass().getDeclaredField("storage");
+        storageField.setAccessible(true);
+        if (storageField.get(service) == null) {
+            throw new IllegalStateException("Spec2Service storage was already unavailable");
+        }
+        // QA-only fault injection: keep Spec2Service alive so LuckPermsBackend
+        // invokes its real reconcile(UUID) method, which must throw on storage access.
+        storageField.set(service, null);
     }
 
-    private void tickVerifySpec2Failure() throws Exception {
+    private void tickVerifySpec2Exception() throws Exception {
         if (ticks < 100) {
             return;
         }
         String baseline = baselineClass();
         YamlConfiguration resources = loadRaskolFile("resources.yml");
         boolean pendingReset = resources.getBoolean("pending-resets." + playerId, false);
+        double storedResource = resources.getDouble(playerId.toString(), 0.0);
         if (!"MAGE".equals(baseline)) {
-            fail("Baseline advanced despite injected Spec2 reconciliation failure: " + baseline);
+            fail("Baseline advanced despite a real Spec2Service.reconcile exception: " + baseline);
             return;
         }
-        double storedResource = resources.getDouble(playerId.toString(), 0.0);
         if (storedResource > 0.0001 && !pendingReset) {
-            fail("Resource was not reset after failed Spec2 reconciliation"
+            fail("Class cleanup did not persist before Spec2 reconcile exception"
                     + " resource=" + storedResource + " pendingReset=" + pendingReset);
             return;
         }
-        getLogger().info(PREFIX + " LP01_SPEC2_RECONCILIATION_FAILURE_NO_COMMIT_PASS"
+        getLogger().info(PREFIX + " LP01_SPEC2_RECONCILE_EXCEPTION_NO_COMMIT_PASS"
+                + " reconcileInvoked=true"
                 + " baselineStill=" + baseline
                 + " resource=" + storedResource
                 + " pendingReset=" + pendingReset
                 + " player=" + playerId);
         finishAndShutdown();
+    }
+
+    private void subscribeLuckPermsRecalculateEvents() throws ReflectiveOperationException {
+        Class<?> providerType = Class.forName("net.luckperms.api.LuckPermsProvider");
+        Object luckPerms = providerType.getMethod("get").invoke(null);
+        Object eventBus = luckPerms.getClass().getMethod("getEventBus").invoke(luckPerms);
+        Class<?> eventType = Class.forName("net.luckperms.api.event.user.UserDataRecalculateEvent");
+        Class<?> eventBusType = Class.forName("net.luckperms.api.event.EventBus");
+        Method subscribe = eventBusType.getMethod("subscribe", Object.class, Class.class, Consumer.class);
+        Consumer<Object> listener = ignored -> recalculateEvents.incrementAndGet();
+        subscribe.invoke(eventBus, this, eventType, listener);
+    }
+
+    private void blockStorageWriter() throws Exception {
+        Object writer = invoke(requireRaskol(), "storageWriter", new Class<?>[0]);
+        Field executorField = writer.getClass().getDeclaredField("executor");
+        executorField.setAccessible(true);
+        ThreadPoolExecutor executor = (ThreadPoolExecutor) executorField.get(writer);
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        storageWriterRelease = release;
+        executor.execute(() -> {
+            entered.countDown();
+            try {
+                release.await(20, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        if (!entered.await(5, TimeUnit.SECONDS)) {
+            release.countDown();
+            throw new IllegalStateException("Storage writer did not enter the controlled blocking task");
+        }
+    }
+
+    private void releaseStorageWriter() {
+        CountDownLatch release = storageWriterRelease;
+        if (release != null) {
+            release.countDown();
+            storageWriterRelease = null;
+        }
+    }
+
+    private long resetGeneration() throws Exception {
+        Object resources = invoke(requireRaskol(), "getResources", new Class<?>[0]);
+        Field generationsField = resources.getClass().getDeclaredField("resetGenerations");
+        generationsField.setAccessible(true);
+        Map<?, ?> generations = (Map<?, ?>) generationsField.get(resources);
+        Object value = generations.get(playerId);
+        return value instanceof Number number ? number.longValue() : 0L;
+    }
+
+    private int storageWriterPendingWrites() throws Exception {
+        Object writer = invoke(requireRaskol(), "storageWriter", new Class<?>[0]);
+        return ((Number) invoke(writer, "pendingWrites", new Class<?>[0])).intValue();
+    }
+
+    private Map<?, ?> reconciliationMap(String fieldName) throws Exception {
+        Object classProvider = invoke(requireRaskol(), "getClassProvider", new Class<?>[0]);
+        Field backendField = classProvider.getClass().getDeclaredField("backend");
+        backendField.setAccessible(true);
+        Object backend = backendField.get(classProvider);
+        Field mapField = backend.getClass().getDeclaredField(fieldName);
+        mapField.setAccessible(true);
+        return (Map<?, ?>) mapField.get(backend);
+    }
+
+    private void tickVerifyConcurrent() throws Exception {
+        if (phase == 1) {
+            if (ticks < 20) {
+                return;
+            }
+            if (!"MAGE".equals(baselineClass())) {
+                fail("Concurrent probe expected the stable MAGE baseline before transition: " + baselineClass());
+                return;
+            }
+            double initialResource = loadRaskolFile("resources.yml").getDouble(playerId.toString(), 0.0);
+            if (initialResource < 10.0) {
+                fail("Concurrent probe requires a persisted non-zero resource; got " + initialResource);
+                return;
+            }
+            recalculateEventsBefore = recalculateEvents.get();
+            resetGenerationBefore = resetGeneration();
+            blockStorageWriter();
+            runConsole("lp user " + playerId + " parent set class_warrior");
+            for (int index = 1; index <= 4; index++) {
+                runConsole("lp user " + playerId + " permission set raskol.qa.concurrent." + index + " true");
+            }
+            phase = 2;
+            ticks = 0;
+            return;
+        }
+
+        if (phase == 2) {
+            long generationDelta = resetGeneration() - resetGenerationBefore;
+            int eventDelta = recalculateEvents.get() - recalculateEventsBefore;
+            if (generationDelta > 1) {
+                fail("Concurrent LuckPerms events duplicated resource cleanup before writer release"
+                        + " generationDelta=" + generationDelta + " eventDelta=" + eventDelta);
+                return;
+            }
+            if (eventDelta >= 5 && generationDelta == 1 && storageWriterPendingWrites() >= 1
+                    && reconciliationMap("activeReconciliations").containsKey(playerId)) {
+                if (!"MAGE".equals(baselineClass())) {
+                    fail("Baseline advanced while the first cleanup persistence was deliberately blocked");
+                    return;
+                }
+                if (ticks < 10) {
+                    return;
+                }
+                if (resetGeneration() - resetGenerationBefore != 1
+                        || !reconciliationMap("activeReconciliations").containsKey(playerId)
+                        || reconciliationMap("queuedReconciliations").containsKey(playerId)) {
+                    fail("Repeated same-target events did not remain coalesced during active cleanup");
+                    return;
+                }
+                releaseStorageWriter();
+                phase = 3;
+                ticks = 0;
+            } else if (ticks > 120) {
+                fail("Concurrent probe timed out before observing five LuckPerms recalculations"
+                        + " eventDelta=" + eventDelta
+                        + " generationDelta=" + generationDelta
+                        + " pendingWrites=" + storageWriterPendingWrites());
+            }
+            return;
+        }
+
+        if (phase == 3) {
+            String baseline = baselineClass();
+            long generationDelta = resetGeneration() - resetGenerationBefore;
+            YamlConfiguration resources = loadRaskolFile("resources.yml");
+            double storedResource = resources.getDouble(playerId.toString(), 0.0);
+            boolean pendingReset = resources.getBoolean("pending-resets." + playerId, false);
+            boolean active = reconciliationMap("activeReconciliations").containsKey(playerId);
+            boolean queued = reconciliationMap("queuedReconciliations").containsKey(playerId);
+            if (!"WARRIOR".equals(baseline) || storageWriterPendingWrites() > 0 || active || queued) {
+                if (ticks < 120) {
+                    return;
+                }
+                fail("Concurrent reconciliation did not settle cleanly"
+                        + " baseline=" + baseline
+                        + " pendingWrites=" + storageWriterPendingWrites()
+                        + " active=" + active
+                        + " queued=" + queued);
+                return;
+            }
+            if (generationDelta != 1 || storedResource > 0.0001 || !pendingReset) {
+                fail("Concurrent reconciliation did not perform exactly one durable cleanup"
+                        + " generationDelta=" + generationDelta
+                        + " resource=" + storedResource
+                        + " pendingReset=" + pendingReset);
+                return;
+            }
+            int eventDelta = recalculateEvents.get() - recalculateEventsBefore;
+            if (eventDelta < 5) {
+                fail("Concurrent event observer recorded too few LuckPerms recalculations: " + eventDelta);
+                return;
+            }
+            getLogger().info(PREFIX + " LP01_CONCURRENT_RECONCILIATION_SINGLE_CLEANUP_PASS"
+                    + " events=" + eventDelta
+                    + " cleanupGenerationDelta=" + generationDelta
+                    + " activeDuringBlockedWrite=true"
+                    + " queuedAfterCompletion=" + queued
+                    + " baseline=MAGE->WARRIOR"
+                    + " resource=" + storedResource
+                    + " pendingReset=" + pendingReset
+                    + " player=" + playerId);
+            finishAndShutdown();
+        }
     }
 
     private boolean requireRaskolAbsent() {
@@ -507,6 +707,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
 
     private void finishAndShutdown() {
         finished = true;
+        releaseStorageWriter();
         Bukkit.getScheduler().runTaskLater(this, Bukkit::shutdown, 20L);
     }
 
@@ -515,6 +716,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             return;
         }
         finished = true;
+        releaseStorageWriter();
         getLogger().severe(FAIL + " mode=" + mode + ": " + reason);
         Bukkit.getScheduler().runTaskLater(this, Bukkit::shutdown, 20L);
     }
