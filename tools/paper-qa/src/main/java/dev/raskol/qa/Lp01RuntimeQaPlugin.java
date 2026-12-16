@@ -57,7 +57,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
             return;
         }
         if (!"seed".equals(mode) && !"transition".equals(mode) && !"verify".equals(mode) && !"life01".equals(mode) && !"verify-corrupt".equals(mode)
-                && !"verify-spec2-failure".equals(mode)) {
+                && !"verify-spec2-failure".equals(mode) && !"verify-missing-baseline".equals(mode)) {
             fail("Unknown mode " + mode);
             return;
         }
@@ -111,6 +111,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
                 case "verify" -> tickVerify();
                 case "verify-corrupt" -> tickVerifyCorrupt();
                 case "verify-spec2-failure" -> tickVerifySpec2Failure();
+                case "verify-missing-baseline" -> tickVerifyMissingBaseline();
                 case "life01" -> tickLife01();
                 default -> fail("Unsupported mode " + mode);
             }
@@ -401,6 +402,31 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
         finishAndShutdown();
     }
 
+
+    private void tickVerifyMissingBaseline() throws Exception {
+        if (ticks < 80) {
+            return;
+        }
+        String baseline = baselineClass();
+        YamlConfiguration resources = loadRaskolFile("resources.yml");
+        double storedResource = resources.getDouble(playerId.toString(), 0.0);
+        boolean pendingReset = resources.getBoolean("pending-resets." + playerId, false);
+        if (!"MAGE".equals(baseline)) {
+            fail("Missing baseline was not safely seeded from authoritative LuckPerms: " + baseline);
+            return;
+        }
+        if (storedResource < 10.0 || pendingReset) {
+            fail("Missing baseline triggered destructive cleanup"
+                    + " resource=" + storedResource + " pendingReset=" + pendingReset);
+            return;
+        }
+        getLogger().info(PREFIX + " LP01_MISSING_BASELINE_FIRST_OBSERVATION_PASS"
+                + " seededFromLuckPerms=" + baseline
+                + " resourcePreserved=" + storedResource
+                + " pendingReset=" + pendingReset
+                + " player=" + playerId);
+        finishAndShutdown();
+    }
 
     private void disableSpec2ServiceForFailureProbe() throws ReflectiveOperationException {
         Plugin raskol = Bukkit.getPluginManager().getPlugin("RaskolClasses");
