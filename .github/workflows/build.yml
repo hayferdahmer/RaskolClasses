@@ -859,6 +859,14 @@ jobs:
           mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
           run_phase verify "[RASKOL-LP01-QA] LP01_RUNTIME_PASS" 1
 
+          # Same-target recalculation burst while the first class cleanup write is blocked.
+          # The QA probe must observe >=5 real LP recalculation events and exactly one reset generation.
+          cd ../runtime
+          cp -a . ../runtime-lp01-concurrent
+          cd ../runtime-lp01-concurrent
+          run_phase verify-concurrent "[RASKOL-LP01-QA] LP01_CONCURRENT_RECONCILIATION_SINGLE_CLEANUP_PASS" 1
+          cd ../runtime
+
           # Missing baseline is a first observation, not evidence of a class transition.
           # Seed the authoritative MAGE class without clearing the existing resource.
           cp -a . ../runtime-lp01-missing-baseline
@@ -889,23 +897,27 @@ jobs:
           sed -i 's/MAGE/class_future/' plugins/RaskolClasses/class-baselines.yml
           run_phase verify-corrupt "[RASKOL-LP01-QA] LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS" 1
 
-          grep -E 'LP01_SEED_PASS|LP01_OFFLINE_TRANSITION_PASS|WARRIOR_TO_MAGE_CLEANUP_PASS|LP01_RUNTIME_PASS|LP01_MISSING_BASELINE_FIRST_OBSERVATION_PASS|LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS' \
+          grep -E 'LP01_SEED_PASS|LP01_OFFLINE_TRANSITION_PASS|WARRIOR_TO_MAGE_CLEANUP_PASS|LP01_RUNTIME_PASS|LP01_CONCURRENT_RECONCILIATION_SINGLE_CLEANUP_PASS|LP01_MISSING_BASELINE_FIRST_OBSERVATION_PASS|LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS' \
             ../runtime/server-seed.log ../runtime/server-transition.log ../runtime/server-verify.log \
+            ../runtime-lp01-concurrent/server-verify-concurrent.log \
             server-transition.log server-verify-corrupt.log
           cat ../runtime/bot-seed.log ../runtime/bot-transition.log ../runtime/bot-verify.log \
+            ../runtime-lp01-concurrent/bot-verify-concurrent.log \
             bot-transition.log bot-verify-corrupt.log
 
-          # A separate copy forces the Spec2 reconcile call to fail after class cleanup.
-          # The old durable baseline must remain in place while the reset marker persists.
+          # A separate copy makes Spec2Service.reconcile(UUID) throw from inside the real method.
+          # The class-scoped resource cleanup must complete, but the old durable baseline must remain.
           cd ../runtime
-          cp -a . ../runtime-lp01-spec2-failure
-          cd ../runtime-lp01-spec2-failure
+          cp -a . ../runtime-lp01-spec2-exception
+          cd ../runtime-lp01-spec2-exception
           mv plugins/RaskolClasses.jar plugins/RaskolClasses.jar.disabled
           run_phase transition "[RASKOL-LP01-QA] LP01_OFFLINE_TRANSITION_PASS" 0 class_warrior MAGE
           mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
-          run_phase verify-spec2-failure "[RASKOL-LP01-QA] LP01_SPEC2_RECONCILIATION_FAILURE_NO_COMMIT_PASS" 1
-          grep -E 'LP01_OFFLINE_TRANSITION_PASS|LP01_SPEC2_RECONCILIATION_FAILURE_NO_COMMIT_PASS' \
-            server-transition.log server-verify-spec2-failure.log
+          run_phase verify-spec2-exception "[RASKOL-LP01-QA] LP01_SPEC2_RECONCILE_EXCEPTION_NO_COMMIT_PASS" 1
+          grep -Fq "Не удалось согласовать специализацию после смены class-группы" server-verify-spec2-exception.log
+          grep -Fq "java.lang.NullPointerException" server-verify-spec2-exception.log
+          grep -E 'LP01_OFFLINE_TRANSITION_PASS|LP01_SPEC2_RECONCILE_EXCEPTION_NO_COMMIT_PASS' \
+            server-transition.log server-verify-spec2-exception.log
       - name: Upload LP-01 Paper runtime log
         if: always()
         uses: actions/upload-artifact@v5
@@ -915,7 +927,8 @@ jobs:
             runtime/*.log
             runtime-lp01-missing-baseline/*.log
             runtime-lp01-fail-closed/*.log
-            runtime-lp01-spec2-failure/*.log
+            runtime-lp01-concurrent/*.log
+            runtime-lp01-spec2-exception/*.log
           if-no-files-found: ignore
           retention-days: 14
 
