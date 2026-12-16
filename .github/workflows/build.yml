@@ -863,9 +863,20 @@ jobs:
           # Seed the authoritative MAGE class without clearing the existing resource.
           cp -a . ../runtime-lp01-missing-baseline
           cd ../runtime-lp01-missing-baseline
-          rm -f plugins/RaskolClasses/class-baselines.yml
+          BASELINE_FILE="plugins/RaskolClasses/class-baselines.yml"
+          # SafeStorage intentionally recovers from .tmp/.bak. Remove every recovery
+          # candidate so this probe exercises a genuinely NEW store, not backup restore.
+          rm -f "$BASELINE_FILE" "$BASELINE_FILE.tmp" "$BASELINE_FILE.bak"
+          for candidate in "$BASELINE_FILE" "$BASELINE_FILE.tmp" "$BASELINE_FILE.bak"; do
+            if [ -e "$candidate" ]; then
+              echo "::error::Missing-baseline probe still has a SafeStorage candidate: $candidate"
+              exit 1
+            fi
+          done
+          echo "[RASKOL-LP01-QA] MISSING_BASELINE_INPUT_CLEAN_PASS main=absent tmp=absent backup=absent"
           run_phase verify-missing-baseline "[RASKOL-LP01-QA] LP01_MISSING_BASELINE_FIRST_OBSERVATION_PASS" 1
-          grep -E 'LP01_MISSING_BASELINE_FIRST_OBSERVATION_PASS' server-verify-missing-baseline.log
+          grep -Fq "SafeStorage: хранилище class-baselines.yml ещё не создано" server-verify-missing-baseline.log
+          grep -E 'MISSING_BASELINE_INPUT_CLEAN_PASS|LP01_MISSING_BASELINE_FIRST_OBSERVATION_PASS' server-verify-missing-baseline.log
 
           cd ../runtime
           # Clone the isolated server state for a real LuckPerms transition with an
