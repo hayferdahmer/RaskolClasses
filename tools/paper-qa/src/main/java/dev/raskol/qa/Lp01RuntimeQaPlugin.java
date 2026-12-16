@@ -158,7 +158,7 @@ public final class Lp01RuntimeQaPlugin extends JavaPlugin implements Listener {
         ticks = 0;
     }
 
-    private void tickTransition() {
+    private void tickTransition() throws Exception {
         if (phase == 1) {
             if (ticks == 1) {
                 if (requireRaskolAbsent()) {
