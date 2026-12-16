@@ -771,6 +771,15 @@ jobs:
           mv plugins/RaskolClasses.jar.disabled plugins/RaskolClasses.jar
           run_phase verify "[RASKOL-LP01-QA] LP01_RUNTIME_PASS" 1
 
+          # Missing baseline is a first observation, not evidence of a class transition.
+          # Seed the authoritative MAGE class without clearing the existing resource.
+          cp -a . ../runtime-lp01-missing-baseline
+          cd ../runtime-lp01-missing-baseline
+          rm -f plugins/RaskolClasses/class-baselines.yml
+          run_phase verify-missing-baseline "[RASKOL-LP01-QA] LP01_MISSING_BASELINE_FIRST_OBSERVATION_PASS" 1
+          grep -E 'LP01_MISSING_BASELINE_FIRST_OBSERVATION_PASS' server-verify-missing-baseline.log
+
+          cd ../runtime
           # Clone the isolated server state for a real LuckPerms transition with an
           # unknown durable baseline. The production plugin must fail closed.
           cp -a . ../runtime-lp01-fail-closed
@@ -781,7 +790,7 @@ jobs:
           sed -i 's/MAGE/class_future/' plugins/RaskolClasses/class-baselines.yml
           run_phase verify-corrupt "[RASKOL-LP01-QA] LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS" 1
 
-          grep -E 'LP01_SEED_PASS|LP01_OFFLINE_TRANSITION_PASS|WARRIOR_TO_MAGE_CLEANUP_PASS|LP01_RUNTIME_PASS|LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS' \
+          grep -E 'LP01_SEED_PASS|LP01_OFFLINE_TRANSITION_PASS|WARRIOR_TO_MAGE_CLEANUP_PASS|LP01_RUNTIME_PASS|LP01_MISSING_BASELINE_FIRST_OBSERVATION_PASS|LP01_CORRUPT_BASELINE_FAIL_CLOSED_PASS' \
             ../runtime/server-seed.log ../runtime/server-transition.log ../runtime/server-verify.log \
             server-transition.log server-verify-corrupt.log
           cat ../runtime/bot-seed.log ../runtime/bot-transition.log ../runtime/bot-verify.log \
@@ -805,6 +814,7 @@ jobs:
           name: paper-26.2-lp01-luckperms-runtime-log
           path: |
             runtime/*.log
+            runtime-lp01-missing-baseline/*.log
             runtime-lp01-fail-closed/*.log
             runtime-lp01-spec2-failure/*.log
           if-no-files-found: ignore
