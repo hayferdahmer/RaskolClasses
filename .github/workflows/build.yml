@@ -56,6 +56,28 @@ jobs:
           java-version: '25'
           cache: maven
 
+      - name: Configure resilient Maven Central mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'SETTINGS'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <mirrors>
+              <mirror>
+                <id>google-maven-central-eu</id>
+                <name>Google Cloud Storage Maven Central mirror (EU)</name>
+                <url>https://maven-central-eu.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          SETTINGS
+          echo "Maven Central resolution routed through the EU GCS mirror."
+
       - name: Set Maven version from release tag
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -182,6 +204,28 @@ jobs:
           java-version: '25'
           cache: maven
 
+      - name: Configure resilient Maven Central mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'SETTINGS'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <mirrors>
+              <mirror>
+                <id>google-maven-central-eu</id>
+                <name>Google Cloud Storage Maven Central mirror (EU)</name>
+                <url>https://maven-central-eu.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          SETTINGS
+          echo "Maven Central resolution routed through the EU GCS mirror."
+
       - name: Build with -Pdev (lint + SpotBugs)
         shell: bash
         run: |
@@ -248,6 +292,28 @@ jobs:
           java-version: '25'
           cache: maven
           cache-dependency-path: '**/pom.xml'
+
+      - name: Configure resilient Maven Central mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'SETTINGS'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <mirrors>
+              <mirror>
+                <id>google-maven-central-eu</id>
+                <name>Google Cloud Storage Maven Central mirror (EU)</name>
+                <url>https://maven-central-eu.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          SETTINGS
+          echo "Maven Central resolution routed through the EU GCS mirror."
 
       - name: Download plugin artifact
         uses: actions/download-artifact@v5
@@ -557,6 +623,28 @@ jobs:
           cache: maven
           cache-dependency-path: '**/pom.xml'
 
+      - name: Configure resilient Maven Central mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'SETTINGS'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <mirrors>
+              <mirror>
+                <id>google-maven-central-eu</id>
+                <name>Google Cloud Storage Maven Central mirror (EU)</name>
+                <url>https://maven-central-eu.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          SETTINGS
+          echo "Maven Central resolution routed through the EU GCS mirror."
+
       - name: Download RaskolClasses build artifact
         uses: actions/download-artifact@v5
         with:
@@ -842,6 +930,28 @@ jobs:
           java-version: '25'
           cache: maven
           cache-dependency-path: '**/pom.xml'
+
+      - name: Configure resilient Maven Central mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'SETTINGS'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <mirrors>
+              <mirror>
+                <id>google-maven-central-eu</id>
+                <name>Google Cloud Storage Maven Central mirror (EU)</name>
+                <url>https://maven-central-eu.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          SETTINGS
+          echo "Maven Central resolution routed through the EU GCS mirror."
 
       - name: Download RaskolClasses build artifact
         uses: actions/download-artifact@v5
