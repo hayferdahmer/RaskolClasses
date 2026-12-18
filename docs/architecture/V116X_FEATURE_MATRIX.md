@@ -72,8 +72,10 @@
 - Plus quota только для named snapshots; после expiry существующие сохраняются;
 - folders one-level, favorites, private notes, filters/sorting/search;
 - full comparison любых классов без искусственной общей шкалы;
-- strict versioned JSON import/export; incompatible build — manual repair;
-- provenance, immutable received snapshots, duplicate detection, privacy controls и transfer acceptance.
+- внутренний versioned build schema для серверных snapshots и transfer payloads; не файловый JSON import/export;
+- восстановление/передача через короткий серверный код или offer → accept/reject; перед применением — preview и server validation;
+- provenance, immutable received snapshots, duplicate detection и privacy controls;
+- длинные описания/заметки вводятся внутриигровым чатовым сценарием с лимитами, подтверждением и отменой; локальные файлы и системный clipboard не используются.
 
 **Патч:** 1.16.7.
 
@@ -88,7 +90,10 @@
 - moderation lifecycle с revisions и audit;
 - likes/dislikes, flat comments, reports, sanctions;
 - profiles, collections, notifications, stats, editorial picks, seasons, non-gameplay achievements;
-- privacy, profile/content deletion, JSON import validation.
+- privacy, profile/content deletion и server-side validation входящих snapshots/publication drafts;
+- каталог и управление публикациями реализуются постраничными inventory GUI, а длинные текстовые поля — ограниченным чатовым вводом;
+- публикация создаётся внутриигровым редактором или на основе собственного server-side snapshot; файловая загрузка JSON не поддерживается;
+- сайт, браузерный UI и внешнее приложение не являются частью продукта.
 
 **Патч:** 1.16.8.
 
