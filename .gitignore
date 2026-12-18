@@ -24,3 +24,11 @@ run/
 
 # Локальные конфиги админа (живут на сервере, не в git)
 config-local/
+
+# SQLite sidecar-файлы и альтернативные расширения
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm

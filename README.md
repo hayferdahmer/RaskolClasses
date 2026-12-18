@@ -545,10 +545,10 @@ cp target/raskol-classes-*.jar plugins/
 пламя:  ████████████████████████████████  167 checks (до 3 reserved SKIP)
 ```
 
-Профиль `-Pdev` добавляет `-Xlint:all` и SpotBugs: `mvn -Pdev -B verify`.
+Полный Quality Gate в профиле `-Pdev` включает compiler `-Xlint:all`, SpotBugs и Spotless (проверка форматирования без автоисправлений): `mvn -Pdev -B clean verify`.
 
 > [!NOTE]
-> При первом старте 1.14.4+ выполняется миграция хранилища: `spec2.yml` → `spec2-storage.yml` (rename, содержимое не меняется). В логе появится строка `spec2: migrated …`.
+> При запуске `Spec2StorageMigration` переносит legacy-данные из `spec2-storage.yml` и `spec2.yml` в единый `characters.yml`. Для исходных файлов создаются резервные копии; архивирование выполняется только после подтверждённой записи в целевое хранилище.
 
 **Softdepend:** `LuckPerms` · `PlaceholderAPI` · `RaskolCore` · `Towny` · `Vault` · `AuthMe` · `Essentials` · `packetevents` · `PlayerPoints`. Каждый опционален, деградация graceful.
 
@@ -576,7 +576,7 @@ cp target/raskol-classes-*.jar plugins/
 | kit_dur, attack_speed, контракт C | 114–116 |
 | HAS_DEPENDENTS, антиспам-метка | 117–118 |
 | Стоп-лист и достижимость spec2 | 121–122 |
-| raskolspec+: шаблоны/подписка/stale | 123–125 |
+| RaskolClasses Plus: шаблоны/подписка/stale | 123–125 |
 | Предметы 1.15.0: реестр, инварианты, удаление Gear | 128–130 |
 | Владение оружием: матрица, пары, null | 131–133 |
 | Локализация сообщений предметного слоя | 134 |

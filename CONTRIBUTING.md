@@ -30,5 +30,11 @@ Pull request без отметки о принятии соглашения не
 
 ## Технические требования
 
-Как в шаблоне pull request: `mvn -B verify` зелёный, `/rc selftest` проходит, запись в `CHANGELOG.md`,
-каждый новый файл начинается с заголовка лицензии (его добавляет `python tools/apply-license-header.py`).
+Перед отправкой pull request:
+
+- `mvn -B clean verify` должен проходить: сборка, unit-тесты и coverage gate.
+- Полный Quality Gate запускается командой `mvn -Pdev -B clean verify`: compiler `-Xlint:all`, SpotBugs и Spotless в режиме check. Форматирование исправляется осознанными изменениями; CI не должен автоматически переписывать файлы или создавать formatter-коммиты.
+- `/rc selftest` должен проходить в изолированном тестовом сервере.
+- Для изменений runtime-поведения требуется проверка на целевой платформе Paper 26.2 + Java 25.
+- Обновите `CHANGELOG.md` в соответствии с фактически изменённым scope.
+- Каждый новый файл начинается с заголовка лицензии (его добавляет `python tools/apply-license-header.py`).

@@ -3,7 +3,7 @@
 © 2026 hayferdahmer. All rights reserved. RASKOL Proprietary License v2.0, see LICENSE.
 SPDX-License-Identifier: LicenseRef-Raskol-Proprietary-2.0
 RaskolClasses — боевой слой сервера «РАСКОЛ | ДВЕ КОРОНЫ».
-1.16.0: RELEASED. Official tag v1.16.0 points to main commit a6e309d3e77c64968d83f16b8213e95525edb32f. Paper 26.2 + Java 25. OFFICIAL JAR published; Ed25519 signature and 639 RIPS manifest entries independently verified. RPG progression 1–60, unified characters.yml profile/Spec 2.0 storage, schema v3 and XP placeholders are included. Next patch: 1.16.1 — Class System & Class Book. Class Lock live-validation remains in 1.16.1; Soul Tome replace and Equipment remain in 1.16.4.
+1.16.0: RELEASED. Official tag v1.16.0 points to main commit a6e309d3e77c64968d83f16b8213e95525edb32f. Paper 26.2 + Java 25. OFFICIAL JAR published; Ed25519 signature and 639 RIPS manifest entries independently verified. RPG progression 1–60, unified characters.yml profile/Spec 2.0 storage, schema v3 and XP placeholders are included. Next patch: 1.16.1 — Class System & Class Book. Class Lock live-validation remains in 1.16.1; Black Mass and Soul Tome replace remain in 1.16.4; Equipment remains in 1.16.6.
 1.15.8: исторические изменения сборочной инфраструктуры — Spotless, JaCoCo,
         compiler-plugin management и SpotBugs failOnError.
 1.15.7: волны аудита 3–7: боевой конвейер, spec2-контракты, конкурентность,

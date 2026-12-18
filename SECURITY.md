@@ -10,8 +10,9 @@
 
 | Версия | Поддержка          |
 | ------ | ------------------ |
+| 1.16.x | :white_check_mark: |
 | 1.15.x | :white_check_mark: |
-| 1.14.x | :white_check_mark: |
+| 1.14.x | :x:                |
 | 1.13.x | :x:                |
 | < 1.13 | :x:                |
 
@@ -85,8 +86,7 @@
 | Команда | Назначение |
 | ------- | ---------- |
 | `/rc menu` | Открыть Книгу класса (GUI) |
-| `/rc health` | Показать свои HP/ресурс (actionbar-формат) |
-| `/rc plus status` | Статус подписки raskolspec+ (активна/неактивна, осталось дней) |
+| `/rc plus status` | Статус подписки RaskolClasses Plus (активна/неактивна, осталось дней) |
 | `/rc plus buy` | Купить подписку за империалы (PlayerPoints) |
 | `/rc plus gift <player> <days>` | Подарить подписку другому игроку |
 | `/rc plus apply <template>` | Применить курируемый билд (требует активную подписку) |
@@ -105,11 +105,12 @@
 | `/rc xp add <player> <amount>` | Начисление XP с записью аудита | `raskolclasses.admin.progression` |
 | `/rc xp set <player> <level> <xp-in-level>` | Установка уровня и XP внутри него с валидацией и аудитом | `raskolclasses.admin.progression` |
 | `/rc debug [player]` | Диагностика: атрибуты, ресурсы, CC-стек, burst-лог | `raskolclasses.debug` |
+| `/rc health` | Диагностика: MSPT/TPS, purge, аптайм, онлайн, FX и per-class конфиги | `raskolclasses.debug` |
 | `/rc selftest` | Headless-самотестирование формул (167 чеков) | `raskolclasses.debug` |
 | `/rc foliant give <player>` | Выдать Фолиант Душ игроку | `raskolclasses.admin` |
 | `/rc cc status\|clear\|test\|reset\|list` | Админка CC/DR-стеков игроков | `raskolclasses.admin.cc` |
-| `/rc plus grant <player> <days>` | Выдать подписку raskolspec+ бесплатно (админ) | `raskolclasses.admin.plus` |
-| `/rc plus revoke <player>` | Отозвать подписку raskolspec+ | `raskolclasses.admin.plus` |
+| `/rc plus grant <player> <days>` | Выдать подписку RaskolClasses Plus бесплатно (админ) | `raskolclasses.admin.plus` |
+| `/rc plus revoke <player>` | Отозвать подписку RaskolClasses Plus | `raskolclasses.admin.plus` |
 | `/rc item give <player> <itemId>` | Выдать предмет из реестра игроку | `raskolclasses.item.give` |
 | `/rc item reload` | Перезагрузка реестра предметов (items.yml) | `raskolclasses.item.reload` |
 | `/rc item debug <player>` | UID-диагностика и статы чужих игроков | `raskolclasses.item.debug` |
